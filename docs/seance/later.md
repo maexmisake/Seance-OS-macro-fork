@@ -57,4 +57,5 @@ Macro runs these four in its cloud, and its own local setup leaves them out too.
 ## Worth offering to Macro
 
 - `infra/local/openbao/start.sh`: on a slow first start it took "not answering yet"
-  for "new and empty" and stopped with an error.
+  for "new and empty" and stopped with an error. Being cut off during that first
+  start left an empty file that stopped it for good.

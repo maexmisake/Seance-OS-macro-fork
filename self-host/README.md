@@ -17,9 +17,8 @@ docker compose build
 docker compose up -d --wait
 ```
 
-The first command compiles everything from source. The first time that takes
-about an hour; later it only redoes what changed. The second one is done when
-Seance is ready to use, after a minute or two.
+The first command compiles everything from source, which takes 30 to 60 minutes.
+The second one is done when Seance is ready to use, after about a minute.
 
 Then open **http://localhost:8090**.
 
@@ -91,6 +90,9 @@ inside uploaded files (their names are found) and reminders.
   volume.
 - [init/provision.py](init/provision.py) brings the database, storage, queues
   and search up to date before every start.
+- One full build fills the 20 GB that Docker keeps for reuse by default, so the
+  next one can take just as long. `defaultKeepStorage` in Docker Desktop's
+  settings, under Docker Engine, raises that limit.
 - After taking an update from Macro, run `python self-host/scripts/check-drift.py`
   from the repository root. It lists what Macro added that is missing here.
 - Started from Macro's [self-hosting pull request](https://github.com/macro-inc/macro/pull/6046).
