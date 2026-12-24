@@ -1,3 +1,4 @@
+import { hasFeature } from '@core/constant/seanceScope';
 import { fireAndForget } from '@core/util/fireAndForget';
 import { throwOnErr } from '@core/util/result';
 import { getWebOrigin } from '@core/util/webOrigin';
@@ -116,7 +117,7 @@ export function useEmailConnectionProviders(enabled: Accessor<boolean>) {
   const account = useQueryAccount();
   const query = useQuery(() => ({
     ...emailConnectionProvidersQuery(account()),
-    enabled: !!account() && enabled(),
+    enabled: hasFeature('email') && !!account() && enabled(),
   }));
   // Gate the read: a pending query's data suspends the caller's boundary.
   return () => (account() && queryReadyGate(query) ? query.data : undefined);
