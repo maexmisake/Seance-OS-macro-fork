@@ -6,11 +6,12 @@ import { t } from '@app/lib/i18n';
 import type { BlockTool } from '@components/app/block-tool';
 import type { FileOperation } from '@components/app/split-layout/components/SplitFileMenu';
 import { getShareDrawerRecipientInput } from '@core/component/TopBar/ShareButton';
-import { hasFeature } from '@core/constant/seanceScope';
+import { hasFeature, SELF_HOSTED } from '@core/constant/seanceScope';
 import { fireAndForget } from '@core/util/fireAndForget';
 import IconShared from '@icon/share.svg';
 import DownloadSimple from '@icon/system/regular/download-simple.svg';
 import { Badge } from '@ui';
+import { Show } from 'solid-js';
 
 export interface DocxHeaderProps {
   documentId: string;
@@ -68,8 +69,10 @@ export function chatEntity(props: DocxHeaderProps) {
 /** Marks the Word editor as a beta on both platforms. */
 export function BetaBadge() {
   return (
-    <Badge variant="outline" size="xs">
-      {t('entityActions.betaBadge')}
-    </Badge>
+    <Show when={!SELF_HOSTED}>
+      <Badge variant="outline" size="xs">
+        {t('entityActions.betaBadge')}
+      </Badge>
+    </Show>
   );
 }

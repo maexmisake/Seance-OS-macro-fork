@@ -888,7 +888,7 @@ function Keyboard(props: { keys?: string[] }): JSX.Element {
 /** The letters that follow `g`. */
 const GO_TO_VIEWS = [
   'h Home',
-  'i Notifications (Home without them)',
+  'i Notifications',
   hasFeature('agents') && 'a Agents',
   hasFeature('email') && 'e Email (Signal), s Sent',
   'f Files',
@@ -932,7 +932,7 @@ const shortcutSections: ShortcutSection[] = [
       {
         keys: ['g'],
         codes: ['KeyG'],
-        description: `Go to a view: then ${GO_TO_VIEWS}; ? lists every letter, including those behind flags`,
+        description: `Go to a view: then ${GO_TO_VIEWS}; ? lists every letter`,
       },
       {
         keys: ['?'],

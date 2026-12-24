@@ -1000,7 +1000,7 @@ const createBlocks = (
     },
     icon: getIconConfig('project').icon,
     description: () => t('create.folderDescription'),
-    keywords: ['new', 'make', 'add', 'project'],
+    keywords: ['new', 'make', 'add'],
     blockName: 'project',
     hotkeyToken: TOKENS.create.project,
     altHotkeyToken: TOKENS.create.projectNewSplit,
