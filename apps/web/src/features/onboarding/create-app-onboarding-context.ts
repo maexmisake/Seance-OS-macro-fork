@@ -3,6 +3,7 @@ import { confirmJoiningTeam } from '@app/features/team-invitations/confirm-join-
 import { useAnalytics } from '@app/lib/analytics/analytics-context';
 import { defaultPage } from '@components/app/sidebar-next/default-page';
 import { toast } from '@core/component/Toast/Toast';
+import { hasFeature } from '@core/constant/seanceScope';
 import { SERVER_HOSTS } from '@core/constant/servers';
 import { deriveIsAuthenticated } from '@core/context/user';
 import { useAddInboxFlow } from '@core/email-link';
@@ -174,7 +175,9 @@ function toViewerState(result: UserInfoResult): ViewerState {
 export function createAppOnboardingContext(): OnboardingContext {
   const analytics = useAnalytics();
   const userInfo = useUserInfoQuery();
-  const startAddInbox = useAddInboxFlow();
+  const startAddInbox = hasFeature('email')
+    ? useAddInboxFlow()
+    : async () => {};
   const createTeam = useCreateTeamWithInvitesMutation();
   const joinTeam = useJoinTeamMutation();
   const checkout = useCreateCheckoutSessionMutation();
@@ -272,7 +275,7 @@ export function createAppOnboardingContext(): OnboardingContext {
     },
     createOutlookAvailability: createAppOutlookAvailability,
     createImapSuggestion: () => {
-      const suggestion = useInboxSuggestion(() => true);
+      const suggestion = useInboxSuggestion(() => hasFeature('email'));
       return () => {
         if (!queryReadyGate(suggestion)) return;
         return match(suggestion.data.offer)
@@ -286,6 +289,7 @@ export function createAppOnboardingContext(): OnboardingContext {
     createConnectedTools: ({ poll }) => {
       const connectors = useConnectors({
         refetchInterval: poll ? CONNECTED_TOOLS_POLL_MS : undefined,
+        enabled: () => hasFeature('integrations'),
       });
       const apps = () => heldApps(connectors.list());
       return {
@@ -313,21 +317,27 @@ export function createAppOnboardingContext(): OnboardingContext {
 
     createTeamDirectory: (input) => {
       const teams = onboardingTeams();
-      const invites = useUserInvitesQuery();
-      const suggestions = useTeamContacts(input.domain, input.ownEmail);
+      // Without invitations, everyone sets up a team of their own.
+      const invites = hasFeature('teams') ? useUserInvitesQuery() : undefined;
+      const suggestions = useTeamContacts(
+        () => (invites ? input.domain() : undefined),
+        input.ownEmail
+      );
       return {
         teams: teams.teams,
         invites: () =>
-          loadableQuery(invites, (data) =>
-            (data.invites ?? []).map((invite) => ({
-              id: invite.id,
-              invitedBy: idToDisplayName(invite.invited_by),
-            }))
-          ),
+          invites
+            ? loadableQuery(invites, (data) =>
+                (data.invites ?? []).map((invite) => ({
+                  id: invite.id,
+                  invitedBy: idToDisplayName(invite.invited_by),
+                }))
+              )
+            : { t: 'ready', value: [] },
         contacts: suggestions.contacts,
         retry: () => {
           fireAndForget(teams.refetch(), 'onboarding');
-          fireAndForget(invites.refetch(), 'onboarding');
+          if (invites) fireAndForget(invites.refetch(), 'onboarding');
           fireAndForget(suggestions.retry(), 'onboarding');
         },
       };

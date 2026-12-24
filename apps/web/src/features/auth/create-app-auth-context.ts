@@ -1,6 +1,7 @@
 import { useAnalytics } from '@app/lib/analytics/analytics-context';
 import { GOOGLE_GMAIL_IDP, MICROSOFT_IDP } from '@core/auth/email';
 import { toast } from '@core/component/Toast/Toast';
+import { hasFeature } from '@core/constant/seanceScope';
 import { deriveIsAuthenticated } from '@core/context/user';
 import { useEmailLinks } from '@core/email-link';
 import { unsetTokenPromise } from '@core/util/fetchWithToken';
@@ -55,6 +56,7 @@ export function createAppAuthContext(): AuthContext {
     // earlier lets a visibility-triggered refresh re-latch the old generation.
     unsetTokenPromise();
     await invalidateAllAfterLogin();
+    if (!hasFeature('email')) return;
     await initEmailLink().match(
       () => {},
       (error) => {

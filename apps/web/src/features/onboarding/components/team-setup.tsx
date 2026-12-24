@@ -1,3 +1,4 @@
+import { hasFeature, SELF_HOSTED } from '@core/constant/seanceScope';
 import PlusIcon from '@icon/system/regular/plus.svg';
 import XIcon from '@icon/system/regular/x.svg';
 import { Index, type JSX, Show } from 'solid-js';
@@ -17,12 +18,15 @@ export function TeamSetup(props: {
           tabindex="-1"
           class="whitespace-nowrap font-[Roboto_Slab_Variable] text-[clamp(1.75rem,8vw,3rem)] font-[315] leading-[1.12] tracking-tight outline-none"
         >
-          {props.title ?? 'Built for teams.'}
+          {props.title ??
+            (SELF_HOSTED ? 'Create your workspace' : 'Built for teams.')}
         </h1>
-        <h2 class="mt-6 max-w-[440px] text-sm font-normal leading-6 text-ink-muted text-balance sm:text-[15px]">
-          {props.subtitle ??
-            'Bring your team into one workspace. Choose Free or upgrade for more AI and storage.'}
-        </h2>
+        <Show when={props.subtitle || hasFeature('billing')}>
+          <h2 class="mt-6 max-w-[440px] text-sm font-normal leading-6 text-ink-muted text-balance sm:text-[15px]">
+            {props.subtitle ??
+              'Bring your team into one workspace. Choose Free or upgrade for more AI and storage.'}
+          </h2>
+        </Show>
       </header>
       <div class="mt-9 w-full">{props.children}</div>
     </section>
@@ -56,18 +60,20 @@ export function TeamSetupFields(props: {
           onInput={props.onNameChange}
         />
       </label>
-      <div class="border-t border-edge-muted pt-6">
-        <InviteEmailList
-          id={props.id}
-          emails={props.emails}
-          hint={props.hint}
-          person="Teammate"
-          placeholder="teammate@company.com"
-          onEmailChange={props.onEmailChange}
-          onRemoveEmail={props.onRemoveEmail}
-          onAddEmail={props.onAddEmail}
-        />
-      </div>
+      <Show when={hasFeature('teams')}>
+        <div class="border-t border-edge-muted pt-6">
+          <InviteEmailList
+            id={props.id}
+            emails={props.emails}
+            hint={props.hint}
+            person="Teammate"
+            placeholder="teammate@company.com"
+            onEmailChange={props.onEmailChange}
+            onRemoveEmail={props.onRemoveEmail}
+            onAddEmail={props.onAddEmail}
+          />
+        </div>
+      </Show>
       {props.children}
     </fieldset>
   );
