@@ -42,6 +42,7 @@ import {
   enableTasksReviews,
   enableWhatsappLinked,
 } from '@core/constant/featureFlags';
+import { hasFeature, hasFeatureFor } from '@core/constant/seanceScope';
 import { registerHotkey } from '@core/hotkey/hotkeys';
 import { type HotkeyToken, TOKENS } from '@core/hotkey/tokens';
 import type { ValidHotkey } from '@core/hotkey/types';
@@ -264,16 +265,18 @@ export function navigateToSidebarView(args: {
 export const GoToHotkeys = () => {
   const { openWithSplit } = useSplitLayout();
 
-  const inviteHotkey = registerHotkey({
-    scopeId: 'global',
-    hotkeyToken: TOKENS.global.inviteTeam,
-    description: () => t('nav.sendInvites'),
-    keyDownHandler: (e) => {
-      e?.preventDefault();
-      setInviteModalOpen(true);
-      return true;
-    },
-  });
+  const inviteHotkey = hasFeature('teams')
+    ? registerHotkey({
+        scopeId: 'global',
+        hotkeyToken: TOKENS.global.inviteTeam,
+        description: () => t('nav.sendInvites'),
+        keyDownHandler: (e) => {
+          e?.preventDefault();
+          setInviteModalOpen(true);
+          return true;
+        },
+      })
+    : undefined;
 
   const activityFeedEnabled = useActivityFeedFlag();
   const recentViewEnabled = useRecentViewFlag();
@@ -295,7 +298,7 @@ export const GoToHotkeys = () => {
   // Send Invites registers in the 'global' scope, which outlives this
   // component, so dispose it on unmount. The per-link nav hotkeys below are
   // disposed by their own effect cleanup.
-  onCleanup(() => inviteHotkey.dispose());
+  onCleanup(() => inviteHotkey?.dispose());
 
   // Register navigation shortcuts in the global GO_TO command scope.
   // This must be reactive because prod feature flags can add links after the
@@ -488,7 +491,7 @@ export const buildSidebarLinks = (
 
   if (showExternal) links = [...links, EXTERNAL_LINK];
 
-  return links;
+  return links.filter((link) => hasFeatureFor(link.id));
 };
 
 interface SidebarOpenInSplitMenuProps {

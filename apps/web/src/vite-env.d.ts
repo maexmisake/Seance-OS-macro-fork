@@ -29,6 +29,11 @@ interface ImportMetaEnv {
    * (`SERVER_HOSTS.flagpig`); unset reads them from PostHog.
    */
   readonly VITE_FEATURE_FLAGS_SOURCE?: 'flagpig';
+  /**
+   * The features a self-hosted Seance leaves out, separated by spaces
+   * (`@core/constant/seanceScope`). Unset in Macro's own builds.
+   */
+  readonly VITE_SEANCE_OFF?: string;
   /** `true` logs each `perfMark` as a `[perf]` console line. */
   readonly VITE_PERF_LOG?: string;
   readonly VITE_ENABLE_ROUTINE_CODE_STEPS?: string;

@@ -772,7 +772,8 @@ export const createAppViteConfig = (): UserConfigFn => {
       ENV_MODE === 'development' &&
       process.env.VITE_LOCAL_SERVERS === 'ALL' &&
       process.env.VITE_LOCAL_BACKEND_ORIGIN === 'same-origin' &&
-      process.env.VITE_LOCAL_ONLY === 'true';
+      (process.env.VITE_LOCAL_ONLY === 'true' ||
+        process.env.VITE_SEANCE_OFF !== undefined);
 
     return {
       base: command === 'serve' ? '/' : '/app',

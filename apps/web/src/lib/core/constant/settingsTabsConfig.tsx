@@ -37,6 +37,7 @@ import { getPlatform, isPlatform } from '../util/platform';
 import { DEV_MODE_ENV, ENABLE_EMAIL } from './featureFlags';
 import { PERMISSION_IDS } from './permissions';
 import type { SettingsTab } from './SettingsState';
+import { hasFeature, type SeanceFeature } from './seanceScope';
 
 export type SettingsTabItem = {
   tab: SettingsTab;
@@ -422,6 +423,33 @@ export const settingsSlugToTab = (
   return SETTINGS_SLUG_TO_TAB.get(slug);
 };
 
+/** The feature each settings tab belongs to; a tab without one is always kept. */
+const TAB_FEATURES: Partial<Record<SettingsTab, SeanceFeature>> = {
+  'API Keys': 'api-keys',
+  'Account Managers': 'account-managers',
+  Agent: 'mcp-server',
+  Agents: 'agents',
+  Billing: 'billing',
+  Bots: 'bots',
+  CRM: 'crm',
+  Calendar: 'calendar',
+  Calls: 'calls',
+  Connected: 'integrations',
+  Downloads: 'downloads',
+  Email: 'email',
+  Harness: 'machines',
+  Routines: 'automations',
+  Team: 'teams',
+  'Team Members': 'teams',
+  Usage: 'usage',
+};
+
+/** Whether this build has the feature a settings tab belongs to. */
+export const isSettingsTabOffered = (tab: SettingsTab): boolean => {
+  const feature = TAB_FEATURES[tab];
+  return feature === undefined || hasFeature(feature);
+};
+
 /**
  * Returns a predicate gating which settings tabs are available given feature
  * flags and platform. This is the single gate that the settings panel and the
@@ -433,6 +461,7 @@ export const useSettingsTabAvailable = () => {
   const devtoolsAllowed = useDevtoolsAllowed();
 
   return (tab: SettingsTab): boolean => {
+    if (!isSettingsTabOffered(tab)) return false;
     switch (tab) {
       case 'Appearance':
       case 'Account':

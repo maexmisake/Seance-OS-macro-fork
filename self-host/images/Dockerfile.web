@@ -62,10 +62,20 @@ COPY --parents apps/web feature-flags.json static_assets \
 COPY --from=wasm /out/ apps/web/src/lib/
 # What `just stack` builds (static_build_command in
 # tooling/xtask/crates/xtask_local/src/local/frontend.rs): the app finds every
-# service at the address it was opened from, and sends no usage tracking.
+# service at the address it was opened from, and sends no usage tracking. Without
+# its VITE_LOCAL_ONLY, which adds debug pages and a way past the welcome steps.
+# The last two are on in Macro's development builds, which this one no longer is.
 ENV MODE=development NODE_ENV=production \
-  VITE_LOCAL_SERVERS=ALL VITE_LOCAL_BACKEND_ORIGIN=same-origin VITE_LOCAL_ONLY=true \
-  VITE_FEATURE_FLAGS_SOURCE=flagpig VITE_AI_EDITING_WORKER_URL=/ai-editing
+  VITE_LOCAL_SERVERS=ALL VITE_LOCAL_BACKEND_ORIGIN=same-origin \
+  VITE_FEATURE_FLAGS_SOURCE=flagpig VITE_AI_EDITING_WORKER_URL=/ai-editing \
+  VITE_ENABLE_ENTITY_PROPERTY_COLUMNS=true \
+  VITE_ENABLE_DOCUMENT_MENTION_NOTIFICATIONS=true
+# What V1 leaves out (SEANCE.md, "V1 scope"). To bring a feature back, take its
+# name out and rebuild. apps/web/src/lib/core/constant/seanceScope.ts says what
+# each name covers.
+ENV VITE_SEANCE_OFF="account-managers agents api-keys auto-tagging automations billing bots \
+calendar calls channels collaboration crm downloads email forms integrations machines \
+mcp-server memory reviews scheduling sharing skills teams usage whatsapp"
 RUN --mount=type=cache,id=seance-one-at-a-time,target=/run/one-at-a-time,sharing=locked \
   cd apps/web && bun run --bun build
 
