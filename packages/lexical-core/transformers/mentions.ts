@@ -293,6 +293,18 @@ function currentBrowserHostname(): string | null {
   return cleanHostname(window.location.hostname);
 }
 
+/**
+ * Where the links in exported text lead: the address the app is open at.
+ * Macro's dev server and its native apps have none others can open, so theirs
+ * lead to dev.macro.com.
+ */
+export function exportOrigin(): string {
+  const { hostname, port, origin } = window.location;
+  if (hostname === 'localhost' && (port === '' || port === '3000'))
+    return 'https://dev.macro.com';
+  return origin.replace('://www.', '://');
+}
+
 export const E_DOCUMENT_MENTION: ElementTransformer = {
   dependencies: [DocumentMentionNode],
   type: 'element',
@@ -308,12 +320,11 @@ export const E_DOCUMENT_MENTION: ElementTransformer = {
       return null;
     }
 
-    const hostname = cleanHostname(window.location.hostname);
     const path =
       blockType === 'routine' || blockType === 'automation'
         ? 'routines'
         : blockType;
-    const documentUrl = `https://${hostname}/app/${path}/${documentId}`;
+    const documentUrl = `${exportOrigin()}/app/${path}/${documentId}`;
     return `[${documentName}](${documentUrl})`;
   },
   replace: (
@@ -776,8 +787,7 @@ export const E_DOCUMENT_CARD: ElementTransformer = {
       return null;
     }
 
-    const hostname = cleanHostname(window.location.hostname);
-    const documentUrl = `https://${hostname}/app/${blockType}/${documentId}`;
+    const documentUrl = `${exportOrigin()}/app/${blockType}/${documentId}`;
     return `[${documentName}](${documentUrl})`;
   },
   replace: (
