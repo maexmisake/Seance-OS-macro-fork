@@ -1,4 +1,5 @@
 import { t } from '@app/lib/i18n';
+import { hasFeature } from '@core/constant/seanceScope';
 import { ToggleSwitch } from '@ui';
 import { type Accessor, Show } from 'solid-js';
 
@@ -11,7 +12,7 @@ export function TemplateOwnershipToggle(props: {
   onChange(teamId: string | null): void;
 }) {
   return (
-    <Show when={props.team()}>
+    <Show when={hasFeature('sharing') && props.team()}>
       {(team) => (
         <ToggleSwitch
           class="min-w-0 max-w-full"

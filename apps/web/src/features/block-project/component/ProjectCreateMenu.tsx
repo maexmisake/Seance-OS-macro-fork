@@ -20,6 +20,7 @@ import {
   enableSlides,
   isFeatureEnabled,
 } from '@core/constant/featureFlags';
+import { canCreate } from '@core/constant/seanceScope';
 import { pressedKeys } from '@core/hotkey/state';
 import { type HotkeyToken, TOKENS } from '@core/hotkey/tokens';
 import {
@@ -390,6 +391,7 @@ function ProjectCreateDialog(props: {
   const { replaceSplit, insertSplit } = useSplitLayout();
   const createBlock = makeCreateBlock({ replaceSplit, insertSplit });
   const offered = (spec: CreateSpec) => {
+    if (!canCreate(spec.blockName)) return false;
     if (spec.blockName === 'psd') return isFeatureEnabled(enablePsdEditor);
     if (spec.blockName === 'fig') return isFeatureEnabled(enableFigViewer);
     if (spec.blockName === 'ai') return isFeatureEnabled(enableAiEditor);
@@ -451,6 +453,7 @@ function MenuContent(props: { projectId: string; name: string }) {
   const { replaceSplit, insertSplit } = useSplitLayout();
   const createBlock = makeCreateBlock({ replaceSplit, insertSplit });
   const offered = (spec: CreateSpec) => {
+    if (!canCreate(spec.blockName)) return false;
     if (spec.blockName === 'psd') return isFeatureEnabled(enablePsdEditor);
     if (spec.blockName === 'fig') return isFeatureEnabled(enableFigViewer);
     if (spec.blockName === 'ai') return isFeatureEnabled(enableAiEditor);

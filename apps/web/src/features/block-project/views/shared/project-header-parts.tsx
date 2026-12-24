@@ -12,6 +12,7 @@ import { useBlockId } from '@core/block';
 import { getShareDrawerRecipientInput } from '@core/component/TopBar/ShareButton';
 import { useShareModal } from '@core/component/TopBar/shareModal';
 import { ENABLE_PROJECT_SHARING } from '@core/constant/featureFlags';
+import { hasFeature } from '@core/constant/seanceScope';
 import {
   useCanEdit,
   useGetPermissions,
@@ -73,7 +74,7 @@ export function useProjectHeaderTools() {
     label: () => t('entityActions.chatAboutProject'),
     icon: ChatWithAgentIcon,
     action: () => openChatWithAgent({ type: 'project', id, name: name() }),
-    condition: () => !isSpecialProject,
+    condition: () => hasFeature('agents') && !isSpecialProject,
     buttonComponent: (control) => (
       <ChatWithAgentButton
         grouped={control.grouped}

@@ -10,6 +10,7 @@ import { pullRequestGithubUrl } from '@block-pr/util/pr-github-url';
 import { prHtmlUrl } from '@block-pr/util/prKey';
 import { useSplitLayout } from '@components/app/split-layout/layout';
 import { toast } from '@core/component/Toast/Toast';
+import { hasFeatureFor } from '@core/constant/seanceScope';
 import { createHotkeyGroup, registerHotkey } from '@core/hotkey/hotkeys';
 import { registerScope } from '@core/hotkey/utils';
 import Star from '@icon/system/regular/star.svg';
@@ -40,6 +41,10 @@ export function FavoritesCommands() {
   // command menu's setup under a Suspense boundary, where a pending or failed
   // favorites query must not suspend or throw.
   const favoritesData = useFavoritesData();
+  const favorites = () =>
+    favoritesData()?.favorites.filter(({ entityType, documentSubType }) =>
+      hasFeatureFor(documentSubType ?? entityType)
+    );
   const { openWithSplit } = useSplitLayout();
 
   const openFavorite = (favorite: Favorite, githubUrl?: string) => {
@@ -83,7 +88,7 @@ export function FavoritesCommands() {
       description: () => t('commands.favorites'),
       // An empty sub-view is a dead end, so hide the command until the user
       // has favorites.
-      condition: () => (favoritesData()?.favorites.length ?? 0) > 0,
+      condition: () => (favorites()?.length ?? 0) > 0,
       keyDownHandler: () => true,
       activateCommandScopeId: FAVORITES_COMMAND_SCOPE,
       keywords: FAVORITES_KEYWORDS,
@@ -134,12 +139,12 @@ export function FavoritesCommands() {
   // Hotkey registrations are non-reactive, so sync them with the favorites
   // data: dispose and re-register the per-favorite commands on every change.
   createEffect(() => {
-    const data = favoritesData();
+    const list = favorites();
     dynamicGroup.dispose();
     disposeFavoritePreviews();
     disposeFavoritePreviews = () => undefined;
-    if (!data) return;
-    registerFavorites(data.favorites);
+    if (!list) return;
+    registerFavorites(list);
   });
 
   onCleanup(() => {

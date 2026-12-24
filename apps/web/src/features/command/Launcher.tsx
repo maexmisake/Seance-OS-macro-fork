@@ -24,6 +24,7 @@ import {
   enableSlides,
   isFeatureEnabled,
 } from '@core/constant/featureFlags';
+import { canCreate } from '@core/constant/seanceScope';
 import {
   triggerFocusInput,
   triggerFocusNewElement,
@@ -1028,7 +1029,9 @@ const createBlocks = (
   },
 ];
 
-export const CREATABLE_BLOCKS = createBlocks(runCreateAction);
+export const CREATABLE_BLOCKS = createBlocks(runCreateAction).filter((block) =>
+  canCreate(block.blockName)
+);
 
 /** Router-backed commands are bound once in each host's component owner. */
 export function useCreateCommands(): CreatableBlock[] {
@@ -1039,7 +1042,7 @@ export function useCreateCommands(): CreatableBlock[] {
       navigate,
       close: () => setCreateMenuOpen(false, false),
     }),
-  ];
+  ].filter((block) => canCreate(block.blockName));
 }
 
 /**
