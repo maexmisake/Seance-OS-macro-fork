@@ -1,3 +1,4 @@
+import { hasFeature, type SeanceFeature } from '@core/constant/seanceScope';
 import type { NotifEvent } from '@service-notification/generated/schemas';
 import type { NotificationSoundId } from './sounds';
 
@@ -17,6 +18,8 @@ export type NotificationSoundCategory = {
   description: string;
   defaultEnabled: boolean;
   defaultSound: NotificationSoundId;
+  /** The feature behind all of its events, when one is. */
+  feature?: SeanceFeature;
 };
 
 /** Settings rows, in display order. */
@@ -28,6 +31,7 @@ export const NOTIFICATION_SOUND_CATEGORIES: readonly NotificationSoundCategory[]
       description: 'New messages in channels and direct messages',
       defaultEnabled: true,
       defaultSound: 'knock',
+      feature: 'channels',
     },
     {
       id: 'mentions',
@@ -49,11 +53,14 @@ export const NOTIFICATION_SOUND_CATEGORIES: readonly NotificationSoundCategory[]
       description: 'When a new email arrives',
       defaultEnabled: false,
       defaultSound: 'pluck',
+      feature: 'email',
     },
     {
       id: 'meetings',
-      label: 'Meetings & reminders',
-      description: 'Event reminders, requests to join, and your reminders',
+      label: hasFeature('calendar') ? 'Meetings & reminders' : 'Reminders',
+      description: hasFeature('calendar')
+        ? 'Event reminders, requests to join, and your reminders'
+        : '',
       defaultEnabled: true,
       defaultSound: 'chime',
     },
@@ -70,11 +77,14 @@ export const NOTIFICATION_SOUND_CATEGORIES: readonly NotificationSoundCategory[]
       description: 'AI replies, and agents that finish or need an answer',
       defaultEnabled: false,
       defaultSound: 'ping',
+      feature: 'agents',
     },
     {
       id: 'other',
       label: 'Everything else',
-      description: 'Comments, reactions, sharing, GitHub, and invites',
+      description: hasFeature('reviews')
+        ? 'Comments, reactions, sharing, GitHub, and invites'
+        : '',
       defaultEnabled: false,
       defaultSound: 'pop',
     },

@@ -1,3 +1,4 @@
+import { hasFeature } from '@core/constant/seanceScope';
 import PencilIcon from '@icon/system/regular/pencil-simple.svg';
 import PlusIcon from '@icon/system/regular/plus.svg';
 import TrashIcon from '@icon/system/regular/trash.svg';
@@ -309,7 +310,8 @@ export function Tags() {
   };
 
   // Sharing needs a team to share into, and only personal labels can move.
-  const canShare = () => teamSharingEnabled() && hasTeam();
+  const canShare = () =>
+    hasFeature('sharing') && teamSharingEnabled() && hasTeam();
 
   return (
     <SettingsPage

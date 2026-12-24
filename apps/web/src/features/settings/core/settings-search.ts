@@ -1,12 +1,11 @@
 import type { SettingsTab } from '@core/constant/SettingsState';
+import { hasFeature, type SeanceFeature } from '@core/constant/seanceScope';
 import type {
   SettingsTabGroup,
   SettingsTabItem,
 } from '@core/constant/settingsTabsConfig';
-import {
-  AGENT_PINGS_EVENT_TYPE,
-  NOTIFICATION_EVENT_GROUPS,
-} from '../../notifications/notification-event-catalog';
+import { AGENT_PINGS_EVENT_TYPE } from '../../notifications/notification-event-catalog';
+import { OFFERED_NOTIFICATION_GROUPS } from './notification-groups';
 import { settingsTarget } from './settings-target';
 
 type Setting = {
@@ -28,6 +27,8 @@ type Setting = {
   conversationDefaults?: true;
   /** Listed only with `enable-custom-task-statuses` on. */
   customTaskStatuses?: true;
+  /** Listed only in a build with this feature; for settings on kept pages. */
+  feature?: SeanceFeature;
 };
 export type SettingsSearchResult = Setting & {
   id: string;
@@ -71,12 +72,12 @@ const SETTINGS: Setting[] = [
   },
   {
     tab: 'Shortcuts',
-    title: 'List and email shortcuts',
+    title: hasFeature('email') ? 'List and email shortcuts' : 'List shortcuts',
     target: 'Unified List',
     keywords: 'keyboard hotkeys select read unread delete preview',
   },
 
-  ...NOTIFICATION_EVENT_GROUPS.flatMap((group) =>
+  ...OFFERED_NOTIFICATION_GROUPS.flatMap((group) =>
     group.events.map((event) => ({
       tab: 'Notifications' as const,
       title: `${event.label} · ${group.label}`,
@@ -254,6 +255,7 @@ const SETTINGS: Setting[] = [
     title: 'Email digest',
     target: 'Email digest',
     keywords: 'summary notification daily mail',
+    feature: 'email',
   },
   {
     tab: 'Notifications',
@@ -261,6 +263,7 @@ const SETTINGS: Setting[] = [
     target: 'WhatsApp on mobile',
     keywords: 'external whatsapp push phone mobile app alerts',
     whatsappLinked: true,
+    feature: 'whatsapp',
   },
   {
     tab: 'Notifications',
@@ -585,6 +588,7 @@ export function searchSettings(
     ...SETTINGS.filter(
       (setting) =>
         setting.tab === page.tab &&
+        (!setting.feature || hasFeature(setting.feature)) &&
         (options.emailRowStyle !== false ||
           setting.title !== 'Email row style') &&
         (options.outlook !== false || setting.title !== 'Outlook') &&

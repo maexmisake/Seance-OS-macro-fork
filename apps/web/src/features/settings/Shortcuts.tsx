@@ -1,4 +1,5 @@
 import { IS_MAC } from '@core/constant/isMac';
+import { hasFeature, type SeanceFeature } from '@core/constant/seanceScope';
 import { desktopTabsSupported, isDesktopPlatform } from '@core/util/platform';
 import { cn, Hotkey } from '@ui';
 import { createMemo, createSignal, For, Index, type JSX, Show } from 'solid-js';
@@ -8,12 +9,18 @@ interface ShortcutItem {
   description: JSX.Element;
   codes: string[];
   keys: string[];
+  /** Shown only in a build with this feature. */
+  feature?: SeanceFeature;
 }
 
 interface ShortcutSection {
   title: string;
   items: ShortcutItem[];
+  feature?: SeanceFeature;
 }
+
+const isOffered = ({ feature }: { feature?: SeanceFeature }) =>
+  !feature || hasFeature(feature);
 
 interface KeyDef {
   height: number;
@@ -878,6 +885,23 @@ function Keyboard(props: { keys?: string[] }): JSX.Element {
   );
 }
 
+/** The letters that follow `g`. */
+const GO_TO_VIEWS = [
+  'h Home',
+  'i Notifications (Home without them)',
+  hasFeature('agents') && 'a Agents',
+  hasFeature('email') && 'e Email (Signal), s Sent',
+  'f Files',
+  'd Documents',
+  't Tasks',
+  'p Projects',
+  hasFeature('calendar') && 'r Calendar',
+  hasFeature('channels') && 'c Channels',
+  hasFeature('crm') && 'o Customers',
+]
+  .filter(Boolean)
+  .join(', ');
+
 const shortcutSections: ShortcutSection[] = [
   {
     title: 'Core',
@@ -903,12 +927,12 @@ const shortcutSections: ShortcutSection[] = [
         keys: [`${cmdOrCtrl}+j`],
         codes: [CmdOrCtrl, 'KeyJ'],
         description: 'Focus AI chat',
+        feature: 'agents',
       },
       {
         keys: ['g'],
         codes: ['KeyG'],
-        description:
-          'Go to a view: then h Home, i Notifications (Home without them), a Agents, e Email (Signal), s Sent, f Files, d Documents, t Tasks, p Projects, r Calendar, c Channels, o Customers; ? lists every letter, including those behind flags',
+        description: `Go to a view: then ${GO_TO_VIEWS}; ? lists every letter, including those behind flags`,
       },
       {
         keys: ['?'],
@@ -1087,11 +1111,13 @@ const shortcutSections: ShortcutSection[] = [
         keys: ['#'],
         codes: ['ShiftLeft', 'Digit3'],
         description: 'Delete email',
+        feature: 'email',
       },
     ],
   },
   {
     title: 'Email',
+    feature: 'email',
     items: [
       { keys: ['s'], codes: ['KeyS'], description: 'Star or unstar' },
       {
@@ -1154,6 +1180,7 @@ const shortcutSections: ShortcutSection[] = [
   },
   {
     title: 'Email drafts',
+    feature: 'email',
     items: [
       {
         keys: [`shift+${cmdOrCtrl}+.`, `shift+${cmdOrCtrl}+d`],
@@ -1234,7 +1261,7 @@ function ShortcutSectionComponent(props: { section: ShortcutSection }) {
   return (
     <SettingsSection title={props.section.title}>
       <div class="divide-y divide-ink/5">
-        <For each={props.section.items}>
+        <For each={props.section.items.filter(isOffered)}>
           {(item) => <ShortcutRow item={item} spacer="or" />}
         </For>
       </div>
@@ -1256,7 +1283,7 @@ export function Shortcuts() {
           </div>
         </details>
       </SettingsSurface>
-      <For each={shortcutSections}>
+      <For each={shortcutSections.filter(isOffered)}>
         {(section) => <ShortcutSectionComponent section={section} />}
       </For>
     </SettingsPage>

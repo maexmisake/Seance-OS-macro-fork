@@ -1,5 +1,6 @@
 import { t } from '@app/lib/i18n';
 import { toast } from '@core/component/Toast/Toast';
+import { hasFeature } from '@core/constant/seanceScope';
 import { useUserId } from '@core/context/user';
 import {
   useCalendarTimeZoneQuery,
@@ -12,7 +13,7 @@ import { deviceTimeZone } from './core/time-zone';
 /** The person's time zone settings, shared by Settings, the prompt and defaults. */
 export function useCalendarTimeZone() {
   const flag = useCalendarTimeZoneSettingFlagState();
-  const enabled = () => flag().enabled;
+  const enabled = () => hasFeature('calendar') && flag().enabled;
   const userId = useUserId();
   const query = useCalendarTimeZoneQuery(userId, enabled);
   const save = useSetCalendarTimeZoneMutation();

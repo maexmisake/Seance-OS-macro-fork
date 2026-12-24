@@ -11,6 +11,7 @@ import {
 } from '@core/constant/allBlocks';
 import { ENABLE_PROFILE_PICTURES } from '@core/constant/featureFlags';
 import { useSettingsState } from '@core/constant/SettingsState';
+import { SELF_HOSTED } from '@core/constant/seanceScope';
 import { staticFileIdEndpoint } from '@core/constant/servers';
 import { useSettingsTabAvailable } from '@core/constant/settingsTabsConfig';
 import { useEmail, useUserId } from '@core/context/user';
@@ -514,7 +515,11 @@ export function Account() {
                 Log out instead
               </button>
             </p>
-            <div class="flex flex-col gap-3 pt-2">
+            {/* This goes to Macro, not to whoever runs the installation. */}
+            <div
+              class="flex flex-col gap-3 pt-2"
+              classList={{ hidden: SELF_HOSTED }}
+            >
               <label class="flex flex-col gap-1.5 text-sm" for="delete-reason">
                 <span>
                   Why are you leaving?{' '}

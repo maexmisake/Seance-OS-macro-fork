@@ -1,4 +1,5 @@
 import { t } from '@app/lib/i18n';
+import { hasFeature } from '@core/constant/seanceScope';
 import { For, Show } from 'solid-js';
 import { Dynamic } from 'solid-js/web';
 import type { SettingsSearchResult } from '../core/settings-search';
@@ -20,7 +21,10 @@ export function SettingsSearchResults(props: {
         when={props.results.length}
         fallback={
           <div class="px-3 py-6 text-sm text-ink-muted">
-            {t('settingsNav.searchNoResults')}
+            {/* The hint suggests an email and a calendar setting. */}
+            {hasFeature('email') && hasFeature('calendar')
+              ? t('settingsNav.searchNoResults')
+              : t('settingsNav.noSettingsFound')}
           </div>
         }
       >
