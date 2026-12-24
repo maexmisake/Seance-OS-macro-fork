@@ -9,6 +9,7 @@
 import { type Point, zoomLabel } from '@app/features/block-fig/core/camera';
 import { paletteColor } from '@app/features/block-fig/primitives/create-peer-overlays';
 import { IS_MAC } from '@core/constant/isMac';
+import { hasFeature } from '@core/constant/seanceScope';
 import type { IRect } from '@core/psd-engine/types';
 import { fireAndForget } from '@core/util/fireAndForget';
 import ArrowUUpLeft from '@icon/system/regular/arrow-u-up-left.svg';
@@ -603,7 +604,9 @@ export function PsdEditor() {
             onCompositor={(hooks) => {
               compositor = hooks;
             }}
-            peerSelections={collab ? peerSelections : undefined}
+            peerSelections={
+              hasFeature('collaboration') && collab ? peerSelections : undefined
+            }
             guides={() => summary().guides}
             onPointer={collab ? setPointer : undefined}
             onDropFiles={
@@ -613,7 +616,7 @@ export function PsdEditor() {
                 : undefined
             }
           >
-            <Show when={collab}>
+            <Show when={hasFeature('collaboration') && collab}>
               {(c) => (
                 <PeerCursors peers={c().peers()} camera={view.camera()} />
               )}
@@ -649,7 +652,7 @@ export function PsdEditor() {
           <Show when={collab}>
             {(c) => (
               <PeerAvatars
-                peers={c().peers()}
+                peers={hasFeature('collaboration') ? c().peers() : []}
                 following={following()}
                 onFollow={setFollowing}
                 status={c().status()}

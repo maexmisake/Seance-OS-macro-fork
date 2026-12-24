@@ -9,6 +9,7 @@ import type { FileOperation } from '@components/app/split-layout/components/Spli
 import { useBlockId } from '@core/block';
 import { getShareDrawerRecipientInput } from '@core/component/TopBar/ShareButton';
 import { useShareModal } from '@core/component/TopBar/shareModal';
+import { hasFeature } from '@core/constant/seanceScope';
 import { blockFileSignal, blockMetadataSignal } from '@core/signal/load';
 import { useGetPermissions } from '@core/signal/permissions';
 import {
@@ -94,6 +95,7 @@ export function useCanvasHeaderTools(state: CanvasDocumentChrome) {
         name: fileName(),
         fileType: 'canvas',
       }),
+    condition: () => hasFeature('agents'),
   };
 
   const share: BlockTool = {
@@ -101,7 +103,7 @@ export function useCanvasHeaderTools(state: CanvasDocumentChrome) {
     label: () => t('entityActions.share'),
     icon: IconShared,
     action: openShare,
-    condition: () => !!canvasFile(),
+    condition: () => hasFeature('sharing') && !!canvasFile(),
     focusTarget: getShareDrawerRecipientInput,
   };
 

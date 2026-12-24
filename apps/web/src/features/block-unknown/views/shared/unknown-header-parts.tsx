@@ -3,6 +3,7 @@ import type { BlockTool } from '@components/app/block-tool';
 import type { FileOperation } from '@components/app/split-layout/components/SplitFileMenu';
 import { toast } from '@core/component/Toast/Toast';
 import { getShareDrawerRecipientInput } from '@core/component/TopBar/ShareButton';
+import { hasFeature } from '@core/constant/seanceScope';
 import { useBlockDocumentDownloadName } from '@core/util/currentBlockDocumentName';
 import { downloadFile } from '@filesystem/download';
 import IconShared from '@icon/share.svg';
@@ -45,6 +46,7 @@ export function useUnknownHeaderTools(onShare: () => void) {
     label: () => t('entityActions.share'),
     icon: IconShared,
     action: onShare,
+    condition: () => hasFeature('sharing'),
     focusTarget: getShareDrawerRecipientInput,
   };
 

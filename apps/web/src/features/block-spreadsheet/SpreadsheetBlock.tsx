@@ -19,6 +19,7 @@ import {
   ParamsProvider,
 } from '@core/component/ParamsProvider';
 import { useShareModal } from '@core/component/TopBar/shareModal';
+import { hasFeature } from '@core/constant/seanceScope';
 import { useUserId } from '@core/context/user';
 import { blockDataSignal } from '@core/internal/BlockLoader';
 import { isMobile } from '@core/mobile/isMobile';
@@ -169,29 +170,31 @@ function SpreadsheetBlockContent(props: { share?: string }) {
             );
             return (
               <>
-                <SplitHeaderRight>
-                  <div class="order-[999] flex items-center">
-                    <HeaderActionGroup label="Spreadsheet actions">
-                      <ChatWithAgentButton
-                        grouped
-                        label="Ask Macro"
-                        disabled={!store.ready()}
-                        entity={{
-                          type: 'document',
-                          id: documentId,
-                          name: name(),
-                          fileType:
-                            blockMetadataSignal.get()?.fileType ??
-                            'spreadsheet',
-                          blockParams: spreadsheetChatContext(
-                            store.activeSheet(),
-                            store.selection()
-                          ),
-                        }}
-                      />
-                    </HeaderActionGroup>
-                  </div>
-                </SplitHeaderRight>
+                <Show when={hasFeature('agents')}>
+                  <SplitHeaderRight>
+                    <div class="order-[999] flex items-center">
+                      <HeaderActionGroup label="Spreadsheet actions">
+                        <ChatWithAgentButton
+                          grouped
+                          label="Ask Macro"
+                          disabled={!store.ready()}
+                          entity={{
+                            type: 'document',
+                            id: documentId,
+                            name: name(),
+                            fileType:
+                              blockMetadataSignal.get()?.fileType ??
+                              'spreadsheet',
+                            blockParams: spreadsheetChatContext(
+                              store.activeSheet(),
+                              store.selection()
+                            ),
+                          }}
+                        />
+                      </HeaderActionGroup>
+                    </div>
+                  </SplitHeaderRight>
+                </Show>
                 <PaneFrameContext.Provider
                   value={() =>
                     panesAsSheets() ? SheetPaneFrame : SidePaneFrame

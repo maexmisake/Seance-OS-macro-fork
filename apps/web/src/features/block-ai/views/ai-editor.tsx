@@ -8,6 +8,7 @@ import { zoomLabel } from '@app/features/block-fig/core/camera';
 import { controlOwnsKey } from '@app/features/block-fig/core/shortcuts';
 import type { EdgeRect } from '@core/ai-engine/types';
 import { IS_MAC } from '@core/constant/isMac';
+import { hasFeature } from '@core/constant/seanceScope';
 import { fireAndForget } from '@core/util/fireAndForget';
 import {
   createEffect,
@@ -98,9 +99,10 @@ export function AiEditorView() {
     source: context.fonts,
     onRegistered: () => invalidator?.refresh(),
   });
-  const peers = collab
-    ? createPeerOverlays(engine, viewer, collab.peers)
-    : undefined;
+  const peers =
+    hasFeature('collaboration') && collab
+      ? createPeerOverlays(engine, viewer, collab.peers)
+      : undefined;
 
   const [spaceHeld, setSpaceHeld] = createSignal(false);
   const [altHeld, setAltHeld] = createSignal(false);
@@ -605,7 +607,7 @@ export function AiEditorView() {
           <Show when={collab}>
             {(c) => (
               <PeerAvatars
-                peers={c().peers()}
+                peers={hasFeature('collaboration') ? c().peers() : []}
                 status={c().status()}
                 onShow={(peer) => showPeer(peer.presence.view)}
               />

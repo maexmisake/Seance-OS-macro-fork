@@ -13,6 +13,8 @@ import {
 import { FileTypeChip } from '@core/component/FileTypeChip';
 import { BlockLiveIndicators } from '@core/component/LiveIndicators';
 import { ShareTrigger } from '@core/component/TopBar/ShareButton';
+import { hasFeature } from '@core/constant/seanceScope';
+import { Show } from 'solid-js';
 import {
   chatEntity,
   type PptxHeaderProps,
@@ -31,17 +33,19 @@ export function PptxHeader(props: PptxHeaderProps) {
       <SplitHeaderRight>
         <BlockLiveIndicators />
       </SplitHeaderRight>
-      <SplitHeaderRight>
-        <div class="order-[999] flex items-center">
-          <HeaderActionGroup label={t('entityActions.presentationActions')}>
-            <ChatWithAgentButton
-              grouped
-              label={t('entityActions.askMacro')}
-              entity={chatEntity(props)}
-            />
-          </HeaderActionGroup>
-        </div>
-      </SplitHeaderRight>
+      <Show when={hasFeature('agents')}>
+        <SplitHeaderRight>
+          <div class="order-[999] flex items-center">
+            <HeaderActionGroup label={t('entityActions.presentationActions')}>
+              <ChatWithAgentButton
+                grouped
+                label={t('entityActions.askMacro')}
+                entity={chatEntity(props)}
+              />
+            </HeaderActionGroup>
+          </div>
+        </SplitHeaderRight>
+      </Show>
       <SplitHeaderRight>
         <SplitPermissionsBadge />
       </SplitHeaderRight>

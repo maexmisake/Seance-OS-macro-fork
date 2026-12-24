@@ -1,3 +1,4 @@
+import { hasFeature } from '@core/constant/seanceScope';
 import { fireAndForget } from '@core/util/fireAndForget';
 import { thrownResultErrorHasCode } from '@core/util/result';
 import { createAwareness } from '@macro-inc/collaboration/collab/awareness';
@@ -370,7 +371,7 @@ export function createDocxSession(options: DocxSessionOptions): DocxSession {
         .otherwise(() => 'connecting' as const),
     peers: () =>
       awareness.remote().flatMap((peer) =>
-        peer.selection?.block
+        hasFeature('collaboration') && peer.selection?.block
           ? [
               {
                 userId: peer.user.userId,

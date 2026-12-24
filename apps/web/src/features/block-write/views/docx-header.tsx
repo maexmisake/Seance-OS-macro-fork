@@ -12,6 +12,8 @@ import {
 } from '@components/app/split-layout/components/SplitLabel';
 import { BlockLiveIndicators } from '@core/component/LiveIndicators';
 import { ShareTrigger } from '@core/component/TopBar/ShareButton';
+import { hasFeature } from '@core/constant/seanceScope';
+import { Show } from 'solid-js';
 import {
   BetaBadge,
   chatEntity,
@@ -31,17 +33,19 @@ export function DocxHeader(props: DocxHeaderProps) {
       <SplitHeaderRight>
         <BlockLiveIndicators />
       </SplitHeaderRight>
-      <SplitHeaderRight>
-        <div class="order-[999] flex items-center">
-          <HeaderActionGroup label={t('entityActions.documentActions')}>
-            <ChatWithAgentButton
-              grouped
-              label={t('entityActions.askMacro')}
-              entity={chatEntity(props)}
-            />
-          </HeaderActionGroup>
-        </div>
-      </SplitHeaderRight>
+      <Show when={hasFeature('agents')}>
+        <SplitHeaderRight>
+          <div class="order-[999] flex items-center">
+            <HeaderActionGroup label={t('entityActions.documentActions')}>
+              <ChatWithAgentButton
+                grouped
+                label={t('entityActions.askMacro')}
+                entity={chatEntity(props)}
+              />
+            </HeaderActionGroup>
+          </div>
+        </SplitHeaderRight>
+      </Show>
       <SplitHeaderRight>
         <SplitPermissionsBadge />
       </SplitHeaderRight>

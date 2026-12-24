@@ -6,6 +6,7 @@
  * The editor runs over it with `openCollaborativePresentation`.
  */
 
+import { hasFeature } from '@core/constant/seanceScope';
 import { fireAndForget } from '@core/util/fireAndForget';
 import { ThrownResultError, thrownResultErrorHasCode } from '@core/util/result';
 import { schema } from '@loro-mirror/core';
@@ -392,7 +393,7 @@ export function createPresentationCollabSession(
 
   const peers = (): PresentationPeer[] =>
     awareness.remote().flatMap((peer) =>
-      peer.selection && peer.selection.slide >= 0
+      hasFeature('collaboration') && peer.selection && peer.selection.slide >= 0
         ? [
             {
               peerId: peer.user.peerId,

@@ -3,9 +3,11 @@ import { MobileBlockHeader } from '@components/app/mobile-header/mobile-block-he
 import { MobileHeader } from '@components/app/mobile-header/mobile-header';
 import { SplitPermissionsBadge } from '@components/app/split-layout/components/SplitLabel';
 import { useBlockAliasedName, useBlockId } from '@core/block';
+import { hasFeature } from '@core/constant/seanceScope';
 import { blockMetadataSignal } from '@core/signal/load';
 import { useGetPermissions } from '@core/signal/permissions';
 import { useBlockDocumentName } from '@core/util/currentBlockDocumentName';
+import { Show } from 'solid-js';
 import { PdfSplitToolbar } from '../../component/PdfSplitToolbar';
 import { usePdfHeaderTools } from '../shared/pdf-header-parts';
 
@@ -34,17 +36,19 @@ export function MobilePdfHeader() {
         menuTools={[actions.askMacro, actions.share]}
         ops={ops}
         trailing={
-          <MobileHeader.Island>
-            <AskMacroButton
-              grouped
-              entity={{
-                type: 'document',
-                id: documentId,
-                name: fileName(),
-                fileType: blockMetadataSignal()?.fileType,
-              }}
-            />
-          </MobileHeader.Island>
+          <Show when={hasFeature('agents')}>
+            <MobileHeader.Island>
+              <AskMacroButton
+                grouped
+                entity={{
+                  type: 'document',
+                  id: documentId,
+                  name: fileName(),
+                  fileType: blockMetadataSignal()?.fileType,
+                }}
+              />
+            </MobileHeader.Island>
+          </Show>
         }
       />
       <PdfSplitToolbar />

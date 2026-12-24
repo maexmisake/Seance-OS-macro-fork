@@ -3,6 +3,7 @@ import { createMentionPageLoader } from '@core/component/LexicalMarkdown/compone
 import { useEntityMention } from '@core/component/LexicalMarkdown/component/menu/MentionsMenu/hooks/useEntityMention';
 import type { MentionItem } from '@core/component/LexicalMarkdown/utils/mentionsUtils';
 import { fileTypeToBlockName } from '@core/constant/allBlocks';
+import { hasFeatureFor } from '@core/constant/seanceScope';
 import { debouncedDependent } from '@core/util/debounce';
 import { fireAndForget } from '@core/util/fireAndForget';
 import SearchIcon from '@icon/system/regular/magnifying-glass.svg';
@@ -48,7 +49,9 @@ export function CanvasAssetPicker(props: {
     buckets:
       props.mode === 'media'
         ? ['document']
-        : ['document', 'note', 'task', 'snippet', 'skill'],
+        : (['document', 'note', 'task', 'snippet', 'skill'] as const).filter(
+            hasFeatureFor
+          ),
     searchTerm,
   });
   const items = createMemo(() =>

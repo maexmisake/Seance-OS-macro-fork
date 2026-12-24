@@ -4,6 +4,7 @@ import type { FileOperation } from '@components/app/split-layout/components/Spli
 import { useBlockId } from '@core/block';
 import { getShareDrawerRecipientInput } from '@core/component/TopBar/ShareButton';
 import { useShareModal } from '@core/component/TopBar/shareModal';
+import { hasFeature } from '@core/constant/seanceScope';
 import { blockMetadataSignal } from '@core/signal/load';
 import { useGetPermissions } from '@core/signal/permissions';
 import { createFileDownload } from '@core/util/createFileDownload';
@@ -66,6 +67,7 @@ export function useVideoHeaderTools() {
     label: () => t('entityActions.share'),
     icon: IconShared,
     action: openShare,
+    condition: () => hasFeature('sharing'),
     focusTarget: getShareDrawerRecipientInput,
   };
 

@@ -1,4 +1,5 @@
 import { toast } from '@core/component/Toast/Toast';
+import { hasFeature } from '@core/constant/seanceScope';
 import { useReferralCode } from '@core/context/user';
 
 /**
@@ -13,7 +14,8 @@ export function useCopyLink() {
   return async (link: string) => {
     const url = new URL(link);
     const code = referralCode();
-    if (code) url.searchParams.set('referral_code', code);
+    if (code && hasFeature('billing'))
+      url.searchParams.set('referral_code', code);
     try {
       await navigator.clipboard.writeText(url.toString());
     } catch {

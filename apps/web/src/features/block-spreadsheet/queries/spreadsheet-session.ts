@@ -1,3 +1,4 @@
+import { hasFeature } from '@core/constant/seanceScope';
 import { fireAndForget } from '@core/util/fireAndForget';
 import { createAwareness } from '@macro-inc/collaboration/collab/awareness';
 import type { Chatter } from '@macro-inc/collaboration/collab/chatter';
@@ -341,7 +342,9 @@ export function createSpreadsheetSession(
       awareness
         .remote()
         .flatMap((peer) =>
-          peer.selection ? [{ ...peer.user, selection: peer.selection }] : []
+          hasFeature('collaboration') && peer.selection
+            ? [{ ...peer.user, selection: peer.selection }]
+            : []
         ),
     setSelection: (next) => {
       selection = next;
