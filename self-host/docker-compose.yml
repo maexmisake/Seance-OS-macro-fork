@@ -43,7 +43,10 @@ services:
     networks: [services, data]
     healthcheck:
       <<: *health
-      test: wget -q -O /dev/null http://localhost/app/
+      # Serves the app, and refuses to answer the page of another website.
+      test: >-
+        wget -q -O /dev/null http://localhost/app/
+        && ! wget -q -O /dev/null --header "Origin: http://elsewhere" http://localhost/app/
 
   # --- Before every start: two jobs that run once and exit --------------------
 

@@ -10,9 +10,28 @@
 {
 	auto_https off
 	admin off
+	# Lets the two refusals at the top of the site run before everything else.
+	order error first
 }
 
-:80 {
+# Answers under these names only, or a website could point its own name at this
+# computer. `web` is what the other containers call it.
+http://localhost, http://127.0.0.1, http://web {
+	# Nobody signs in to the file store, the mailbox and the switches, so only
+	# Seance's own pages may ask. A browser names the page that asks in `Origin`: a
+	# website in another tab, or an HTML file opened in Seance, which counts as "null".
+	@other_page {
+		header Origin *
+		not header Origin http://{hostport}
+		not header Origin http://localhost:{port}
+		not header Origin http://127.0.0.1:{port}
+	}
+	error @other_page 403
+	# An order for the queues fits into the address of a picture, and a picture does
+	# not name its page.
+	@order query Action=*
+	error @order 403
+
 	redir / "/app/?{query}" 302
 	redir /app /app/ 308
 	handle_path /app/* {

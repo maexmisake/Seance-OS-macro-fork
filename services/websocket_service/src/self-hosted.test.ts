@@ -18,7 +18,6 @@ let sync = 200;
 /** What the app hears about its jobs. */
 let heard: object[] = [];
 
-let connect: any;
 let handlers: any;
 let wake = () => {};
 let slept = () => {};
@@ -49,7 +48,6 @@ Object.assign(process.env, {
   DATABASE_URL: "postgres://database",
   DOCX_DOCUMENT_UPLOAD_BUCKET: "docx-upload",
   DOCUMENT_STORAGE_BUCKET: "doc-storage",
-  FRONTEND_ORIGIN: "http://localhost:8090",
   INTERNAL_API_SECRET_KEY: "key",
   OVERRIDE_DOCUMENT_STORAGE_SERVICE_URL: "http://storage",
 });
@@ -89,7 +87,6 @@ Object.assign(process.env, {
     }
   },
   serve: (options: any) => {
-    connect = options.fetch;
     handlers = options.websocket;
     return {
       publish: (topic: string, message: string) => {
@@ -130,26 +127,6 @@ beforeEach(() => {
 
 test("clears away uploads that nothing waits for when it starts", () => {
   assert.deepEqual(leftAtStart, [`docx-upload/${OWNER}/trash/7.docx`]);
-});
-
-test("lets no other website connect", () => {
-  const from = (origin: string) => {
-    let upgraded = false;
-    const refused = connect(
-      new Request("http://web", { headers: { origin } }),
-      {
-        upgrade: () => (upgraded = true),
-      },
-    );
-    return { upgraded, status: refused?.status };
-  };
-  for (const app of ["http://localhost:8090", "http://127.0.0.1:8090"]) {
-    assert.deepEqual(from(app), { upgraded: true, status: undefined });
-  }
-  assert.deepEqual(from("https://elsewhere.example"), {
-    upgraded: false,
-    status: 403,
-  });
 });
 
 test("answers the app's heartbeat, Word jobs and jobs it cannot do", async () => {
