@@ -665,6 +665,9 @@ fn spawn_update_idp_name(
 /// Joins the new user to the team whose auto-join domain is their email
 /// domain, in the background.
 fn spawn_domain_team_join(ctx: &ApiContext, user_id: &str) {
+    if macro_env::self_hosted() {
+        return;
+    }
     tokio::spawn({
         let teams_service = ctx.teams_service.clone();
         let user_id = user_id.to_owned();

@@ -59,6 +59,11 @@ where
         &self,
         user_id: &MacroUserIdStr<'_>,
     ) -> anyhow::Result<Option<uuid::Uuid>> {
+        // Teams made before new ones were private may still name their domain,
+        // and the setting that clears it is out of sight.
+        if macro_env::self_hosted() {
+            return Ok(None);
+        }
         let member = self.teams.try_join_team_by_domain(user_id).await?;
         Ok(member.map(|member| member.team_id))
     }
