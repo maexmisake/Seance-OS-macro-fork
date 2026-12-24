@@ -19,8 +19,8 @@ workflow files. What they "would" do is predicted from that, not observed.
 - 83 of the 110 run only on private machines that Macro rents. Here they would
   wait for a machine that never comes.
 - They name 28 different secrets. This repository has none, and needs none.
-- Macro keeps Actions off on its own public repository too. Its release sync
-  (`sync-public-releases`) refuses to run otherwise.
+- Macro's own release sync (`sync-public-releases`) refuses to publish unless
+  Actions is off on its public repository.
 
 ## Why we can't just switch it on
 
@@ -36,6 +36,9 @@ These would act without any secret or private machine:
   workflows finish.
 - `ci-gate-reminder` puts a "pending" mark on every pull request, and nothing here
   can clear it.
+
+`dev-deploy-alert` would also run, and fail each time. `sdk-check` would simply
+work. Neither does harm.
 
 ## Plan
 
@@ -57,21 +60,24 @@ Do this in one pull request, with the first change to app code (about milestone
    | Code rules | `bunx --yes @ast-grep/cli@0.44.1 scan` |
 
    Only the first has been run so far. It needs `CI` unset, because one check
-   otherwise asks for Macro's PostHog key.
+   otherwise asks for Macro's PostHog key. `lint:ci` compares with `main`, so its
+   checkout needs the full git history (`fetch-depth: 0`).
 3. Switch Actions on and confirm that only our workflow is listed.
 
 Good to know when doing it:
 
 - Macro runs its full Rust and browser suites on much larger machines than the
   free one. Run those locally, for the code you touch.
-- Leave `.github/actions` and `.github/scripts` alone. Local recipes and tests use
+- Leave `.github/actions` and `.github/scripts` alone. Tests in `tooling/xtask` read
   them.
 - `cargo x workflows --check` will fail, because Macro generates these files from
   Rust code. We don't need it.
-- In later upstream merges, this keeps our folder and drops Macro's changes to it:
+- From then on, every upstream merge needs this before step 4 of
+  [Taking an update](../../SEANCE.md#taking-an-update), even when git reports no
+  conflict. It keeps our folder and drops Macro's changes to it. Then commit.
 
   ```sh
-  git rm -rfq .github/workflows && git checkout HEAD -- .github/workflows
+  git rm -rfq .github/workflows && git checkout origin/main -- .github/workflows
   ```
 
 ## All 110 files

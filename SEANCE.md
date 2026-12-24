@@ -79,9 +79,11 @@ request on Macro's repository.
 
 Update between milestones, or when we want a specific fix. Not on a schedule.
 
-1. Look before merging. The second command lists conflicts and changes nothing.
+1. Look before merging. `merge-tree` lists the conflicts without changing any file
+   or branch.
 
    ```sh
+   git fetch origin main
    git fetch upstream main
    git merge-tree --write-tree --name-only --messages origin/main upstream/main
    git diff --stat origin/main...upstream/main -- LICENSE.txt CLAUDE.md docker docs/development
@@ -90,15 +92,15 @@ Update between milestones, or when we want a specific fix. Not on a schedule.
 2. Merge on a branch.
 
    ```sh
-   git switch -c seance/upstream-YYYY-MM-DD origin/main
+   git switch --no-track -c seance/upstream-YYYY-MM-DD origin/main
    git merge --no-ff upstream/main
    ```
 
-3. Resolve conflicts. In `CLAUDE.md` and `README.md`, take Macro's new wording and
-   put our edits back. Keep our version of `.mcp.json`, `.cursor/mcp.json` and
-   `opencode.json`. Files we deleted stay deleted.
+3. Resolve conflicts. In `CLAUDE.md`, `README.md` and `.gitattributes`, take Macro's
+   new version and put our edits back. Keep our version of `.mcp.json`,
+   `.cursor/mcp.json` and `opencode.json`. Files we deleted stay deleted.
 4. Check that `LICENSE.txt` is unchanged, GitHub Actions is still off and the app
-   still starts. Then update the pinned commit above.
+   still starts. Then update the pinned commit above and commit.
 5. Open a pull request and merge it with **Create a merge commit**. Squash or
    rebase would make git forget the update and repeat every conflict next time.
 
@@ -137,7 +139,8 @@ For every agent working here. They come from what slowed V2 down.
 These parts of Macro's guide don't apply here: the `run-ci` label and `CI gate`,
 the contributor licence agreement, PostHog, and a postmortem for every fix.
 Macro's tool servers (its hosted MCP server, PostHog, GoAlert, Datadog and a local
-Grafana) are removed from `.mcp.json`, `.cursor/mcp.json` and `opencode.json`.
+Grafana) are removed from `.mcp.json`, `.cursor/mcp.json` and `opencode.json`. Only
+the local Chrome debugger is left.
 
 ### On Windows
 
