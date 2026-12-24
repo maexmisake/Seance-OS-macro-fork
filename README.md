@@ -1,3 +1,5 @@
+> **This is Seance OS**, a personal self-hosted fork of [Macro](https://github.com/macro-inc/macro), modified since December 2026 under the same [AGPL-3.0 licence](LICENSE.txt). Start with [SEANCE.md](SEANCE.md). Everything below is Macro's own README, kept for reference: its hosted app, certifications and contacts are Macro's, not this fork's.
+
 <div align="center">
   <a target="_blank" href="https://macro.com">
     <picture>
