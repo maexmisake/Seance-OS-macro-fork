@@ -12,6 +12,7 @@ import { HeaderActionGroup } from '@components/app/HeaderActionGroup';
 import { useSplitPanelOrThrow } from '@components/app/split-layout/layoutUtils';
 import { EntityIcon } from '@core/component/EntityIcon';
 import { ShareTrigger } from '@core/component/TopBar/ShareButton';
+import { hasFeature } from '@core/constant/seanceScope';
 import { createLabelCollapse } from '@core/signal/create-label-collapse';
 import { fireAndForget } from '@core/util/fireAndForget';
 import ShareIcon from '@icon/share.svg';
@@ -204,7 +205,10 @@ export function DriveRedesignHeader(props: {
     activeProject() ? (props.projectMode?.() ?? 'files') : 'files';
 
   const showFilters = () =>
-    !isTrash() && !isStarred() && currentProjectMode() === 'files';
+    !isTrash() &&
+    !isStarred() &&
+    currentProjectMode() === 'files' &&
+    (hasFeature('agents') || display.filters.groups().length > 0);
   const showViewModeControls = () =>
     !isTrash() && currentProjectMode() === 'files';
   const showSortMenu = () =>
@@ -332,17 +336,19 @@ export function DriveRedesignHeader(props: {
                               <span>{t('drive.rename')}</span>
                             </Dropdown.Item>
                           </Show>
-                          <Dropdown.Item
-                            onSelect={() =>
-                              host.shareEntities([folderEntity()])
-                            }
-                          >
-                            <ShareIcon
-                              class="size-3.5 shrink-0"
-                              aria-hidden="true"
-                            />
-                            <span>{t('drive.share')}</span>
-                          </Dropdown.Item>
+                          <Show when={hasFeature('sharing')}>
+                            <Dropdown.Item
+                              onSelect={() =>
+                                host.shareEntities([folderEntity()])
+                              }
+                            >
+                              <ShareIcon
+                                class="size-3.5 shrink-0"
+                                aria-hidden="true"
+                              />
+                              <span>{t('drive.share')}</span>
+                            </Dropdown.Item>
+                          </Show>
                           <Dropdown.Item
                             onSelect={() =>
                               fireAndForget(

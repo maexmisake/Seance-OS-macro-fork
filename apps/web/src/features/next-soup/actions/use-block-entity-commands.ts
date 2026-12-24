@@ -11,6 +11,7 @@ import { t } from '@app/lib/i18n';
 import { useGlobalNotificationSource } from '@components/app/GlobalAppState';
 import { useSplitPanel } from '@components/app/split-layout/layoutUtils';
 import { useMaybeBlockId } from '@core/block';
+import { hasFeature } from '@core/constant/seanceScope';
 import { useQuickAccess } from '@core/context/quickAccess';
 import { useUserId } from '@core/context/user';
 import { HotkeyTags } from '@core/hotkey/constants';
@@ -223,7 +224,8 @@ export const useBlockEntityCommands = (
     return true;
   };
 
-  const planTimeEnabled = useCalendarSessionsFlag();
+  const calendarSessions = useCalendarSessionsFlag();
+  const planTimeEnabled = () => hasFeature('calendar') && calendarSessions();
   const plannableTask = () => {
     const entity = getEntity();
     return planTimeEnabled() && entity && isTaskEntity(entity)

@@ -10,6 +10,7 @@ import {
   ContextMenuContent,
   ContextMenuTrigger,
 } from '@core/component/ContextMenu';
+import { hasFeature } from '@core/constant/seanceScope';
 import CubeIcon from '@icon/system/regular/cube.svg';
 import FileIcon from '@icon/system/regular/file.svg';
 import FolderIcon from '@icon/system/regular/folder.svg';
@@ -126,12 +127,14 @@ function DriveCreateMenuItems(props: { onStartInlineFolder: () => void }) {
           description={t('create.guideUploadFiles')}
           onSelect={actions.uploadFiles}
         />
-        <CreateMenuItem
-          icon={FolderIcon}
-          title={t('drive.uploadFolder')}
-          description={t('create.guideUploadFolder')}
-          onSelect={actions.uploadFolder}
-        />
+        <Show when={hasFeature('folder-upload')}>
+          <CreateMenuItem
+            icon={FolderIcon}
+            title={t('drive.uploadFolder')}
+            description={t('create.guideUploadFolder')}
+            onSelect={actions.uploadFolder}
+          />
+        </Show>
       </Dropdown.Group>
     </>
   );

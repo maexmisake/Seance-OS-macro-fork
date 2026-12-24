@@ -1,3 +1,4 @@
+import { hasFeature } from '@core/constant/seanceScope';
 import { useCurrentTeamAgents } from '@queries/team-agents/current-team-agents';
 import type { TeamAgent } from '@service-auth/team-agents';
 import { type Accessor, createMemo } from 'solid-js';
@@ -21,7 +22,7 @@ export function useDriveAgents(
   // Kept through a failed refetch (FE-48), so an active "My agents" filter
   // does not go empty on a transient error.
   const { agents } = useCurrentTeamAgents(
-    () => redesignEnabled() && Boolean(userId())
+    () => hasFeature('agents') && redesignEnabled() && Boolean(userId())
   );
 
   const teamAgents = createMemo<TeamAgent[]>(() =>

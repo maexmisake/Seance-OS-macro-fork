@@ -4,6 +4,7 @@ import { parseEmailSearch } from '@app/features/email-view/search/email-search-s
 import { t } from '@app/lib/i18n';
 import { globalSplitManager } from '@app/signal/splitLayout';
 import { useSplitLayout } from '@components/app/split-layout/layout';
+import { hasFeature } from '@core/constant/seanceScope';
 import { useOptionalChannelDirectory } from '@core/context/channels';
 import { useUserId } from '@core/context/user';
 import { debouncedDependent } from '@core/util/debounce';
@@ -145,7 +146,10 @@ export function createSearchEmptyReading(options: {
   // `in:` without `#` names a channel or a mail label; the labels are read
   // only for such a search.
   const labelNames = useMailLabelNames(
-    () => options.enabled() && IN_WITHOUT_HASH.test(options.text())
+    () =>
+      hasFeature('email') &&
+      options.enabled() &&
+      IN_WITHOUT_HASH.test(options.text())
   );
   const labelsNamed = (name: string) =>
     labelNames()?.all.filter(
@@ -210,7 +214,7 @@ export function createSearchEmptyReading(options: {
   // such mail. A search that leaves mail out (`type:task`) reads `in:trash`
   // as a word, as the service does.
   const unsearchedFolder = () => {
-    if (!options.enabled()) return undefined;
+    if (!hasFeature('email') || !options.enabled()) return undefined;
     const text = options.text();
     const read = searchQueryParts(text, options.bindings()).read;
     if (!searchOperatorIndexes(read).includes('email')) return undefined;

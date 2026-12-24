@@ -13,6 +13,7 @@ import { openNewChannelModal } from '@channel/CreateChannelModal';
 import { useSplitPanelOrThrow } from '@components/app/split-layout/layoutUtils';
 import type { BlockName } from '@core/block';
 import { EntityIcon } from '@core/component/EntityIcon';
+import { hasFeature } from '@core/constant/seanceScope';
 import {
   handleFolderSelect,
   openFilePicker,
@@ -107,11 +108,11 @@ function getViewCreateOptions(
     if (viewOnlyLabel) return [{ id: name, label: t(viewOnlyLabel) }];
     return [];
   });
-  if (view === 'documents') {
-    options.push(IMPORT_FILE_OPTION);
-    options.push(IMPORT_FOLDER_OPTION);
-  }
-  if (view === 'folders') {
+  if (view === 'documents') options.push(IMPORT_FILE_OPTION);
+  if (
+    (view === 'documents' || view === 'folders') &&
+    hasFeature('folder-upload')
+  ) {
     options.push(IMPORT_FOLDER_OPTION);
   }
   if (view === 'companies' && crmAccessAllowed()) {

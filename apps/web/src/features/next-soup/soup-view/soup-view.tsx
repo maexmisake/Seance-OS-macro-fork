@@ -79,6 +79,7 @@ import { CustomScrollbar } from '@core/component/CustomScrollbar';
 import { LoadErrorPanel } from '@core/component/EntityLoadGate';
 import { StaticMarkdownContext } from '@core/component/LexicalMarkdown/component/core/StaticMarkdown';
 import { ENABLE_UNIFIED_LIST_AI_INPUT } from '@core/constant/featureFlags';
+import { hasFeature, SELF_HOSTED } from '@core/constant/seanceScope';
 import { useUserId } from '@core/context/user';
 import {
   soupListContainerAttribute,
@@ -412,9 +413,10 @@ export const SoupView = (props: SoupViewProps) => {
     return id && isListViewID(id) ? id : undefined;
   });
 
+  // The pages describe Macro's own service.
   const docsUrl = createMemo(() => {
     const view = activeListView();
-    return view ? LIST_VIEW_DOCS_URL[view] : undefined;
+    return view && !SELF_HOSTED ? LIST_VIEW_DOCS_URL[view] : undefined;
   });
 
   const [filterOpen, setFilterOpen] = createSignal(false);
@@ -548,7 +550,9 @@ export const SoupView = (props: SoupViewProps) => {
                         />
                       </div>
                     </Layer>
-                    <SearchAskAiButton />
+                    <Show when={hasFeature('agents')}>
+                      <SearchAskAiButton />
+                    </Show>
                   </>
                 }
               >

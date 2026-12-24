@@ -6,6 +6,7 @@ import { openPlanTime } from '@app/features/time-tracking/plan-time';
 import { t } from '@app/lib/i18n';
 import { useGlobalNotificationSource } from '@components/app/GlobalAppState';
 import type { SplitHandle } from '@components/app/split-layout/layoutManager';
+import { hasFeature } from '@core/constant/seanceScope';
 import { useUserId } from '@core/context/user';
 import { HotkeyTags } from '@core/hotkey/constants';
 import { createHotkeyGroup, registerHotkey } from '@core/hotkey/hotkeys';
@@ -173,7 +174,8 @@ export const useEntityActionHotkeys = (
   };
 
   const createReminderAction = makeCreateReminderAction();
-  const planTimeEnabled = useCalendarSessionsFlag();
+  const calendarSessions = useCalendarSessionsFlag();
+  const planTimeEnabled = () => hasFeature('calendar') && calendarSessions();
   const plannableTask = () => {
     const entities = getEntitiesForAction();
     const entity = entities.length === 1 ? entities[0] : undefined;

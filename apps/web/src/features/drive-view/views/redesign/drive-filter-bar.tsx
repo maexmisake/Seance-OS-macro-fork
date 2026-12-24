@@ -7,6 +7,7 @@ import { FilterOptionList } from '@app/features/next-soup/soup-view/filters-bar/
 import type { SearchableOptionSource } from '@app/features/next-soup/soup-view/filters-bar/option-source';
 import { SearchableMultiSelectInline } from '@app/features/next-soup/soup-view/filters-bar/searchable-multi-select';
 import { t } from '@app/lib/i18n';
+import { hasFeature } from '@core/constant/seanceScope';
 import CaretDownIcon from '@icon/system/regular/caret-down.svg';
 import SparkleIcon from '@icon/system/regular/sparkle.svg';
 import CloseIcon from '@icon/system/regular/x.svg';
@@ -322,20 +323,25 @@ export function DriveDesktopFilterBar(props: {
       data-testid="drive-filter-bar"
       class="flex shrink-0 flex-wrap items-center gap-2 border-b border-edge-muted bg-panel/45 px-4 py-2"
     >
-      <Button
-        variant="secondary"
-        size="sm"
-        data-testid="drive-ask-ai"
-        tooltip={t('drive.askAiTooltip')}
-        disabled={askAi.pending()}
-        class="text-xs font-medium text-ink"
-        onClick={handleAskAi}
-      >
-        <SparkleIcon class="size-3.5 shrink-0 text-accent" aria-hidden="true" />
-        <span>{t('drive.askAi')}</span>
-      </Button>
+      <Show when={hasFeature('agents')}>
+        <Button
+          variant="secondary"
+          size="sm"
+          data-testid="drive-ask-ai"
+          tooltip={t('drive.askAiTooltip')}
+          disabled={askAi.pending()}
+          class="text-xs font-medium text-ink"
+          onClick={handleAskAi}
+        >
+          <SparkleIcon
+            class="size-3.5 shrink-0 text-accent"
+            aria-hidden="true"
+          />
+          <span>{t('drive.askAi')}</span>
+        </Button>
 
-      <div class="h-4 w-px shrink-0 bg-edge-muted" aria-hidden="true" />
+        <div class="h-4 w-px shrink-0 bg-edge-muted" aria-hidden="true" />
+      </Show>
 
       <Show when={filters.isShared()}>
         <Tabs<DriveShareScope>

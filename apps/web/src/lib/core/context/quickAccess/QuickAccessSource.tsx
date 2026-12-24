@@ -8,6 +8,7 @@ import { readEntityAppearance } from '@app/features/entity-appearance/core/appea
 import { scheduleToEntity } from '@app/features/routines/queries/entities';
 import { useSchedulesQuery } from '@app/features/routines/queries/schedules';
 import { itemToSafeName } from '@core/constant/allBlocks';
+import { hasFeatureFor } from '@core/constant/seanceScope';
 import {
   useChannelDirectory,
   useDmActivityByUserId,
@@ -1141,8 +1142,9 @@ export function createQuickAccessValue(): QuickAccessContextValue {
     const projectedBuckets = createMemo(() =>
       (buckets.length ? buckets : BUCKET_COMBINATIONS.all).filter(
         (bucket) =>
-          (bucket !== 'crm_company' && bucket !== 'crm_contact') ||
-          crmAccessAllowed()
+          hasFeatureFor(bucket) &&
+          ((bucket !== 'crm_company' && bucket !== 'crm_contact') ||
+            crmAccessAllowed())
       )
     );
     const personExclusions = createContactExclusions(

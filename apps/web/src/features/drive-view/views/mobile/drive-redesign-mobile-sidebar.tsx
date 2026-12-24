@@ -6,6 +6,7 @@ import {
 import { FavoriteIcon } from '@app/features/favorites/FavoriteIcon';
 import { t } from '@app/lib/i18n';
 import { useFavoriteDisplayName } from '@app/util/favorites';
+import { hasFeature } from '@core/constant/seanceScope';
 import ClockIcon from '@icon/system/regular/clock.svg';
 import FolderIcon from '@icon/system/regular/folder.svg';
 import FolderPlusIcon from '@icon/system/regular/folder-plus.svg';
@@ -183,15 +184,17 @@ export function DriveRedesignMobileSidebar(props: { onNavigate?: () => void }) {
             <span class="truncate">{t('drive.recent')}</span>
           </ViewSidebar.Item>
 
-          <ViewSidebar.Item
-            active={isTabActive('shared')}
-            onClick={() => navigateTab('shared')}
-          >
-            <ViewSidebar.Icon>
-              <UsersIcon class="size-4 shrink-0" aria-hidden="true" />
-            </ViewSidebar.Icon>
-            <span class="truncate">{t('drive.sharedWithMe')}</span>
-          </ViewSidebar.Item>
+          <Show when={hasFeature('sharing')}>
+            <ViewSidebar.Item
+              active={isTabActive('shared')}
+              onClick={() => navigateTab('shared')}
+            >
+              <ViewSidebar.Icon>
+                <UsersIcon class="size-4 shrink-0" aria-hidden="true" />
+              </ViewSidebar.Icon>
+              <span class="truncate">{t('drive.sharedWithMe')}</span>
+            </ViewSidebar.Item>
+          </Show>
 
           <ViewSidebar.Item
             active={isTabActive('starred')}

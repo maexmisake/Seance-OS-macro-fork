@@ -33,6 +33,7 @@ import {
 } from '@core/component/SharePermissions';
 import { toast } from '@core/component/Toast/Toast';
 import { openLoginModal } from '@core/component/TopBar/LoginButton';
+import { hasFeature } from '@core/constant/seanceScope';
 import { isTouchDevice } from '@core/mobile/isTouchDevice';
 import { fireAndForget } from '@core/util/fireAndForget';
 import DownloadIcon from '@icon/system/regular/download-simple.svg';
@@ -174,20 +175,23 @@ export function PdfDetailDocument(props: {
       documentMetadata={props.data.documentMetadata}
       userAccessLevel={props.data.userAccessLevel}
     >
-      <SidePanel.HeaderActions>
-        <HeaderActionGroup label={t('drive.fileActionsLabel')}>
-          <AskMacroButton
-            grouped
-            entity={{
-              type: 'document',
-              id: props.documentId,
-              name:
-                props.data.documentMetadata.documentName ?? 'Unknown Filename',
-              fileType: 'pdf',
-            }}
-          />
-        </HeaderActionGroup>
-      </SidePanel.HeaderActions>
+      <Show when={hasFeature('agents')}>
+        <SidePanel.HeaderActions>
+          <HeaderActionGroup label={t('drive.fileActionsLabel')}>
+            <AskMacroButton
+              grouped
+              entity={{
+                type: 'document',
+                id: props.documentId,
+                name:
+                  props.data.documentMetadata.documentName ??
+                  'Unknown Filename',
+                fileType: 'pdf',
+              }}
+            />
+          </HeaderActionGroup>
+        </SidePanel.HeaderActions>
+      </Show>
       <PdfDocument
         documentId={props.documentId}
         documentVersionId={props.data.documentMetadata.documentVersionId}

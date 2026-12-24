@@ -4,6 +4,7 @@ import {
   type SearchOperatorKnownNames,
   searchOperatorPersonNames,
 } from '@app/features/next-soup/core/search-operators';
+import { hasFeature } from '@core/constant/seanceScope';
 import { useChannelDirectory } from '@core/context/channels';
 import { useQuickAccess } from '@core/context/quickAccess';
 import { useUserId } from '@core/context/user';
@@ -91,7 +92,7 @@ export function createSearchOperatorLookup(
     }
   );
   const people = useNamedPeople(userId, personNames);
-  const linksQuery = useMailAccountsQuery();
+  const linksQuery = useMailAccountsQuery(() => hasFeature('email'));
   // Every channel the list can name is in once the directory has loaded.
   const directory = useChannelDirectory();
   // Offline, a read that hasn't answered waits for the network, not for us.

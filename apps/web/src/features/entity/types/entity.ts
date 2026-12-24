@@ -1,3 +1,4 @@
+import { hasFeatureFor } from '@core/constant/seanceScope';
 import type { DateValue } from '@core/util/date';
 import type { OutsideMember } from '@core/util/member-address-match';
 import type { SelectedOption } from '@property/utils/task-status';
@@ -680,6 +681,12 @@ export const isSkillEntity = (entity: EntityData): entity is SkillEntity => {
     entity.subType?.type === 'skill'
   );
 };
+
+/** Whether this build offers the feature `entity` belongs to. */
+export const isOfferedEntity = (entity: EntityData): boolean =>
+  hasFeatureFor(entity.type) &&
+  // A skill is a document by type.
+  (entity.type !== 'document' || hasFeatureFor(entity.subType?.type ?? ''));
 
 export const isGithubPrEntity = (
   entity: EntityData

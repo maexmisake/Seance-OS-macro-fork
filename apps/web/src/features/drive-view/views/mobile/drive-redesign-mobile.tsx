@@ -14,6 +14,7 @@ import { SplitPanel } from '@components/app/split-panel';
 import { EntityIcon } from '@core/component/EntityIcon';
 import { toast } from '@core/component/Toast/Toast';
 import { ShareTrigger } from '@core/component/TopBar/ShareButton';
+import { hasFeature } from '@core/constant/seanceScope';
 import { triggerFocusNewElement } from '@core/directive/focusInput';
 import { fireAndForget } from '@core/util/fireAndForget';
 import {
@@ -902,7 +903,13 @@ export function DriveRedesignMobileWorkspace(props: { tour?: JSX.Element }) {
                             </Button>
                           </Show>
 
-                          <Show when={!isTrash() && !isStarred()}>
+                          <Show
+                            when={
+                              !isTrash() &&
+                              !isStarred() &&
+                              display.filters.groups().length > 0
+                            }
+                          >
                             <DriveRedesignMobileFilterDrawer />
                           </Show>
 
@@ -1007,7 +1014,14 @@ export function DriveRedesignMobileWorkspace(props: { tour?: JSX.Element }) {
                     </Show>
 
                     {/* Compact horizontally-scrollable Ask AI + filter pills */}
-                    <Show when={!isTrash() && !isStarred()}>
+                    <Show
+                      when={
+                        !isTrash() &&
+                        !isStarred() &&
+                        (hasFeature('agents') ||
+                          display.filters.groups().length > 0)
+                      }
+                    >
                       <DriveMobileFilterStrip />
                     </Show>
 

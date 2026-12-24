@@ -1,4 +1,5 @@
 import { t } from '@app/lib/i18n';
+import { hasFeature } from '@core/constant/seanceScope';
 import { fileFolderDrop } from '@core/directive/fileFolderDrop';
 import ArrowsOutIcon from '@icon/system/regular/arrows-out.svg';
 import FileIcon from '@icon/system/regular/file.svg';
@@ -151,14 +152,16 @@ export function FolderComposer(props: {
                   >
                     {t('drive.addFiles')}
                   </Button>
-                  <Button
-                    size="sm"
-                    variant="secondary"
-                    disabled={props.busy}
-                    onClick={props.onFolder}
-                  >
-                    {t('drive.addFolder')}
-                  </Button>
+                  <Show when={hasFeature('folder-upload')}>
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      disabled={props.busy}
+                      onClick={props.onFolder}
+                    >
+                      {t('drive.addFolder')}
+                    </Button>
+                  </Show>
                 </div>
                 <Show when={props.preparing}>
                   <p role="status" class="text-xs text-ink-muted">

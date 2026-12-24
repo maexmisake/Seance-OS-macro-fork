@@ -9,6 +9,7 @@ import { t } from '@app/lib/i18n';
 import { useSplitPanelOrThrow } from '@components/app/split-layout/layoutUtils';
 import { MenuItem } from '@core/component/ContextMenu';
 import { toast } from '@core/component/Toast/Toast';
+import { hasFeature } from '@core/constant/seanceScope';
 import { createScrollTopFade } from '@core/util/createScrollTopFade';
 import { fireAndForget } from '@core/util/fireAndForget';
 import { isEditableInput } from '@core/util/isEditableInput';
@@ -633,12 +634,14 @@ function DriveListRowItem(props: {
                   <span>{t('drive.move')}</span>
                 </Dropdown.Item>
               </Show>
-              <Dropdown.Item
-                onSelect={() => host.shareEntities([props.row.entity])}
-              >
-                <ShareIcon class="size-3.5 shrink-0" aria-hidden="true" />
-                <span>{t('drive.share')}</span>
-              </Dropdown.Item>
+              <Show when={hasFeature('sharing')}>
+                <Dropdown.Item
+                  onSelect={() => host.shareEntities([props.row.entity])}
+                >
+                  <ShareIcon class="size-3.5 shrink-0" aria-hidden="true" />
+                  <span>{t('drive.share')}</span>
+                </Dropdown.Item>
+              </Show>
               <Show when={!initiativeId()}>
                 <Dropdown.Item
                   onSelect={() =>

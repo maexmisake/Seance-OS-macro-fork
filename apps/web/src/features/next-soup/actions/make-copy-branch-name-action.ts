@@ -1,5 +1,6 @@
 import { t } from '@app/lib/i18n';
 import { toast } from '@core/component/Toast/Toast';
+import { hasFeature } from '@core/constant/seanceScope';
 import { copyBranchNameToClipboard } from '@core/util/branchName';
 import { writeClipboardData } from '@core/util/dataTransfer';
 import { type EntityData, isGithubPrEntity, isTaskEntity } from '@entity';
@@ -13,6 +14,7 @@ export const makeCopyBranchNameAction = (
   options: { silent?: boolean } = {}
 ) => {
   const canExecute = (entity: EntityData): boolean => {
+    if (!hasFeature('reviews')) return false;
     if (isGithubPrEntity(entity)) return !!entity.metadata.headBranch;
     return isTaskEntity(entity);
   };

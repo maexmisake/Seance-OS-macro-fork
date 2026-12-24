@@ -12,6 +12,7 @@ import {
 import { usePosthog } from '@app/lib/analytics/posthog';
 import { EntityIcon } from '@core/component/EntityIcon';
 import { UserIcon } from '@core/component/UserIcon';
+import { hasFeatureFor } from '@core/constant/seanceScope';
 import { useQuickAccess } from '@core/context/quickAccess';
 import { useUserId } from '@core/context/user';
 import { getDisplayName, getShownEmail } from '@core/user/displayName';
@@ -323,7 +324,9 @@ export function useSearchFacets(
     ...[
       ...SEARCH_INDEX_OPTIONS,
       ...(calendarSearchEnabled() ? [CALENDAR_TYPE_OPTION] : []),
-    ].map((o) => ({ id: o.value, label: o.label, icon: o.icon })),
+    ]
+      .filter((o) => hasFeatureFor(o.value))
+      .map((o) => ({ id: o.value, label: o.label, icon: o.icon })),
   ]);
 
   const buildTypeFacet = () =>

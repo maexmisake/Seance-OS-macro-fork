@@ -1,3 +1,4 @@
+import { hasFeatureFor } from '@core/constant/seanceScope';
 import { fireAndForget } from '@core/util/fireAndForget';
 import type { DatabaseEntity } from '@entity';
 import { useFavoritesData } from '@queries/favorites/favorites';
@@ -34,6 +35,9 @@ function createSidebarFavorites() {
   const favoritesData = useFavoritesData();
   return createMemo(() =>
     (favoritesData()?.favorites ?? [])
+      .filter((favorite) =>
+        hasFeatureFor(favorite.documentSubType ?? favorite.entityType)
+      )
       .filter(
         (favorite) =>
           favorite.entityType === 'project' ||

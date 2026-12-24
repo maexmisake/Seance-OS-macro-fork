@@ -2,6 +2,7 @@ import { MobileFilterDrawer } from '@app/components/view-shell/MobileFilterDrawe
 import { t } from '@app/lib/i18n';
 import { MobileDrawer } from '@components/app/mobile/MobileDrawer';
 import { EntityIcon } from '@core/component/EntityIcon';
+import { hasFeature } from '@core/constant/seanceScope';
 import { useContactFilterOptions } from '@core/user/use-contact-filter-options';
 import CaretDownIcon from '@icon/system/regular/caret-down.svg';
 import RobotIcon from '@icon/system/regular/robot.svg';
@@ -105,16 +106,18 @@ export function DriveMobileFilterStrip() {
         data-testid="drive-mobile-filter-strip"
         class="flex items-center gap-1.5 overflow-x-auto pb-0.5 [scrollbar-width:none]"
       >
-        <button
-          type="button"
-          data-testid="drive-mobile-ask-ai"
-          disabled={askAi.pending()}
-          class="island inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border border-accent/35 bg-accent/14 px-3 text-xs font-semibold text-accent disabled:opacity-50"
-          onClick={handleAskAi}
-        >
-          <SparkleIcon class="size-3.5 shrink-0" aria-hidden="true" />
-          <span>{t('drive.askAi')}</span>
-        </button>
+        <Show when={hasFeature('agents')}>
+          <button
+            type="button"
+            data-testid="drive-mobile-ask-ai"
+            disabled={askAi.pending()}
+            class="island inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border border-accent/35 bg-accent/14 px-3 text-xs font-semibold text-accent disabled:opacity-50"
+            onClick={handleAskAi}
+          >
+            <SparkleIcon class="size-3.5 shrink-0" aria-hidden="true" />
+            <span>{t('drive.askAi')}</span>
+          </button>
+        </Show>
 
         <Show when={!filters.isRecent()}>
           <MobilePillButton
@@ -140,13 +143,15 @@ export function DriveMobileFilterStrip() {
           />
         </Show>
 
-        <MobilePillButton
-          testId="drive-mobile-pill-source"
-          label={sourceLabel()}
-          active={scopeValue() !== 'default'}
-          onOpen={() => setSheet('scope')}
-          onClear={() => filters.clearGroup('scope')}
-        />
+        <Show when={hasFeature('email')}>
+          <MobilePillButton
+            testId="drive-mobile-pill-source"
+            label={sourceLabel()}
+            active={scopeValue() !== 'default'}
+            onOpen={() => setSheet('scope')}
+            onClear={() => filters.clearGroup('scope')}
+          />
+        </Show>
       </div>
 
       <MobileDrawer
@@ -220,24 +225,26 @@ export function DriveMobileFilterStrip() {
                         {t('drive.filterCreatedByMe')}
                       </MobileFilterDrawer.Option>
                     </Show>
-                    <MobileFilterDrawer.Option
-                      selectionMode="multiple"
-                      checked={filters.isSelected(
-                        'created-by',
-                        DRIVE_CREATOR_PRESET_MY_AGENTS
-                      )}
-                      onChange={(checked) =>
-                        filters.setSelected(
+                    <Show when={hasFeature('agents')}>
+                      <MobileFilterDrawer.Option
+                        selectionMode="multiple"
+                        checked={filters.isSelected(
                           'created-by',
-                          DRIVE_CREATOR_PRESET_MY_AGENTS,
-                          checked
-                        )
-                      }
-                      icon={<RobotIcon class="size-4 text-ink-muted" />}
-                    >
-                      {t('drive.filterCreatedByMyAgents')}
-                      {myAgentCount() > 0 ? ` (${myAgentCount()})` : ''}
-                    </MobileFilterDrawer.Option>
+                          DRIVE_CREATOR_PRESET_MY_AGENTS
+                        )}
+                        onChange={(checked) =>
+                          filters.setSelected(
+                            'created-by',
+                            DRIVE_CREATOR_PRESET_MY_AGENTS,
+                            checked
+                          )
+                        }
+                        icon={<RobotIcon class="size-4 text-ink-muted" />}
+                      >
+                        {t('drive.filterCreatedByMyAgents')}
+                        {myAgentCount() > 0 ? ` (${myAgentCount()})` : ''}
+                      </MobileFilterDrawer.Option>
+                    </Show>
                     <Show when={teamAgentCount() > myAgentCount()}>
                       <MobileFilterDrawer.Option
                         selectionMode="multiple"
@@ -267,7 +274,11 @@ export function DriveMobileFilterStrip() {
                     createSource={useContactFilterOptions}
                     enabled={() => sheet() === 'created-by'}
                     activeIds={nonPresetCreatorIds}
-                    placeholder={t('drive.filterPeopleSearchPlaceholder')}
+                    placeholder={t(
+                      hasFeature('agents')
+                        ? 'drive.filterPeopleSearchPlaceholder'
+                        : 'drive.filterCreatorsSearchPlaceholder'
+                    )}
                     onChange={(id, checked) =>
                       filters.setSelected('created-by', id, checked)
                     }

@@ -1,5 +1,6 @@
 import { t } from '@app/lib/i18n';
 import { ScopedPortal } from '@core/component/ScopedPortal';
+import { hasFeature } from '@core/constant/seanceScope';
 import type { EntityData } from '@entity';
 import ShareIcon from '@icon/share.svg';
 import CopyIcon from '@icon/system/regular/copy.svg';
@@ -58,10 +59,12 @@ export function DriveSelectionToolbar(props: DriveSelectionToolbarProps) {
                   {props.allStarred ? t('drive.unstar') : t('drive.star')}
                 </span>
               </Toolbar.Button>
-              <Toolbar.Button onClick={props.onShare}>
-                <ShareIcon class="size-3.5 shrink-0" aria-hidden="true" />
-                <span>{t('drive.share')}</span>
-              </Toolbar.Button>
+              <Show when={hasFeature('sharing')}>
+                <Toolbar.Button onClick={props.onShare}>
+                  <ShareIcon class="size-3.5 shrink-0" aria-hidden="true" />
+                  <span>{t('drive.share')}</span>
+                </Toolbar.Button>
+              </Show>
               <Toolbar.Button onClick={props.onDuplicate}>
                 <CopyIcon class="size-3.5 shrink-0" aria-hidden="true" />
                 <span>{t('drive.duplicate')}</span>
