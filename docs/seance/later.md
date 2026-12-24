@@ -117,6 +117,8 @@ Macro runs these in its cloud, and its own local setup leaves them out too.
 - Most services can reach the internet but don't need to. The network `data` has no
   way out: `web`, `unfurl-service` and `image-proxy-service` need one, the rest could
   stay in.
+- The mailbox (`axllent/mailpit:v1.20`) is from 2024 and has known holes. The front door
+  keeps other websites away from them, but take a newer version.
 - It is plain HTTP on this computer. Safari does not accept the sign-in cookies
   that way, and any other device needs HTTPS.
 - Seance answers only as `localhost` and `127.0.0.1`, and only its own pages. A name on

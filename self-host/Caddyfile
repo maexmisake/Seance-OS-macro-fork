@@ -27,9 +27,11 @@ http://localhost, http://127.0.0.1, http://web {
 		not header Origin http://127.0.0.1:{port}
 	}
 	error @other_page 403
-	# An order for the queues fits into the address of a picture, and a picture does
-	# not name its page.
-	@order query Action=*
+	# Two orders fit into the address of a picture, and a picture does not name its
+	# page: one makes the mailbox fetch any address, the other is for the queues. That
+	# one is looked for in the address as written, with its letters spelled out or as
+	# %41, because `query` lets a malformed address pass and the queues don't mind.
+	@order `path('/mailpit/proxy*') || (path('/local-storage/*', '/static-file/*') && {query}.matches('Action=|%([46][1-9A-Fa-f]|[57][0-9Aa])'))`
 	error @order 403
 
 	redir / "/app/?{query}" 302
