@@ -1,5 +1,5 @@
 import { PillTabs } from '@components/app/mobile/PillTabs';
-import { MobileHeaderIsland } from '@components/app/mobile-header/island';
+import { HeaderIsland } from '@components/app/split-layout/components/HeaderIsland';
 import { hasFeature } from '@core/constant/seanceScope';
 import { Show } from 'solid-js';
 import { useHomeView } from '../home-view-context';
@@ -31,9 +31,9 @@ export function HomeTabs() {
       <Show
         when={hasFeature('email')}
         fallback={
-          <MobileHeaderIsland class="mr-auto">
+          <HeaderIsland class="mr-auto">
             <span class="truncate text-sm font-semibold">Home</span>
-          </MobileHeaderIsland>
+          </HeaderIsland>
         }
       >
         <PillTabs
