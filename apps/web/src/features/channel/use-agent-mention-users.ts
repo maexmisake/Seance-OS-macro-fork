@@ -1,6 +1,8 @@
 import { useCodexAgentsAccess } from '@core/codex/flag';
 import { isCodexBotId } from '@core/constant/codexAgent';
 import { isCursorBotId } from '@core/constant/cursorAgent';
+import { isBotPrincipalId } from '@core/constant/macroAgent';
+import { hasFeature } from '@core/constant/seanceScope';
 import { useCursorAgentsAccess } from '@core/cursor/flag';
 import type { IUser } from '@core/user/types';
 import { uniqueByKey } from '@core/util/compareUtils';
@@ -39,6 +41,9 @@ export function useAgentMentionUsers(
 export function useAgentMentionUserTransform(
   enabled: Accessor<boolean> = () => true
 ): (users: readonly IUser[]) => IUser[] {
+  if (!hasFeature('agents'))
+    return (users) => users.filter((user) => !isBotPrincipalId(user.id));
+
   const canUseCursor = useCursorAgentsAccess();
   const canUseCodex = useCodexAgentsAccess();
 

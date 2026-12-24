@@ -10,6 +10,7 @@ import {
   type BlockName,
   BlockRegistry,
 } from '@core/block';
+import { hasFeature, hasFeatureFor } from '@core/constant/seanceScope';
 import { shouldUseMobileClipboardImageRecovery } from '@core/mobile/mobileClipboardImageRecovery';
 import { fireAndForget } from '@core/util/fireAndForget';
 import { isValidMacroAppHostname } from '@core/util/macroAppUrl';
@@ -316,7 +317,8 @@ function registerTextPastePlugin(
             return true;
           }
 
-          const githubPr = parsePastedGithubPrUrl(pastedText);
+          const githubPr =
+            hasFeature('reviews') && parsePastedGithubPrUrl(pastedText);
           if (githubPr && editor.hasNode(PullRequestMentionNode)) {
             const selection = $getSelection();
             if (!$isRangeSelection(selection) || !selection.isCollapsed()) {
@@ -330,6 +332,7 @@ function registerTextPastePlugin(
 
           const trimmedPaste = pastedText.trim();
           if (
+            hasFeature('scheduling') &&
             isMacroBookingUrl(trimmedPaste) &&
             editor.hasNode(BookingLinkMentionNode)
           ) {
@@ -356,7 +359,12 @@ function registerTextPastePlugin(
             pastedText,
             resolveAppLink
           );
-          if (!parsedMacroAppUrl?.id || !parsedMacroAppUrl.block) {
+          // An address of something this build leaves out stays a plain link.
+          if (
+            !parsedMacroAppUrl?.id ||
+            !parsedMacroAppUrl.block ||
+            !hasFeatureFor(parsedMacroAppUrl.block)
+          ) {
             // Large plain-text pastes collapse into a block-level PasteNode
             // (Anthropic-style "pasted" chip). Only handle genuine plain text
             // pastes: defer to the richer paste handlers for HTML / Lexical

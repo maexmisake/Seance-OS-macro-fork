@@ -6,6 +6,7 @@ import {
 import { t } from '@app/lib/i18n';
 import { useSplitLayout } from '@components/app/split-layout/layout';
 import { CrmRecordIcon } from '@core/component/CrmRecordIcon';
+import { hasFeature } from '@core/constant/seanceScope';
 import { isTouchDevice } from '@core/mobile/isTouchDevice';
 import { fireAndForget } from '@core/util/fireAndForget';
 import { openInNewSplitForMention } from '@core/util/openInNewSplit';
@@ -147,13 +148,15 @@ export function ContactMention(props: ContactMentionDecoratorProps) {
                 </Show>
               </div>
             </div>
-            <div class="mt-2 text-xs text-ink-muted">
-              {t(
-                props.isCompany
-                  ? 'crm.mentionCompanyCardHint'
-                  : 'crm.mentionContactCardHint'
-              )}
-            </div>
+            <Show when={hasFeature('crm')}>
+              <div class="mt-2 text-xs text-ink-muted">
+                {t(
+                  props.isCompany
+                    ? 'crm.mentionCompanyCardHint'
+                    : 'crm.mentionContactCardHint'
+                )}
+              </div>
+            </Show>
           </div>
         </Portal>
       </Show>

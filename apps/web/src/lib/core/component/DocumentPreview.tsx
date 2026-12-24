@@ -45,6 +45,7 @@ import {
   itemToBlockName,
   resolveBlockAlias,
 } from '@core/constant/allBlocks';
+import { hasFeature, hasFeatureFor } from '@core/constant/seanceScope';
 import { COMMENT_LINK_PARAM } from '@core/messages/comment-link';
 import { copyBranchNameToClipboard } from '@core/util/branchName';
 import { fireAndForget } from '@core/util/fireAndForget';
@@ -675,7 +676,7 @@ export function DocumentPreviewContent(props: DocumentPreviewContentProps) {
 
   // Derived state
   const canOpenInChat = createCallback(() => {
-    if (blockName && ['chat'].includes(blockName)) {
+    if (!hasFeature('agents') || (blockName && ['chat'].includes(blockName))) {
       return false;
     }
     const validChatInputTypes = [
@@ -714,7 +715,9 @@ export function DocumentPreviewContent(props: DocumentPreviewContentProps) {
   // calendars previews read-only: there is no event of theirs to open.
   const isReadOnlyCalendarShare = () => calendarOpen()?.kind === 'read_only';
   const isOpenable = () =>
-    !!props.documentInfo.isOpenable && !isReadOnlyCalendarShare();
+    !!props.documentInfo.isOpenable &&
+    hasFeatureFor(targetBlockType()) &&
+    !isReadOnlyCalendarShare();
 
   const openTarget = async (event: MouseEvent): Promise<boolean> => {
     const calendarTarget = calendarOpenTarget();
@@ -994,7 +997,9 @@ export function DocumentPreviewContent(props: DocumentPreviewContentProps) {
             >
               Copy Link
             </Dropdown.CopyItem>
-            <Show when={props.documentInfo.type === 'task'}>
+            <Show
+              when={props.documentInfo.type === 'task' && hasFeature('reviews')}
+            >
               <Dropdown.CopyItem
                 icon={<GitBranchIcon class="size-4" />}
                 onCopy={handleCopyBranchName}

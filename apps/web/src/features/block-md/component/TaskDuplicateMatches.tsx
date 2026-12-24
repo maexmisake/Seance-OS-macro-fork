@@ -1,6 +1,7 @@
 import { SidePanel } from '@components/app/side-panel';
 import { DocumentMention } from '@core/component/LexicalMarkdown/component/decorator/DocumentMention';
 import { toast } from '@core/component/Toast/Toast';
+import { hasFeature } from '@core/constant/seanceScope';
 import CaretDownIcon from '@icon/system/regular/caret-down.svg';
 import WarningIcon from '@icon/system/regular/warning.svg';
 import { queryReadyGate } from '@queries/gate';
@@ -67,7 +68,10 @@ type TaskDuplicateMatchesState = ReturnType<typeof useTaskDuplicateMatches>;
 function useTaskDuplicateMatches() {
   const { documentId } = useMarkdownDocument();
   const blockId = documentId();
-  const matchesQuery = useTaskDuplicatesQuery(() => blockId);
+  // An AI service finds the matches. An empty id makes no request.
+  const matchesQuery = useTaskDuplicatesQuery(() =>
+    hasFeature('agents') ? blockId : ''
+  );
   const dismissMutation = useDismissTaskDuplicatesMutation(() => blockId);
 
   const matches = () => (queryReadyGate(matchesQuery) ? matchesQuery.data : []);

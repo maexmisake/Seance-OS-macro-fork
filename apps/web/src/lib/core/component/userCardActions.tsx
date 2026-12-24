@@ -4,6 +4,7 @@ import { createBotSettingsUserCardAction } from '@app/features/settings/bot-sett
 import { useSplitLayout } from '@components/app/split-layout/layout';
 import { toast } from '@core/component/Toast/Toast';
 import { isBotPrincipalId } from '@core/constant/macroAgent';
+import { hasFeature } from '@core/constant/seanceScope';
 import { useUserId } from '@core/context/user';
 import { getShownEmailFor, useIsConnectedSecondaryInbox } from '@core/user';
 import { useOpenDirectMessage } from '@core/util/open-direct-message';
@@ -88,11 +89,17 @@ export function useUserCardActions(
   // it was mentioned, and a DM channel it never reads would look like a
   // conversation that is simply being ignored.
   const canDirectMessage = () =>
-    canTreatAsUser() && !isBotPrincipalId(userId());
+    hasFeature('channels') && canTreatAsUser() && !isBotPrincipalId(userId());
 
-  const contactActions = createCrmUserCardActions(() => target().email);
-  const settingsAction = createBotSettingsUserCardAction(userId);
-  const screenAction = createScreenUserCardAction(userId);
+  const contactActions = hasFeature('crm')
+    ? createCrmUserCardActions(() => target().email)
+    : () => [];
+  const settingsAction = hasFeature('agents')
+    ? createBotSettingsUserCardAction(userId)
+    : () => undefined;
+  const screenAction = hasFeature('agents')
+    ? createScreenUserCardAction(userId)
+    : () => undefined;
 
   const copyAction = (
     id: UserCardActionId,
@@ -165,7 +172,10 @@ export function useUserCardActions(
     const screen = screenAction();
     if (screen) actions.push(screen);
 
-    if (canTreatAsUser()) {
+    if (
+      canTreatAsUser() &&
+      (hasFeature('agents') || !isBotPrincipalId(userId()))
+    ) {
       actions.push({
         id: 'assign-task',
         label: 'Assign task',

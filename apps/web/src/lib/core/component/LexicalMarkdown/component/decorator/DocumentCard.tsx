@@ -14,12 +14,14 @@ import { PreviewAuthorName } from '@core/component/PreviewAuthorName';
 import { toast } from '@core/component/Toast/Toast';
 import { resolveBlockAlias, verifyBlockName } from '@core/constant/allBlocks';
 import { ENABLE_BLOCK_IN_BLOCK } from '@core/constant/featureFlags';
+import { hasFeature, SELF_HOSTED } from '@core/constant/seanceScope';
 import { canNestBlock, createBlockInstance } from '@core/orchestrator';
 import { blockElementSignal } from '@core/signal/blockElement';
 import { copyBranchNameToClipboard } from '@core/util/branchName';
 import { fireAndForget } from '@core/util/fireAndForget';
 import { lazyNamed } from '@core/util/lazyNamed';
 import { matches } from '@core/util/match';
+import { buildSimpleEntityUrl } from '@core/util/url';
 import Minimize from '@icon/system/regular/arrows-in.svg';
 import SplitIcon from '@icon/system/regular/columns.svg';
 import DotsThree from '@icon/system/regular/dots-three.svg';
@@ -474,6 +476,7 @@ function DocumentCardInner(props: DocumentCardDecoratorProps) {
   };
 
   const canOpenInChat = () =>
+    hasFeature('agents') &&
     currentBlockName !== 'chat' &&
     ['write', 'pdf', 'md', 'code', 'image', 'canvas'].includes(props.blockName);
 
@@ -504,6 +507,16 @@ function DocumentCardInner(props: DocumentCardDecoratorProps) {
 
   const handleCopy = async () => {
     try {
+      // The address below is Macro's own site.
+      if (SELF_HOSTED) {
+        await navigator.clipboard.writeText(
+          buildSimpleEntityUrl(
+            { type: props.blockName, id: props.documentId },
+            props.blockParams
+          )
+        );
+        return true;
+      }
       let hostname = window.location.hostname.replace('www.', '').toLowerCase();
       if (hostname === 'localhost') {
         hostname = 'dev.macro.com';
@@ -687,7 +700,9 @@ function DocumentCardInner(props: DocumentCardDecoratorProps) {
                 >
                   <span class="flex-1 truncate">Copy Link</span>
                 </Dropdown.CopyItem>
-                <Show when={props.blockName === 'task'}>
+                <Show
+                  when={props.blockName === 'task' && hasFeature('reviews')}
+                >
                   <Dropdown.CopyItem
                     icon={<GitBranchIcon class="size-4" />}
                     onCopy={() =>

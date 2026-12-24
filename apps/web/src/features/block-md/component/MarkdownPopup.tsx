@@ -44,6 +44,7 @@ import { textStylePlugin } from '@core/component/LexicalMarkdown/plugins/text-st
 import { ScopedPortal } from '@core/component/ScopedPortal';
 import { toast } from '@core/component/Toast/Toast';
 import { ENABLE_MARKDOWN_COMMENTS } from '@core/constant/featureFlags';
+import { hasFeature } from '@core/constant/seanceScope';
 import { useUserId } from '@core/context/user';
 import { isTouchDevice } from '@core/mobile/isTouchDevice';
 import {
@@ -527,7 +528,7 @@ export function MarkdownPopup(props: {
   const shouldShowTableButton = () =>
     Boolean(canEdit() && convertibleListKey());
 
-  const shouldShowEditWithAiButton = () => canEdit();
+  const shouldShowEditWithAiButton = () => canEdit() && hasFeature('agents');
 
   /** Resolves to the point after the inserted mention, or null if it failed. */
   const insertTaskMention = (

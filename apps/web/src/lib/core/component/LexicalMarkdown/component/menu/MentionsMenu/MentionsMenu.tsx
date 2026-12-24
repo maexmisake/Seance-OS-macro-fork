@@ -16,6 +16,7 @@ import {
   enableWhatsappLinked,
   isFeatureEnabled,
 } from '@core/constant/featureFlags';
+import { hasFeature, hasFeatureFor } from '@core/constant/seanceScope';
 import {
   type EntityBucket,
   type EntityItem,
@@ -87,6 +88,7 @@ import { useMentionsMenuController } from './MentionsMenuController';
 import { rankMentions } from './utils/mention-ranking';
 import { createItemHandler } from './utils/mentionHandlers';
 import { sortMobileMentions } from './utils/mobileSort';
+import { offeredSources } from './utils/offered-sources';
 
 const TARGET_ITEMS = 8;
 const VIRTUAL_ITEM_HEIGHT = 36;
@@ -159,7 +161,13 @@ type MentionsMenuProps = {
 export function MentionsMenu(props: MentionsMenuProps) {
   return (
     <Suspense fallback={null}>
-      <MentionsMenuInner {...props} />
+      <MentionsMenuInner
+        {...props}
+        sources={offeredSources(props.sources)}
+        documentBuckets={(
+          props.documentBuckets ?? DEFAULT_DOCUMENT_BUCKETS
+        ).filter(hasFeatureFor)}
+      />
     </Suspense>
   );
 }
@@ -239,7 +247,8 @@ function MentionsMenuInner(props: MentionsMenuProps) {
     useEntityMention({
       buckets: props.documentBuckets ?? DEFAULT_DOCUMENT_BUCKETS,
       searchTerm: activeSearchTerm,
-      enabled: props.menu.isOpen,
+      // An empty list of buckets would list every one of them.
+      enabled: () => props.menu.isOpen() && props.documentBuckets?.length !== 0,
     });
   const docs = docsMention.entities;
 
@@ -248,11 +257,11 @@ function MentionsMenuInner(props: MentionsMenuProps) {
     useEntityMention({
       buckets: ['channel', 'dm'],
       searchTerm: activeSearchTerm,
-      enabled: props.menu.isOpen,
+      enabled: () => props.menu.isOpen() && hasFeature('channels'),
     });
   const channels = channelsMention.entities;
 
-  const companiesEnabled = () => !props.searchContactsOnly;
+  const companiesEnabled = () => hasFeature('crm') && !props.searchContactsOnly;
   const companyMention =
     customCompanies ??
     useEntityMention({
@@ -624,7 +633,9 @@ function MentionsMenuInner(props: MentionsMenuProps) {
       },
       {
         id: 'documents',
-        label: 'Documents, Agents, & Tasks',
+        label: hasFeature('agents')
+          ? 'Documents, Agents, & Tasks'
+          : 'Documents & Tasks',
         getData: () => docs() ?? [],
         getFullCount: docsMention.totalCount,
         hasMore: docsMention.hasMore,

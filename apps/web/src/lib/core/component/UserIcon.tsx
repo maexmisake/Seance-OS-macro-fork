@@ -1,5 +1,6 @@
 import { ENABLE_PROFILE_PICTURES } from '@core/constant/featureFlags';
 import { isBotPrincipalId } from '@core/constant/macroAgent';
+import { hasFeature } from '@core/constant/seanceScope';
 import { staticFileSizedUrl } from '@core/constant/servers';
 import { internalDrag } from '@core/directive/internalDragState';
 import { isTouchDevice } from '@core/mobile/isTouchDevice';
@@ -169,6 +170,7 @@ export function UserIcon(props: UserIconProps) {
   const isConnectedSecondaryInbox = useIsConnectedSecondaryInbox();
 
   const openDm = (event: MouseEvent) => {
+    if (!hasFeature('channels')) return;
     if (!props.id || isConnectedSecondaryInbox(props.id)) return;
     fireAndForget(
       openDirectMessage(props.id, {

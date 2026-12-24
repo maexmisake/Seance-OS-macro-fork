@@ -1,5 +1,6 @@
 import { AgentRuntime } from '@app/features/runtime-sharing/views/AgentRuntime';
 import { isBotPrincipalId } from '@core/constant/macroAgent';
+import { hasFeature } from '@core/constant/seanceScope';
 import { getShownEmailFor } from '@core/user';
 import IconCheck from '@icon/system/regular/check.svg';
 import { debounce } from '@solid-primitives/scheduled';
@@ -63,7 +64,7 @@ export function UserTooltip(props: UserTooltipProps) {
 
         <Show when={props.id}>
           {(id) => (
-            <Show when={isBotPrincipalId(id())}>
+            <Show when={hasFeature('agents') && isBotPrincipalId(id())}>
               <AgentRuntime
                 botId={id().replace(/^bot\|/, '')}
                 class="border-t border-edge px-2 py-1"

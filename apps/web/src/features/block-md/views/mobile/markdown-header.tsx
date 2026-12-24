@@ -10,6 +10,7 @@ import { SplitFileMenu } from '@components/app/split-layout/components/SplitFile
 import { AccessBadge } from '@components/app/split-layout/components/SplitLabel';
 import { Permissions } from '@core/component/SharePermissions';
 import { ENABLE_MARKDOWN_SIDE_PANEL } from '@core/constant/featureFlags';
+import { hasFeature } from '@core/constant/seanceScope';
 import { isMobile } from '@core/mobile/isMobile';
 import type { SyncSourceStatus } from '@macro-inc/collaboration/collab/source';
 import { type Accessor, Show } from 'solid-js';
@@ -93,7 +94,7 @@ export function MobileMarkdownHeader(props: {
             </Show>
             {/* No Dispatch Agent here: a phone has no room for it. Code
                 Actions is in the title menu. */}
-            <Show when={ENABLE_MARKDOWN_SIDE_PANEL}>
+            <Show when={ENABLE_MARKDOWN_SIDE_PANEL && hasFeature('agents')}>
               <MobileHeader.Island>
                 <div class="flex shrink-0 items-center gap-1">
                   <AskMacroButton

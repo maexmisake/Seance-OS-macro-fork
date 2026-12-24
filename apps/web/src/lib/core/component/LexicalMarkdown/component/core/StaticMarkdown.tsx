@@ -99,6 +99,7 @@ import {
   ENABLE_STATIC_DOCUMENT_CARDS,
   ENABLE_SVG_PREVIEW,
 } from '@core/constant/featureFlags';
+import { hasFeature } from '@core/constant/seanceScope';
 import { fireAndForget } from '@core/util/fireAndForget';
 import type { MarkNode } from '@lexical/mark';
 import type { SearchMatchNode } from '@macro-inc/lexical-core/nodes/SearchMatchNode';
@@ -1030,7 +1031,7 @@ function StaticCodeContainer(props: {
   tokens: any;
   nodes: any;
 }) {
-  const promptBlocks = useContext(PromptBlocksContext);
+  const promptBlocks = useContext(PromptBlocksContext) && hasFeature('agents');
   if (promptBlocks && props.language === PROMPT_LANGUAGE) {
     return <StaticPromptBlock text={props.text} />;
   }

@@ -1,3 +1,4 @@
+import { hasFeature } from '@core/constant/seanceScope';
 import type { Action } from './types';
 
 /** The slash-menu entries this editor offers, in their listed order. */
@@ -16,6 +17,10 @@ export function availableActions(
       !options.databasesEnabled
     )
       return false;
+    // An agent turns the question of a query block into its answer.
+    if (action.id === 'database-query' && !hasFeature('agents')) return false;
+    // The search sends what is typed to an outside company, with Macro's key.
+    if (action.id === 'gif' && !hasFeature('integrations')) return false;
     if (action.id === 'prompt' && !options.promptBlocksEnabled) return false;
     if (options.ignoreActionIds?.includes(action.id)) return false;
     const { dependencies } = action;

@@ -12,6 +12,7 @@ import {
   enableHistoryComponent,
   isFeatureEnabled,
 } from '@core/constant/featureFlags';
+import { hasFeature } from '@core/constant/seanceScope';
 import { copyBranchNameToClipboard } from '@core/util/branchName';
 import ArrowsInLineHorizontal from '@icon/system/regular/arrows-in-line-horizontal.svg';
 import ArrowsOutLineHorizontal from '@icon/system/regular/arrows-out-line-horizontal.svg';
@@ -84,7 +85,7 @@ export function useMarkdownDocumentTools() {
     { op: 'copy' },
     { op: 'rename' },
     { op: 'moveToProject' },
-    ...(isTask
+    ...(isTask && hasFeature('reviews')
       ? ([
           {
             group: 'sharing' as const,
@@ -142,12 +143,13 @@ export function useMarkdownDocumentTools() {
       label: 'Ask Macro',
       icon: ChatWithAgentIcon,
       action: () => openChatWithAgent(chatEntity()),
+      condition: () => hasFeature('agents'),
     },
     codeActions: {
       label: 'Code Actions',
       icon: TerminalWindowIcon,
       action: () => {},
-      condition: () => isTask,
+      condition: () => isTask && hasFeature('agents'),
       children: dispatchAgentActions.all,
     },
     share: {
@@ -155,6 +157,7 @@ export function useMarkdownDocumentTools() {
       label: 'Share',
       icon: IconLink,
       action: openShare,
+      condition: () => hasFeature('sharing'),
       focusTarget: getShareDrawerRecipientInput,
     },
   } satisfies Record<string, BlockTool>;

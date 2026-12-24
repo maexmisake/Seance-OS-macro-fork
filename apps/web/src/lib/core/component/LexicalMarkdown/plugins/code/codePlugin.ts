@@ -1,3 +1,4 @@
+import { hasFeature } from '@core/constant/seanceScope';
 import {
   $isCodeHighlightNode,
   $isCodeNode,
@@ -174,7 +175,8 @@ function registerCodePlugin(editor: LexicalEditor, props: CodePluginProps) {
   const cleanups: Array<() => void> = [];
 
   cleanups.push(registerCodeHighlighting(editor));
-  if (props.promptBlocks) cleanups.push(registerPromptBlocks(editor));
+  if (props.promptBlocks && hasFeature('agents'))
+    cleanups.push(registerPromptBlocks(editor));
 
   if (editor.hasNode(CustomCodeNode)) {
     const codeAccessory = nodeAccessoryPlugin({

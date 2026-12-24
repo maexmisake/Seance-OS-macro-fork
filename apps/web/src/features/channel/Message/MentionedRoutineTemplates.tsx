@@ -1,3 +1,4 @@
+import { hasFeature } from '@core/constant/seanceScope';
 import { getDocumentMentions } from '@core/util/documentMentions';
 import { lazyNamed } from '@core/util/lazyNamed';
 import { Skeleton } from '@ui';
@@ -22,7 +23,7 @@ export function MentionedRoutineTemplates(props: { content: string }) {
       .map((mention) => mention.documentId)
   );
   return (
-    <Show when={routineIds().length > 0}>
+    <Show when={hasFeature('automations') && routineIds().length > 0}>
       <Suspense
         fallback={
           <Skeleton.Root label="Loading routine">

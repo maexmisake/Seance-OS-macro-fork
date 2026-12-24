@@ -1,3 +1,4 @@
+import { hasFeature } from '@core/constant/seanceScope';
 import { type UserItem, useQuickAccess } from '@core/context/quickAccess';
 import { UNANSWERED_SEARCH_LIMIT_MS } from '@core/context/quickAccess/projected-list';
 import { useEmail, useUserId } from '@core/context/user';
@@ -318,7 +319,9 @@ export function useUsersMention(
   // so that none is shown in a place a person is about to take.
   const listing = createLazyMemo((): { rows: UserItem[]; agents: number } => {
     const term = searchTerm().trim();
-    const list = usersList();
+    const list = usersList().filter(
+      (item) => hasFeature('agents') || !isBotMentionUser(item)
+    );
     const results = userSearch()(list, term);
     const order = { viewerId: currentUserId(), mention: true };
     if (waitingForPeople()) {

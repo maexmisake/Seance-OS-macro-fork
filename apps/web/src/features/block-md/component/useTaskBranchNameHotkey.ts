@@ -1,4 +1,5 @@
 import { t } from '@app/lib/i18n';
+import { hasFeature } from '@core/constant/seanceScope';
 import { registerHotkey } from '@core/hotkey/hotkeys';
 import { TOKENS } from '@core/hotkey/tokens';
 import { copyBranchNameToClipboard } from '@core/util/branchName';
@@ -14,7 +15,7 @@ export function useTaskBranchNameHotkey(options: {
 }) {
   createEffect(
     on([options.scopeId, options.kind], ([scopeId, kind]) => {
-      if (kind !== 'task') return;
+      if (kind !== 'task' || !hasFeature('reviews')) return;
 
       const registration = registerHotkey({
         hotkey: 'shift+cmd+b',

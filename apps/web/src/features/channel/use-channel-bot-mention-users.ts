@@ -1,4 +1,5 @@
 import { isCursorBotId } from '@core/constant/cursorAgent';
+import { hasFeature } from '@core/constant/seanceScope';
 import { useCursorAgentsAccess } from '@core/cursor/flag';
 import type { IUser } from '@core/user/types';
 import { useAgentsQuery } from '@queries/agents/agents';
@@ -68,6 +69,8 @@ export function useMessageBotMentionUsers(
   parent: Accessor<MessageParent>,
   load: Accessor<boolean> = () => true
 ): Accessor<IUser[]> {
+  if (!hasFeature('agents')) return () => [];
+
   const channelBots = useChannelBotsQuery(() =>
     parent().type === 'channel' ? parent().id : ''
   );

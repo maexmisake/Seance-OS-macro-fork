@@ -1,6 +1,7 @@
 import { AskMacroButton } from '@app/features/chat/ChatWithAgentButton';
 import { HeaderActionGroup } from '@components/app/HeaderActionGroup';
 import { SidePanel } from '@components/app/side-panel';
+import { hasFeature } from '@core/constant/seanceScope';
 import { Show } from 'solid-js';
 import { DispatchAgentButton } from '../component/DispatchAgentMenu';
 import { useMarkdownName } from '../component/MarkdownNameProvider';
@@ -13,6 +14,7 @@ import { useMarkdownDocument } from '../context/markdown-document-context';
 export function MarkdownHeaderActions() {
   const { documentId, kind } = useMarkdownDocument();
   const { displayName } = useMarkdownName();
+  if (!hasFeature('agents')) return null;
 
   return (
     <SidePanel.HeaderActions>
