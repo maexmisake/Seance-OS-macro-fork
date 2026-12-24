@@ -8,6 +8,7 @@ use lambda_runtime::tracing;
 use macro_env_var::maybe_env_vars;
 use s3_key::DocumentKey;
 use service_urls::DocumentStorageServiceUrl;
+use shared_types::document::FileType;
 
 use crate::AppContext;
 use crate::inbound::s3_notification::object_created_events_from_body;
@@ -157,6 +158,9 @@ async fn announce_content(
         .get_document_basic(&document_id)
         .await?
         .and_then(|document| document.try_file_type())
+        // The sync service announces a note. Search finds no text in its file,
+        // and would drop what it knows.
+        .filter(|file_type| *file_type != FileType::Md)
     else {
         return Ok(());
     };
