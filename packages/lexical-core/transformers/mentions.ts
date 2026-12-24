@@ -299,8 +299,8 @@ function currentBrowserHostname(): string | null {
  * lead to dev.macro.com.
  */
 export function exportOrigin(): string {
-  const { hostname, port, origin } = window.location;
-  if (hostname === 'localhost' && (port === '' || port === '3000'))
+  const { hostname, port, protocol, origin } = window.location;
+  if (protocol === 'tauri:' || (hostname === 'localhost' && port === '3000'))
     return 'https://dev.macro.com';
   return origin.replace('://www.', '://');
 }
