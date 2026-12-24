@@ -77,7 +77,7 @@ const PREFETCH_FRESH_MS = 60_000;
  */
 export function prefetchEmailConnectionProviders() {
   const account = currentQueryAccount();
-  if (!account) return;
+  if (!account || !hasFeature('email')) return;
   fireAndForget(
     queryClient.prefetchQuery({
       ...emailConnectionProvidersQuery(account, false),
