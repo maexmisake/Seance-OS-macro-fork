@@ -21,6 +21,13 @@ Macro runs these in its cloud, and its own local setup leaves them out too.
 ## V1, still rough
 
 - Nothing measures or limits storage. A full disk comes without a warning.
+- A healthy Word file with a stray extra entry is called damaged, such as
+  `[trash]/0000.dat` from SharePoint, or `.DS_Store` when a Mac packed it again. It can
+  still be downloaded. Macro's reader stops at an entry without a content type;
+  skipping it is worth trying (`extract_package_binaries` in
+  `crates/office/office_assets/core/src/service.rs`). A Word file with a part of more
+  than 256 MB is called damaged too, instead of too large (`OpcError::LimitExceeded` in
+  `crates/office/office_runtime/inbound/src/error.rs`).
 - People cannot be found in the command palette: opening one opens a direct message,
   and those belong to channels.
 - GIF search is off with the other outside companies: it sent what you typed to one,
@@ -44,6 +51,9 @@ Macro runs these in its cloud, and its own local setup leaves them out too.
   mention chats and teams.
 - An account from before milestone 3 that skipped its workspace cannot make one any
   more, so it has no Passwords. Only a test account is known to be like that.
+- An account that joined someone else's workspace in milestone 2 is still in it. It sees
+  the tasks, projects and shared passwords made there since, and no page of the app can
+  take it out.
 - Signing in works with an email code only. Google or another company needs a change
   in `features/auth` as well as the account with them.
 
@@ -59,6 +69,10 @@ Macro runs these in its cloud, and its own local setup leaves them out too.
   models and on a second mailbox; they depend on the role `self_serve`.
 - **AI:** new tasks go to OpenAI again (to find duplicates) once `OPENAI_BASE_URL` is
   taken out of `services.env`.
+- **Agents that run code:** `code-execution-service` shares a network with `web`, and
+  behind that are the stored files and the mailbox, where nobody signs in. Look first at
+  what its sandbox can reach.
+- **Slides:** take `enable-slides` out of `FLAGPIG_OFF` as well.
 - **Anything that needs another company:** take its `=http://localhost:9` lines out of
   `services.env`. Signing in through one also needs `fusionauth` on the network
   `services` again (`docker-compose.yml`).
@@ -72,6 +86,8 @@ Macro runs these in its cloud, and its own local setup leaves them out too.
   uploads, search inside files and passwords still worked, and no other service asked
   for them. Not tried: starting without them, though nothing lists them in
   `depends_on`. Their addresses in the `Caddyfile` can go too.
+- `event-stream-service` is probably one more: it tells webhooks, MCP and other programs
+  what happens. With it stopped, every page and making every kind of item still worked.
 - `code-execution-service` runs code written by AI and is the only container with
   full rights over the machine Docker runs on. Start with it.
 - `agent-harness-service` looks like one of them but is not: it also remembers who has
@@ -92,16 +108,20 @@ Macro runs these in its cloud, and its own local setup leaves them out too.
 - "Macro" is still in the tab title, the sign-in page, the "/" menu, themes and
   messages.
 - There is no backup or restore.
-- Every service can read all private values, including the key that signs the
-  services' certificates. One that was broken into could pose as any other. Give
-  each service only what it needs.
+- Every Macro service except `code-execution-service` can read all private values,
+  including the key that signs the services' certificates. One that was broken into
+  could pose as any other. Give each service only what it needs.
 - The browser still asks other companies for a few things: Google for the fonts of an
   uploaded PowerPoint, Figma or Illustrator file, Loom or Supercut for their player
   when you rest on a link to one, and the sites you link to or keep passwords for.
 - Most services can reach the internet but don't need to. The network `data` has no
-  way out: `unfurl-service` and `image-proxy-service` need one, the rest could stay in.
+  way out: `web`, `unfurl-service` and `image-proxy-service` need one, the rest could
+  stay in.
 - It is plain HTTP on this computer. Safari does not accept the sign-in cookies
   that way, and any other device needs HTTPS.
+- Seance answers only as `localhost` and `127.0.0.1`, and only its own pages. A name on
+  the network, HTTPS and the desktop app each have to be let in at the top of the
+  `Caddyfile`.
 - The sign-in server learns Seance's address on the very first start only. If
   `SEANCE_PORT` changes later, signing in by email still works; signing in through
   another company, or connecting an AI client, will not until its list of return

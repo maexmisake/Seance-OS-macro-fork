@@ -57,8 +57,10 @@ making slides, Photoshop, Figma and Illustrator files (uploaded ones open), GIF 
 uploading a whole folder at once, and webhooks (addresses through which another app adds
 rows to a database).
 
-Deferred means out of sight, not deleted. Three switches do it, and turning one back
-brings the feature back:
+Deferred means out of sight, not deleted. Three switches do it. Turning one back shows
+the feature again;
+[later.md](docs/seance/later.md#when-a-hidden-feature-comes-back) says what some of
+them need besides.
 
 | Switch | What it does |
 | --- | --- |
@@ -126,8 +128,13 @@ Update between milestones, or when we want a specific fix. Not on a schedule.
    `.cursor/mcp.json` and `opencode.json`. Files we deleted stay deleted. For
    `.github/workflows`, run the command in
    [github-actions.md](docs/seance/github-actions.md#after-every-update-from-macro),
-   conflict or not. Macro may have added a feature we defer: give it a name in
-   `seanceScope.ts`, or hide it under one that is there.
+   conflict or not.
+
+   In `apps/web`, take Macro's version and put our check for hidden features back.
+   Hardly any test notices a lost one: the feature just shows again. So compare before
+   and after: `git grep -l seanceScope -- apps/web` must list the same files. Macro may
+   also have added a feature we defer: give it a name in `seanceScope.ts`, or hide it
+   under one that is there.
 4. Check that `LICENSE.txt` is unchanged, GitHub Actions is still off and the app
    still starts. Then update the pinned commit above and commit.
 5. Open a pull request and merge it with **Create a merge commit**. Squash or
@@ -135,8 +142,9 @@ Update between milestones, or when we want a specific fix. Not on a schedule.
 
 Never use **Discard commits** in GitHub's "Sync fork" menu: it deletes our work.
 
-Rehearsed on 23 December 2026 with the 1,048-commit batch and the fork's first
-edits: one file conflicted, `CLAUDE.md`, in two places.
+Rehearsed in December 2026 with the 1,048-commit batch. With the fork's first edits,
+one file conflicted: `CLAUDE.md`. With milestone 3 it is 52 files besides the workflow
+files, 50 of them in `apps/web/src`.
 
 ## GitHub Actions
 
@@ -167,7 +175,8 @@ For every agent working here. They come from what slowed V2 down.
 9. Write "Seance" without an accent, for a reader who is not a developer.
 
 These parts of Macro's guide don't apply here: the `run-ci` label and `CI gate`,
-the contributor licence agreement, PostHog, and a postmortem for every fix.
+the contributor licence agreement, PostHog, a postmortem for every fix, and
+`just x workflows`, which would write Macro's workflow files again.
 Macro's tool servers (its hosted MCP server, PostHog, GoAlert, Datadog and a local
 Grafana) are removed from `.mcp.json`, `.cursor/mcp.json` and `opencode.json`. Only
 the local Chrome debugger is left.
