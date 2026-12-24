@@ -36,7 +36,7 @@ it('keeps only Copy link when sharing is left out', async () => {
   mount();
 
   expect(screen.getAllByRole('button')).toHaveLength(1);
-  fireEvent.click(screen.getByRole('button', { name: 'Copy Share Link' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Copy link' }));
   await vi.waitFor(() =>
     expect(writeText).toHaveBeenCalledWith(
       expect.stringMatching(/\/app\/md\/doc-1$/)
@@ -51,5 +51,5 @@ it('renders nothing while the title menu holds Copy link', () => {
   // A phone header's island hides itself only when it is empty.
   expect(container.innerHTML).toBe('');
   setInHeader(true);
-  expect(screen.getByRole('button', { name: 'Copy Share Link' })).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Copy link' })).toBeTruthy();
 });

@@ -2238,13 +2238,13 @@ export function ShareTrigger(props: {
   if (!hasFeature('sharing'))
     return (
       <Show when={props.showCopyLink !== false}>
-        <HeaderActionGroup label="Sharing" size={props.size}>
+        <HeaderActionGroup label="Link" size={props.size}>
           <CopyButton
             as={ButtonGroup.Button}
             variant="ghost"
-            aria-label="Copy Share Link"
+            aria-label="Copy link"
             disabled={props.disabled}
-            tooltip="Copy Share Link"
+            tooltip="Copy link"
             size={iconSize()}
             onClick={ShareLinkAction().action}
             icon={<IconLink class="size-3.5" />}

@@ -5,6 +5,7 @@ import {
   enableChannelNotificationSettings,
   enableChatSidebarSections,
 } from '@core/constant/featureFlags';
+import { hasFeature } from '@core/constant/seanceScope';
 import { catchToResult } from '@core/util/result';
 import type { ChannelEntity } from '@entity';
 import {
@@ -126,8 +127,10 @@ export type SectionNotificationView = {
 export function createChannelNotificationSettings(sources: Sources) {
   const flag = useFeatureFlag(enableChannelNotificationSettings);
   const enabled = () => flag().enabled;
-  const channelQuery = useChannelNotificationSettingsQuery(enabled);
-  const sectionQuery = useSectionNotificationSettingsQuery(enabled);
+  // Mute words its menu by `enabled`, so only the reads stop without channels.
+  const loads = () => hasFeature('channels') && enabled();
+  const channelQuery = useChannelNotificationSettingsQuery(loads);
+  const sectionQuery = useSectionNotificationSettingsQuery(loads);
   const mutedQuery = useMutedEntitiesQuery(undefined, enabled);
   const channelMutation = useChannelNotificationSettingsMutation();
   const sectionMutation = useSectionNotificationSettingsMutation();
@@ -476,14 +479,11 @@ export function useChannelNotificationSettings() {
   const sectionsFlag = useFeatureFlag(enableChatSidebarSections);
   // Lists outside Chat build entity menus too; read sections only when the
   // settings can use them, and personal ones only where the rail shows them.
-  const readSections = () => settingsFlag().enabled;
+  const readSections = () => hasFeature('channels') && settingsFlag().enabled;
   const readPersonal = () => readSections() && sectionsFlag().enabled;
   const teamLabels = useChannelLabelsQuery(undefined, readSections);
   const personalLabels = useChannelLabelsQuery('personal', readPersonal);
-  const favorites = useFavoritesData(
-    { entityType: ['channel'] },
-    () => settingsFlag().enabled
-  );
+  const favorites = useFavoritesData({ entityType: ['channel'] }, readSections);
 
   const labels = createMemo<readonly ChannelNotificationLabel[]>(() => {
     if (!readSections()) return [];

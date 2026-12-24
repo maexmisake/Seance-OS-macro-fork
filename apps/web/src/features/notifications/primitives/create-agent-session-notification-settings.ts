@@ -2,6 +2,7 @@ import { useFeatureFlag } from '@app/lib/analytics/posthog';
 import { t } from '@app/lib/i18n';
 import { toast } from '@core/component/Toast/Toast';
 import { enableAgentSessionNotificationSettings } from '@core/constant/featureFlags';
+import { hasFeature } from '@core/constant/seanceScope';
 import { useIsAuthenticated } from '@core/context/user';
 import { catchToResult } from '@core/util/result';
 import { Telemetry } from '@macro-inc/observability';
@@ -51,7 +52,7 @@ export function createAgentSessionNotificationSettings(
   const authenticated = useIsAuthenticated();
   const gate = (active: boolean) =>
     shouldLoadAgentSessionSettings({
-      flagEnabled: flag().enabled,
+      flagEnabled: hasFeature('agents') && flag().enabled,
       authenticated: authenticated(),
       active,
     });

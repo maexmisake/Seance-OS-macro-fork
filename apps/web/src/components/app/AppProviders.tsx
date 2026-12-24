@@ -147,7 +147,7 @@ export function AppProviders(props: ParentProps) {
   );
   useCalendarCache(() => hasFeature('calendar') && userId() !== undefined);
   useUploadBrowserCalendarColors();
-  useWarmPromptDismissals(userId);
+  if (hasFeature('integrations')) useWarmPromptDismissals(userId);
   useResumeFolderUploads(userId);
   useInterfaceLanguageSync();
 

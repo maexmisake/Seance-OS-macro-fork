@@ -1,4 +1,5 @@
 import { reloadApp } from '@app/observability/reload';
+import { hasFeature } from '@core/constant/seanceScope';
 import { fireAndForget } from '@core/util/fireAndForget';
 import {
   cancelEmailSend,
@@ -43,7 +44,8 @@ export function setEmailOutboxSession(accountId: string | undefined): void {
   dispatcher = undefined;
   stopWatching?.();
   stopWatching = undefined;
-  setServerSendSession(accountId);
+  // Without email there are no sends to ask the server about.
+  setServerSendSession(hasFeature('email') ? accountId : undefined);
   setQueuedSendSession(accountId);
   if (!accountId) return;
   // This page's draft session ended outside it; only a new page can reopen
@@ -77,6 +79,8 @@ async function start(accountId: string, current: number) {
     throw error;
   }
   if (current !== generation || session.accountId !== accountId) return;
+  // The session above stays open: it tells this tab of a sign-out in another.
+  if (!hasFeature('email')) return;
   fireAndForget(replayEmailUndos(accountId), 'email.trash.undo_replay');
   recovery = createEmailSendRecovery(accountId);
   dispatcher = createEmailSendDispatcher({
