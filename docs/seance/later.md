@@ -5,7 +5,7 @@ Noticed while getting Seance to run on one computer (milestone 2, December
 
 ## Does not work here yet
 
-Macro runs these four in its cloud, and its own local setup leaves them out too.
+Macro runs these five in its cloud, and its own local setup leaves them out too.
 
 | What you notice | What is missing |
 | --- | --- |
@@ -13,6 +13,7 @@ Macro runs these four in its cloud, and its own local setup leaves them out too.
 | Search finds an uploaded file by its name, not by the text inside | `services/search_upload_service`. The search service itself can already read the files |
 | Reminders never go off | A message on `reminder-dispatch-queue` once a minute |
 | An HTML page made in the app has no preview | An address of its own, set with `OVERRIDE_ARTIFACT_CONTENT_URL` |
+| A company's logo cannot be set from a file (CRM) | The services read the picture at `OVERRIDE_STATIC_FILE_SERVICE_URL`, where only Macro's cloud has it. Our proxy does have it, at `http://web/static-file`; the app was not tried with that yet |
 
 ## Milestone 3: cut down to V1
 
