@@ -36,7 +36,7 @@ const FEATURES = [
   // Uploading a whole folder. Files always upload, several at once too.
   'folder-upload',
   'forms',
-  // Connected apps, and imports from them.
+  // Connected apps, imports from them, and webhooks that add rows to a database.
   'integrations',
   'machines',
   'mcp-server',
