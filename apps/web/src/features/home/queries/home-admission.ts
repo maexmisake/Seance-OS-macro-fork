@@ -1,6 +1,7 @@
 import { testFacets } from '@app/features/soup';
 import type { FacetSelection } from '@app/features/soup/filters/facets/types';
 import type { EntityData, WithNotification } from '@entity';
+import { isOfferedEntity } from '@entity/types/entity';
 import { HOME_FACETS, type HomeFacetContext } from '../home-facets';
 
 /** Rows a Home list shows under its facets, and which rows the read facet
@@ -64,6 +65,7 @@ export function admitHomeEntities(
     admittedIds,
     items: input.entities.filter(
       (entity) =>
+        isOfferedEntity(entity) &&
         admittedIds.has(entity.id) &&
         testFacets(selection, HOME_FACETS, entity, input.facetContext)
     ),

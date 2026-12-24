@@ -1,4 +1,7 @@
 import { PillTabs } from '@components/app/mobile/PillTabs';
+import { MobileHeaderIsland } from '@components/app/mobile-header/island';
+import { hasFeature } from '@core/constant/seanceScope';
+import { Show } from 'solid-js';
 import { useHomeView } from '../home-view-context';
 import type { HomeTab } from '../types';
 import { HomeFilterDrawer } from './HomeFilters';
@@ -24,14 +27,24 @@ export function HomeTabs() {
 
   return (
     <div class="flex h-10 min-w-0 flex-1 items-center gap-2">
-      <PillTabs
-        scrollable
-        class="-ml-(--mobile-chrome-gutter) min-w-0 flex-1"
-        contentClass="px-(--mobile-chrome-gutter)"
-        items={HOME_TABS}
-        value={state.tab}
-        onChange={handleTabChange}
-      />
+      {/* Noise lists emails only, which leaves a single tab without them. */}
+      <Show
+        when={hasFeature('email')}
+        fallback={
+          <MobileHeaderIsland class="mr-auto">
+            <span class="truncate text-sm font-semibold">Home</span>
+          </MobileHeaderIsland>
+        }
+      >
+        <PillTabs
+          scrollable
+          class="-ml-(--mobile-chrome-gutter) min-w-0 flex-1"
+          contentClass="px-(--mobile-chrome-gutter)"
+          items={HOME_TABS}
+          value={state.tab}
+          onChange={handleTabChange}
+        />
+      </Show>
       <HomeFilterDrawer />
     </div>
   );

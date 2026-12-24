@@ -6,6 +6,7 @@ import {
   type InboxCategory,
   type InboxFilters,
   type InboxStatus,
+  OFFERS_ALL_KINDS,
   parseInboxFilters,
   rowTypesFor,
 } from '../core/inbox-filters';
@@ -62,7 +63,7 @@ export function createInboxFilters(storage: {
     /** The rows the feed reads: these kinds, and only unread ones under Unread. */
     scope: () => ({
       rowTypes: rowTypesFor(filters()),
-      allKinds: filters().categories === 'all',
+      allKinds: OFFERS_ALL_KINDS && filters().categories === 'all',
       unreadOnly: filters().status === 'unread',
     }),
     setStatus: (status: InboxStatus) => save({ ...filters(), status }),

@@ -1,4 +1,5 @@
 import { ViewBreadcrumbs } from '@app/components/view-shell';
+import { hasFeature } from '@core/constant/seanceScope';
 import { isTouchDevice } from '@core/mobile/isTouchDevice';
 
 export function HomeReturnBreadcrumb(props: { onReturn: () => void }) {
@@ -8,7 +9,7 @@ export function HomeReturnBreadcrumb(props: { onReturn: () => void }) {
         data-allow-focus-in-preview
         onClick={props.onReturn}
       >
-        {isTouchDevice() ? 'Notifications' : 'Home'}
+        {isTouchDevice() && hasFeature('email') ? 'Notifications' : 'Home'}
       </ViewBreadcrumbs.ReturnButton>
       <ViewBreadcrumbs.Separator />
     </nav>

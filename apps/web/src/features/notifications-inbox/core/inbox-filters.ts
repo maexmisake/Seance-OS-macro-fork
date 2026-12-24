@@ -1,8 +1,43 @@
+import { hasFeature, type SeanceFeature } from '@core/constant/seanceScope';
 import { match } from 'ts-pattern';
 import type { InboxRow, InboxRowType } from './inbox-row';
 
-/** Every row type this build knows. */
-export const ALL_INBOX_ROW_TYPES: readonly InboxRowType[] = [
+/**
+ * The features behind each row type and category a build can leave out. Any
+ * one of them keeps it.
+ */
+const KIND_FEATURES: Partial<
+  Record<InboxRowType | InboxCategory, readonly SeanceFeature[]>
+> = {
+  agent: ['agents'],
+  agents: ['agents'],
+  email: ['email'],
+  channel_mention: ['channels'],
+  channel_messages: ['channels'],
+  channel_thread: ['channels'],
+  messages: ['channels'],
+  // An item's comments share one row, so only channels have rows of replies.
+  replies: ['channels'],
+  pull_request: ['reviews'],
+  pull_requests: ['reviews'],
+  calendar_event: ['calendar'],
+  calendar_join_request: ['calendar'],
+  calendar: ['calendar'],
+  // People ask to see an item, agents to use a vault entry.
+  access_requested: ['sharing', 'agents'],
+  access: ['sharing', 'agents'],
+  access_granted: ['sharing'],
+  access_removed: ['machines'],
+  email_sharing_changed: ['crm'],
+  team_member_joined: ['teams'],
+  team: ['teams'],
+  account_manager_notice: ['account-managers'],
+};
+
+const isOffered = (kind: InboxRowType | InboxCategory): boolean =>
+  KIND_FEATURES[kind]?.some(hasFeature) ?? true;
+
+const ROW_TYPES: readonly InboxRowType[] = [
   'agent',
   'email',
   'channel_mention',
@@ -23,6 +58,12 @@ export const ALL_INBOX_ROW_TYPES: readonly InboxRowType[] = [
   'account_manager_notice',
 ];
 
+/** Every row type this build knows. */
+export const ALL_INBOX_ROW_TYPES = ROW_TYPES.filter(isOffered);
+
+/** Whether this build leaves no kind of notification out. */
+export const OFFERS_ALL_KINDS = ALL_INBOX_ROW_TYPES.length === ROW_TYPES.length;
+
 /** The kinds of notification a reader filters by. */
 export type InboxCategory =
   | 'agents'
@@ -37,8 +78,7 @@ export type InboxCategory =
   | 'access'
   | 'team';
 
-/** Categories in menu order. */
-export const INBOX_CATEGORIES: readonly InboxCategory[] = [
+const CATEGORIES: readonly InboxCategory[] = [
   'mentions',
   'replies',
   'messages',
@@ -51,6 +91,9 @@ export const INBOX_CATEGORIES: readonly InboxCategory[] = [
   'agents',
   'team',
 ];
+
+/** Categories in menu order. */
+export const INBOX_CATEGORIES = CATEGORIES.filter(isOffered);
 
 /** The category a row type is filtered under. */
 export const rowCategory = (type: InboxRowType): InboxCategory =>

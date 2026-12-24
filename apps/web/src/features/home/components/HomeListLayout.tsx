@@ -1,6 +1,8 @@
 import { ViewSidebar } from '@app/components/view-shell';
 import { MobileListLayout } from '@app/components/view-shell/MobileListLayout';
 import { SidebarCreateHeader } from '@app/components/view-shell/SidebarCreateButton';
+import { t } from '@app/lib/i18n';
+import { hasFeature } from '@core/constant/seanceScope';
 import { isTouchDevice } from '@core/mobile/isTouchDevice';
 import { tourTarget } from '@ui/components/Tour';
 import { createSignal, type JSX, type ParentProps, Show } from 'solid-js';
@@ -19,7 +21,7 @@ function DesktopHomeHeader(props: { onNewChat: () => void }) {
   return (
     <SidebarCreateHeader
       title="Home"
-      label="New chat"
+      label={hasFeature('agents') ? 'New chat' : t('create.new')}
       onCreate={props.onNewChat}
       actions={<HomeFilterDropdown />}
       searchLabel="Search Home"

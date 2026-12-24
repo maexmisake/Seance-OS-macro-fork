@@ -2,7 +2,9 @@ import { useViewShell } from '@app/components/view-shell';
 import { SidebarCreateHeader } from '@app/components/view-shell/SidebarCreateButton';
 import { useInlinePreviewLayout } from '@app/components/view-shell/use-inline-preview-layout';
 import { calendarSearch } from '@app/features/calendar-view/calendar-url';
+import { setCreateMenuOpen } from '@app/features/command/Launcher';
 import { ViewTour } from '@app/features/tours/ViewTour';
+import { t } from '@app/lib/i18n';
 import { createSearchParams, SplitRouter } from '@app/lib/split-router';
 import { TraceFlow } from '@app/observability/flow';
 import { homeCalendarRoute } from '@app/routes/routes';
@@ -12,6 +14,7 @@ import type { PreviewSelection } from '@components/app/previewTarget';
 import { useSplitPanelOrThrow } from '@components/app/split-layout/layoutUtils';
 import { SplitPanel } from '@components/app/split-panel';
 import { StaticMarkdownContext } from '@core/component/LexicalMarkdown/component/core/StaticMarkdown';
+import { hasFeature } from '@core/constant/seanceScope';
 import { isTouchDevice } from '@core/mobile/isTouchDevice';
 import { lazyNamed } from '@core/util/lazyNamed';
 import { ListEntityMetadataQueryProvider } from '@entity';
@@ -21,6 +24,7 @@ import { HomeChatStart } from './components/HomeChatStart';
 import { HomeList } from './components/HomeList';
 import { HomeListLayout } from './components/HomeListLayout';
 import { HomeListSkeleton } from './components/HomeListSkeleton';
+import { HomeNoneSelected } from './components/HomeNoneSelected';
 import { HomeReturnBreadcrumb } from './components/HomeReturnBreadcrumb';
 import { HomeSetupPromotion } from './components/HomeSetupPromotion';
 import { HomeTabs } from './components/HomeTabs';
@@ -82,7 +86,7 @@ function HomeListPane(props: {
   return (
     <HomeListLayout
       tabs={
-        <Suspense fallback={<HomeTabsSkeleton />}>
+        <Suspense fallback={hasFeature('email') && <HomeTabsSkeleton />}>
           <HomeTabs />
         </Suspense>
       }
@@ -90,7 +94,11 @@ function HomeListPane(props: {
         props.onNewChat();
         showContent();
       }}
-      footer={<HomeSetupPromotion class="px-(--sidebar-gutter) py-2" />}
+      footer={
+        hasFeature('integrations') && (
+          <HomeSetupPromotion class="px-(--sidebar-gutter) py-2" />
+        )
+      }
     >
       <ViewTour tour={homeTour} />
       <Suspense fallback={<HomeFallback />}>
@@ -112,7 +120,10 @@ function HomeViewRoot() {
   const { previewTarget, calendarOpen, openPreview, closePreview } =
     useHomeView();
 
-  const newChat = closePreview;
+  // Without agents the button opens the app's create menu.
+  const newChat = hasFeature('agents')
+    ? closePreview
+    : () => setCreateMenuOpen(true);
   const onPreviewEntityChange = (
     entity: PreviewSelection | undefined,
     options?: HomePreviewOptions
@@ -123,7 +134,9 @@ function HomeViewRoot() {
 
   // The touch nav item calls this "Notifications".
   onMount(() =>
-    panel.handle.setDisplayName(isTouchDevice() ? 'Notifications' : 'Home')
+    panel.handle.setDisplayName(
+      isTouchDevice() && hasFeature('email') ? 'Notifications' : 'Home'
+    )
   );
 
   return (
@@ -145,13 +158,17 @@ function HomeViewRoot() {
             >
               <Suspense fallback={<HomePreviewSkeleton />}>
                 <SplitRouter.Outlet
-                  fallback={() => (
-                    <Show when={isTouchDevice()} fallback={<HomeChatStart />}>
-                      <div class="flex min-h-0 flex-1 items-center justify-center px-6 text-center text-ink-muted">
-                        Select a notification to open it here.
-                      </div>
-                    </Show>
-                  )}
+                  fallback={() =>
+                    hasFeature('agents') ? (
+                      <Show when={isTouchDevice()} fallback={<HomeChatStart />}>
+                        <div class="flex min-h-0 flex-1 items-center justify-center px-6 text-center text-ink-muted">
+                          Select a notification to open it here.
+                        </div>
+                      </Show>
+                    ) : (
+                      <HomeNoneSelected />
+                    )
+                  }
                 />
               </Suspense>
             </HomeViewLayout>
@@ -182,7 +199,7 @@ function HomeListPaneSkeleton() {
       <Show when={!isTouchDevice()}>
         <SidebarCreateHeader
           title="Home"
-          label="New chat"
+          label={hasFeature('agents') ? 'New chat' : t('create.new')}
           onCreate={() => {}}
         />
       </Show>

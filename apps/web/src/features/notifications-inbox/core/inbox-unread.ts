@@ -1,3 +1,4 @@
+import { ALL_INBOX_ROW_TYPES, OFFERS_ALL_KINDS } from './inbox-filters';
 import type { InboxRowType } from './inbox-row';
 
 /** How many unread rows of one kind the whole inbox holds. */
@@ -39,12 +40,15 @@ export function unreadRows(
   counts: readonly InboxUnreadCount[],
   options: { rowTypes?: readonly InboxRowType[]; passwords: boolean }
 ): number {
+  // The inbox of a build that leaves kinds out lists only the others.
+  const rowTypes =
+    options.rowTypes ?? (OFFERS_ALL_KINDS ? undefined : ALL_INBOX_ROW_TYPES);
   let total = 0;
   for (const entry of counts) {
     if (entry.passwordRequests && !options.passwords) continue;
     if (
-      options.rowTypes &&
-      (entry.type === 'other' || !options.rowTypes.includes(entry.type))
+      rowTypes &&
+      (entry.type === 'other' || !rowTypes.includes(entry.type))
     ) {
       continue;
     }

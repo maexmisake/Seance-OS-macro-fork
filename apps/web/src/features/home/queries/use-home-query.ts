@@ -15,6 +15,7 @@ import {
 import { useFeatureFlag } from '@app/lib/analytics/posthog';
 import { useGlobalNotificationSource } from '@components/app/GlobalAppState';
 import { enableInboxNotifiedSort } from '@core/constant/featureFlags';
+import { hasFeature } from '@core/constant/seanceScope';
 import { useUserId } from '@core/context/user';
 import { isTouchDevice } from '@core/mobile/isTouchDevice';
 import type { EntityData, WithNotification } from '@entity';
@@ -206,6 +207,10 @@ export type HomeListDataSource = HomeDataSource & {
   markDoneDelegate: Accessor<MarkDoneDelegate | undefined>;
 };
 
+// Without email a touch Home has a single list, which notifications alone
+// would leave mostly empty: it lists the viewer's own work too, as on desktop.
+const listsOwnWork = () => !isTouchDevice() || !hasFeature('email');
+
 /**
  * Home's list. Desktop Signal reads the server work feed, since the feed's
  * live changes ride the GraphQL Soup websocket and cache; every other view
@@ -216,7 +221,7 @@ export type HomeListDataSource = HomeDataSource & {
 export function useHomeDataSource(
   state: HomeDataSourceInput
 ): HomeListDataSource {
-  const listsWorkFeed = () => state.tab === 'signal' && !isTouchDevice();
+  const listsWorkFeed = () => state.tab === 'signal' && listsOwnWork();
   const usesWorkFeed = () => listsWorkFeed() && !state.search.trim();
 
   // The feed stays live while searching: its rows are what the search finds.
@@ -274,7 +279,7 @@ function useSoupHomeDataSource(
   // devices keep Signal a pure notification feed, like the legacy
   // Notifications view.
   const mergeRecents = () =>
-    options.enabled() && state.tab === 'signal' && !isTouchDevice();
+    options.enabled() && state.tab === 'signal' && listsOwnWork();
 
   // Activity's hydrated own-touch projection includes sent mail and chats even
   // when they have no outstanding notifications.
