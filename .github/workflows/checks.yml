@@ -58,7 +58,7 @@ jobs:
       # Parts of the app are Rust, compiled for the browser. Their types are made
       # on the way, so this comes first. It is slow, but only runs when they change.
       - id: rust-parts
-        uses: actions/cache@27d5ce7f107fe9357f9df03efb73ab90386fccae # v5.0.5
+        uses: actions/cache/restore@27d5ce7f107fe9357f9df03efb73ab90386fccae # v5.0.5
         with:
           path: |
             apps/web/src/lib/*/wasm
@@ -69,6 +69,14 @@ jobs:
           docker build --target wasm --tag rust-parts --file self-host/images/Dockerfile.web .
           docker create --name rust-parts rust-parts
           docker cp rust-parts:/out/. apps/web/src/lib/
+      # Kept right away, so a mistake found below does not cost the slow step again.
+      - if: steps.rust-parts.outputs.cache-hit != 'true'
+        uses: actions/cache/save@27d5ce7f107fe9357f9df03efb73ab90386fccae # v5.0.5
+        with:
+          path: |
+            apps/web/src/lib/*/wasm
+            apps/web/src/lib/core/*/wasm
+          key: ${{ steps.rust-parts.outputs.cache-primary-key }}
       - run: npm install --global bun@1.3.5
       - run: bun install --frozen-lockfile
       - run: bun run --cwd apps/web type-check
