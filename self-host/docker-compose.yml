@@ -236,7 +236,9 @@ services:
       SEANCE_URL: http://localhost:${SEANCE_PORT:-8090}
     volumes:
       - secrets:/secrets:ro
-    networks: [services, data]
+    # No way out: it would report its use to its maker every day. Signing in with
+    # Google or another company needs `services` as well.
+    networks: [data]
     depends_on:
       secrets: { condition: service_completed_successfully }
       fusionauth-db: { condition: service_healthy }
@@ -416,6 +418,11 @@ services:
         CI=true npx wrangler d1 migrations apply USER_PEER_MAPPING --local --config wrangler.docker.toml &&
         exec npx wrangler dev --local --ip 0.0.0.0 --port 8787 --config wrangler.docker.toml \
           --var OTEL_EXPORTER_OTLP_ENDPOINT:
+    environment: &wrangler
+      # Its developer tool tells Cloudflare about its use unless told not to.
+      WRANGLER_SEND_METRICS: "false"
+      WRANGLER_HIDE_BANNER: "true"
+      CLOUDFLARE_CF_FETCH_ENABLED: "false"
     volumes:
       - sync:/app/.wrangler
       - secrets:/secrets:ro
@@ -468,6 +475,7 @@ services:
       context: ..
       dockerfile: self-host/images/Dockerfile.ai-editing
     env_file: services.env
+    environment: *wrangler
     networks: [services]
 
 networks:
