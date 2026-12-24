@@ -116,10 +116,9 @@ test("lets no other website connect", () => {
     });
     return { upgraded, status: refused?.status };
   };
-  assert.deepEqual(from("http://localhost:8090"), {
-    upgraded: true,
-    status: undefined,
-  });
+  for (const app of ["http://localhost:8090", "http://127.0.0.1:8090"]) {
+    assert.deepEqual(from(app), { upgraded: true, status: undefined });
+  }
   assert.deepEqual(from("https://elsewhere.example"), {
     upgraded: false,
     status: 403,

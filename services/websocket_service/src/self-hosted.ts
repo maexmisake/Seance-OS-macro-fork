@@ -20,6 +20,10 @@ const bucket = (name?: string) =>
 const uploads = bucket(env.DOCX_DOCUMENT_UPLOAD_BUCKET);
 const documents = bucket(env.DOCUMENT_STORAGE_BUCKET);
 
+/** The app's address, under both names of this computer. */
+const { origin: app } = new URL(env.FRONTEND_ORIGIN!);
+const appOrigins = [app, app.replace("localhost", "127.0.0.1")];
+
 /** A job goes by the id the app gave its request. */
 const answer = (job: string, data: object) =>
   JSON.stringify({ macroRequestId: job, jobId: job, status: "Success", data });
@@ -29,7 +33,7 @@ const server = Bun.serve({
   fetch(request, server) {
     // Nobody signs in here, so any page open in the browser could connect.
     const origin = request.headers.get("origin");
-    if (origin && origin !== env.FRONTEND_ORIGIN) {
+    if (origin && !appOrigins.includes(origin)) {
       return new Response("Only the app may connect", { status: 403 });
     }
     if (server.upgrade(request)) return;
