@@ -77,6 +77,13 @@ function whyUnreadable(file: Buffer) {
   return isZip && file.includes("word/") ? "damaged" : "not_word_document";
 }
 
+/** Through the app's address, the only way from here to the sync service. */
+const syncIsUp = () =>
+  fetch("http://web/sync/health").then(
+    ({ ok }) => ok,
+    () => false,
+  );
+
 /** Has document storage open one upload. False while it is still on its way. */
 async function open({ id, owner, version, job }: WordUpload, missed: number) {
   const upload = uploads.file(`${owner}/${id}/${version}.docx`);
@@ -100,10 +107,12 @@ async function open({ id, owner, version, job }: WordUpload, missed: number) {
   const failure = whyUnreadable(file);
   // A 500 can pass, but not for a file that is no Word document at all: a
   // password-protected one gets that answer too. One that still gets it after
-  // some minutes is broken inside.
+  // some minutes is broken inside, unless the sync service is away: then every
+  // file gets it.
   if (
     opened.status === 400 ||
-    (opened.status === 500 && (failure !== "damaged" || missed > 7))
+    (opened.status === 500 &&
+      (failure !== "damaged" || (missed > 7 && (await syncIsUp()))))
   ) {
     await sql`
       UPDATE "Document"
@@ -119,6 +128,15 @@ async function open({ id, owner, version, job }: WordUpload, missed: number) {
   await upload.delete();
   if (job) server.publish(job, answer(job, result));
   return true;
+}
+
+// Uploads that nothing waits for any more: the app opened the file first, or it
+// was deleted for good. Macro's cloud empties this bucket every day.
+for (const { key } of (await uploads.list()).contents ?? []) {
+  const [waits] = await sql`
+    SELECT 1 FROM "Document"
+    WHERE id = ${key.split("/")[1]} AND "contentState" = 'pending'`;
+  if (!waits) await uploads.delete(key);
 }
 
 /** Tries that came too early or failed, by document. Each doubles its wait. */

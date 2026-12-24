@@ -13,6 +13,8 @@ let written: { text: string; values: unknown[] }[] = [];
 /** What document storage answers, and what it was asked. */
 let status = 200;
 let opened: { url: string; init: RequestInit }[] = [];
+/** What the sync service answers when asked how it is. */
+let sync = 200;
 /** What the app hears about its jobs. */
 let heard: object[] = [];
 
@@ -54,6 +56,8 @@ Object.assign(process.env, {
 (globalThis as any).Bun = {
   SQL: function () {
     return async (text: TemplateStringsArray, ...values: unknown[]) => {
+      if (text[0].includes("SELECT 1"))
+        return values[0] === "trash" ? [{}] : [];
       if (text[0].includes("SELECT")) return waiting;
       written.push({ text: text.join("?"), values });
     };
@@ -74,6 +78,15 @@ Object.assign(process.env, {
     async write(key: string, file: Buffer) {
       files.set(`${this.bucket}/${key}`, file);
     }
+    async list() {
+      const keys = [...files.keys()].filter((at) => at.startsWith(this.bucket));
+      return {
+        contents: keys.map((at) => ({ key: at.slice(this.bucket.length + 1) })),
+      };
+    }
+    async delete(key: string) {
+      files.delete(`${this.bucket}/${key}`);
+    }
   },
   serve: (options: any) => {
     connect = options.fetch;
@@ -90,14 +103,20 @@ Object.assign(process.env, {
   },
 };
 globalThis.fetch = (async (url: string, init: RequestInit) => {
+  if (url === "http://web/sync/health") {
+    return new Response(null, { status: sync });
+  }
   opened.push({ url, init });
   return new Response(null, { status });
 }) as typeof fetch;
 
+upload("gone", WORD);
+upload("trash", WORD);
 // Never settles: the module ends in an endless loop.
 const started = new Promise<void>((resolve) => (slept = resolve));
 void import("./self-hosted.ts");
 await started;
+const leftAtStart = [...files.keys()];
 
 beforeEach(() => {
   files.clear();
@@ -105,15 +124,23 @@ beforeEach(() => {
   written = [];
   status = 200;
   opened = [];
+  sync = 200;
   heard = [];
+});
+
+test("clears away uploads that nothing waits for when it starts", () => {
+  assert.deepEqual(leftAtStart, [`docx-upload/${OWNER}/trash/7.docx`]);
 });
 
 test("lets no other website connect", () => {
   const from = (origin: string) => {
     let upgraded = false;
-    const refused = connect(new Request("http://web", { headers: { origin } }), {
-      upgrade: () => (upgraded = true),
-    });
+    const refused = connect(
+      new Request("http://web", { headers: { origin } }),
+      {
+        upgrade: () => (upgraded = true),
+      },
+    );
     return { upgraded, status: refused?.status };
   };
   for (const app of ["http://localhost:8090", "http://127.0.0.1:8090"]) {
@@ -160,10 +187,7 @@ test("opens a Word file once its upload has arrived", async () => {
   await second();
   await second();
   assert.equal(opened.length, 1);
-  assert.equal(
-    opened[0].url,
-    "http://storage/documents/arrives/office/open",
-  );
+  assert.equal(opened[0].url, "http://storage/documents/arrives/office/open");
   assert.deepEqual(opened[0].init, {
     method: "POST",
     headers: {
@@ -187,10 +211,7 @@ test("opens a Word file once its upload has arrived", async () => {
 
 test("says why a file cannot be opened", async () => {
   status = 400;
-  waiting = [
-    upload("broken", WORD),
-    upload("picture", Buffer.from("GIF89a")),
-  ];
+  waiting = [upload("broken", WORD), upload("picture", Buffer.from("GIF89a"))];
   await second();
   status = 500;
   waiting = [upload("locked", Buffer.from("EncryptedPackage", "utf16le"))];
@@ -221,10 +242,17 @@ test("keeps a file that failed, and tries it less and less often", async () => {
   assert.match(opened.at(-1)!.url, /next/);
   assert.ok(!files.has(`docx-upload/${OWNER}/next/7.docx`));
 
-  // Minutes later it is not the server.
+  // Without the sync service every file fails, however long that takes.
   status = 500;
+  sync = 502;
   waiting = waiting.slice(0, 1);
-  for (let i = 0; i < 512; i++) await second();
+  for (let i = 0; i < 1024; i++) await second();
+  assert.equal(written.length, 0);
+  assert.ok(files.has(`docx-upload/${OWNER}/fails/7.docx`));
+
+  // With it, and minutes later, it is the file.
+  sync = 200;
+  for (let i = 0; i < 1024; i++) await second();
   assert.deepEqual(written.at(-1)!.values, ["damaged", "fails"]);
   assert.ok(!files.has(`docx-upload/${OWNER}/fails/7.docx`));
 });
