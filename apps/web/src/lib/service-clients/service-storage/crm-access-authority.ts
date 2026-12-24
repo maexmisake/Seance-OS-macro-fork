@@ -1,3 +1,4 @@
+import { hasFeature } from '@core/constant/seanceScope';
 import { fireAndForget } from '@core/util/fireAndForget';
 import { throwOnErr } from '@core/util/result';
 import { createQueryKeys } from '@lukemorales/query-key-factory';
@@ -209,6 +210,7 @@ export const crmAccessAuthority = createCrmAccessAuthority({
   },
 });
 /** Entry points keep their existing behavior until access is proven denied. */
-export const crmAccessAllowed = () => crmAccessAuthority.state() !== 'denied';
+export const crmAccessAllowed = () =>
+  hasFeature('crm') && crmAccessAuthority.state() !== 'denied';
 export const crmAccessState = crmAccessAuthority.state;
 export const setCrmAccessAccount = crmAccessAuthority.setSession;

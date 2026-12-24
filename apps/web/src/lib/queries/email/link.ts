@@ -1,5 +1,6 @@
 import { t } from '@app/lib/i18n';
 import { toast } from '@core/component/Toast/Toast';
+import { hasFeature } from '@core/constant/seanceScope';
 import { useUserId } from '@core/context/user';
 import { fireAndForget } from '@core/util/fireAndForget';
 import { throwOnErr } from '@core/util/result';
@@ -128,7 +129,7 @@ export function emailLinksQueryOptions(
         );
       return withInboxRemovals(queryClient, account, links);
     },
-    enabled: !!account && enabled,
+    enabled: !!account && enabled && hasFeature('email'),
     staleTime: LINK_STALE_TIME,
     refetchOnWindowFocus: 'always' as const,
     // Recover a missed completion event without polling ordinary inbox lists.

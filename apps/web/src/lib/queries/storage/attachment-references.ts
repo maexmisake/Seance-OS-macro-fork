@@ -1,3 +1,4 @@
+import { hasFeatureFor } from '@core/constant/seanceScope';
 import { useIsAuthenticated } from '@core/context/user';
 import { throwOnErr } from '@core/util/result';
 import {
@@ -23,7 +24,16 @@ async function fetchAttachmentReferences(
     })
   );
 
-  return response.references;
+  return response.references.filter((reference) => {
+    switch (reference.reference_type) {
+      case 'channel':
+        return hasFeatureFor('channel');
+      case 'comment':
+        return hasFeatureFor(reference.parent_entity_type);
+      default:
+        return hasFeatureFor(reference.source_entity_type);
+    }
+  });
 }
 
 // Cached callbacks outlive the caller; only plain values enter here.

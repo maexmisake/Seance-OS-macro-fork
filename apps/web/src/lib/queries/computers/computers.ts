@@ -1,3 +1,4 @@
+import { hasFeature } from '@core/constant/seanceScope';
 import { fireAndForget } from '@core/util/fireAndForget';
 import { thrownResultErrorHasCode, throwOnErr } from '@core/util/result';
 import { type Span, Telemetry } from '@macro-inc/observability';
@@ -211,6 +212,7 @@ function computerRolloutQueryOptions() {
   return queryOptions({
     queryKey: computerKeys.rollout.queryKey,
     queryFn: () => throwOnErr(computersClient.rollout),
+    enabled: hasFeature('machines'),
     staleTime: ROLLOUT_STALE_MS,
     // A refusal (no team, signed out) means not rolled out; it won't change on retry.
     retry: false,
