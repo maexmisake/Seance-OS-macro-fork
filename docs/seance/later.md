@@ -50,6 +50,9 @@ Macro runs these four in its cloud, and its own local setup leaves them out too.
 ## Milestones 5 and 6: stabilize, then Unraid
 
 - There is no backup or restore.
+- Every service can read all private values, including the key that signs the
+  services' certificates. One that was broken into could pose as any other. Give
+  each service only what it needs.
 - It is plain HTTP on this computer. Safari does not accept the sign-in cookies
   that way, and any other device needs HTTPS.
 - The sign-in server learns Seance's address on the very first start only. If
@@ -68,3 +71,6 @@ Macro runs these four in its cloud, and its own local setup leaves them out too.
   to the storage service, which answers 404.
 - Drive's delete window says "permanently deleted", but the item goes to Trash and
   can be restored.
+- Its local setup never finishes setting a channel picture. Nothing announces the
+  files that reach `static-file-storage`, and the services read the setting
+  `STATIC_FILE_SERVICE_S3_EVENT_QUEUE_URL` only with `OVERRIDE_` in front.
