@@ -63,6 +63,8 @@ export const NOTIFICATION_SOUND_CATEGORIES: readonly NotificationSoundCategory[]
         : '',
       defaultEnabled: true,
       defaultSound: 'chime',
+      // Only an email can have a reminder.
+      feature: hasFeature('email') ? undefined : 'calendar',
     },
     {
       id: 'tasks',

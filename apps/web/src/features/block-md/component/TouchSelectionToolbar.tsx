@@ -1,5 +1,6 @@
 import { toast } from '@core/component/Toast/Toast';
 import { ENABLE_MARKDOWN_COMMENTS } from '@core/constant/featureFlags';
+import { hasFeature } from '@core/constant/seanceScope';
 import { hasNativeEditMenu } from '@core/mobile/nativeEditMenu';
 import CheckIcon from '@icon/system/bold/check-bold.svg?component-solid';
 import SparkleIcon from '@icon/system/bold/sparkle-bold.svg?component-solid';
@@ -171,7 +172,7 @@ export function TouchSelectionToolbar(props: {
             component={props.locationCopied ? CheckIcon : LinkIcon}
             class={props.locationCopied ? 'text-success-ink size-4' : 'size-4'}
           />
-          Share
+          {hasFeature('sharing') ? 'Share' : 'Copy link'}
         </>
       ),
       onSelect: () => props.onShare(),

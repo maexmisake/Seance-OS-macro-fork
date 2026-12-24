@@ -4,6 +4,12 @@ import { SYSTEM_PROPERTY_IDS } from '../identifiers';
 import type { PropertyDefinitionDomain } from '../types';
 import { isFrozenCompanyDealDefinition } from './company-deal-fields';
 
+const EMAIL_PROPERTY_IDS: ReadonlySet<string> = new Set([
+  SYSTEM_PROPERTY_IDS.SENDER,
+  SYSTEM_PROPERTY_IDS.RECIPIENTS,
+  SYSTEM_PROPERTY_IDS.SUBJECT,
+]);
+
 /** Whether this build offers the feature that items of `type` belong to. */
 export function isEntityTypeOffered(type: string | null | undefined): boolean {
   if (!type) return true;
@@ -25,6 +31,8 @@ export function isPickableProperty(
 
   // It could only link to items this build leaves out.
   if (!isEntityTypeOffered(property.specificEntityType)) return false;
+
+  if (EMAIL_PROPERTY_IDS.has(property.id) && !hasFeature('email')) return false;
 
   // Entity panels show Project separately; explicit draft catalogs can include it.
   if (property.id === SYSTEM_PROPERTY_IDS.PROJECT && !options.includeProject)

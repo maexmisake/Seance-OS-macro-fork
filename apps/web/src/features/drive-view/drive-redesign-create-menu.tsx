@@ -99,7 +99,11 @@ function DriveCreateMenuItems(props: { onStartInlineFolder: () => void }) {
         <CreateMenuItem
           icon={FolderIcon}
           title={t('drive.newFolderWithFiles')}
-          description={t('create.guideUploadFolder')}
+          description={
+            hasFeature('folder-upload')
+              ? t('create.guideUploadFolder')
+              : t('create.guideUploadFiles')
+          }
           onSelect={() =>
             host.openCreateFolderWithFiles(state.projectId() ?? null)
           }

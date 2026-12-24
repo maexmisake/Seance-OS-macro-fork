@@ -3,6 +3,7 @@ import { t } from '@app/lib/i18n';
 import { usePending } from '@app/observability/flow';
 import { startUiOperation } from '@app/observability/ui-operation';
 import { enableCustomTaskStatuses } from '@core/constant/featureFlags';
+import { hasFeature } from '@core/constant/seanceScope';
 import { fireAndForget } from '@core/util/fireAndForget';
 import { queryReadyGate } from '@queries/gate';
 import {
@@ -71,27 +72,41 @@ export function TasksSettings() {
                   <MobileTaskStatusSettings team={current().team} />
                 </Show>
               </Show>
-              <SettingsSection
-                title={current().team ? t('settingsTasks.personal') : undefined}
-                target="Prevent completing blocked tasks"
-              >
-                <TaskCompletionSettings
-                  enabled={current().personal.prevent_completing_blocked_tasks}
-                  canEdit={current().personal.can_edit}
-                  pending={pending()}
-                  onChange={(enabled) =>
-                    fireAndForget(
-                      setPolicy(current().personal, enabled),
-                      'tasks-settings'
-                    )
+              {/* Without teams, every task is in the private one: only its
+                  rule counts, and it needs no name. */}
+              <Show when={hasFeature('teams') || !current().team}>
+                <SettingsSection
+                  title={
+                    current().team ? t('settingsTasks.personal') : undefined
                   }
-                />
-              </SettingsSection>
+                  target="Prevent completing blocked tasks"
+                >
+                  <TaskCompletionSettings
+                    enabled={
+                      current().personal.prevent_completing_blocked_tasks
+                    }
+                    canEdit={current().personal.can_edit}
+                    pending={pending()}
+                    onChange={(enabled) =>
+                      fireAndForget(
+                        setPolicy(current().personal, enabled),
+                        'tasks-settings'
+                      )
+                    }
+                  />
+                </SettingsSection>
+              </Show>
               <Show when={current().team}>
                 {(team) => (
                   <SettingsSection
-                    title={t('settingsTasks.team')}
-                    target="Team task completion"
+                    title={
+                      hasFeature('teams') ? t('settingsTasks.team') : undefined
+                    }
+                    target={
+                      hasFeature('teams')
+                        ? 'Team task completion'
+                        : 'Prevent completing blocked tasks'
+                    }
                   >
                     <TaskCompletionSettings
                       enabled={team().prevent_completing_blocked_tasks}

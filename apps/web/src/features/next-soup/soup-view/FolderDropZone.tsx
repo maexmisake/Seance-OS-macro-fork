@@ -1,5 +1,6 @@
 import { useHandleFileUpload } from '@app/util/handleFileUpload';
 import { useMaybeBlockId, useMaybeBlockName } from '@core/block';
+import { hasFeature } from '@core/constant/seanceScope';
 import { fileSelector } from '@core/directive/fileSelector';
 import { folderSelector } from '@core/directive/folderSelector';
 import { isMobile } from '@core/mobile/isMobile';
@@ -25,7 +26,11 @@ export function FolderDropZone() {
   return (
     <Show when={!isMobile()}>
       <div class="drop-zone flex w-full flex-col items-center justify-center rounded-md border border-dashed border-edge-muted bg-hover py-8">
-        <p class="text-ink-muted">Drag & drop files and folders here</p>
+        <p class="text-ink-muted">
+          {hasFeature('folder-upload')
+            ? 'Drag & drop files and folders here'
+            : 'Drag & drop files here'}
+        </p>
         <p class="text-ink-muted">
           or{' '}
           <button
@@ -42,19 +47,22 @@ export function FolderDropZone() {
             class="border-0 bg-transparent p-0 font-[inherit] text-inherit underline"
           >
             Upload files
-          </button>{' '}
-          /{' '}
-          <button
-            type="button"
-            use:folderSelector={{
-              onSelect: async (files) => {
-                await handleFolderSelect(files, handleFileUpload);
-              },
-            }}
-            class="border-0 bg-transparent p-0 font-[inherit] text-inherit underline"
-          >
-            Upload folders
           </button>
+          <Show when={hasFeature('folder-upload')}>
+            {' '}
+            /{' '}
+            <button
+              type="button"
+              use:folderSelector={{
+                onSelect: async (files) => {
+                  await handleFolderSelect(files, handleFileUpload);
+                },
+              }}
+              class="border-0 bg-transparent p-0 font-[inherit] text-inherit underline"
+            >
+              Upload folders
+            </button>
+          </Show>
         </p>
       </div>
     </Show>

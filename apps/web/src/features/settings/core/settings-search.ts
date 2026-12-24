@@ -365,6 +365,7 @@ const SETTINGS: Setting[] = [
     title: 'Team tags',
     target: 'Team',
     keywords: 'shared label workspace category',
+    feature: 'sharing',
   },
   // Integrations rows are targeted by name.
   {

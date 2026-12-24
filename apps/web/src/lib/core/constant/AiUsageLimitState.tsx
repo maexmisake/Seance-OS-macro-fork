@@ -15,7 +15,7 @@ const [usageLimitCode, setUsageLimitCode] = createSignal<AiDenyCode | null>(
 
 export const useAiUsageLimitState = () => {
   const showUsageLimit = (code?: string) => {
-    if (!hasFeature('billing')) return;
+    if (!hasFeature('usage')) return;
     setUsageLimitCode(isAiDenyCode(code) ? code : 'ai_allowance_exhausted');
     setUsageLimitOpen(true);
   };

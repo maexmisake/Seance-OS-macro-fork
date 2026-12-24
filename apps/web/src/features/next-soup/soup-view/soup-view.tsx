@@ -545,7 +545,11 @@ export const SoupView = (props: SoupViewProps) => {
                         <SoupSearchbar
                           suggestionsHost={suggestionsHost}
                           variant="secondary"
-                          placeholder="Search, @mention contacts"
+                          placeholder={
+                            hasFeature('email')
+                              ? 'Search, @mention contacts'
+                              : undefined
+                          }
                           initialValue={props.initialSearchText}
                         />
                       </div>
