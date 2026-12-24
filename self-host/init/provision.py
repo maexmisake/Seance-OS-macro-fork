@@ -24,7 +24,10 @@ sys.path.insert(0, str(APP / "infra/local/openbao"))
 from bootstrap import LocalOpenBao, bootstrap_root, provision_team  # noqa: E402
 
 RESOURCES = json.loads((APP / "resources.json").read_text())
-FINALIZER_QUEUE = "arn:aws:sqs:us-east-1:000000000000:document-upload-finalizer-queue"
+UPLOAD_QUEUES = {
+    "doc-storage": "document-upload-finalizer-queue",
+    "static-file-storage": "static-file-s3-event-notification-queue",
+}
 
 
 def aws(service):
@@ -69,27 +72,33 @@ def create_queues(sqs):
     return urls
 
 
-def announce_uploads(s3, sqs, queue_url):
-    """Uploads to doc-storage tell the upload finalizer that a file arrived."""
-    policy = {
-        "Version": "2012-10-17",
-        "Statement": [{
-            "Effect": "Allow",
-            "Principal": "*",
-            "Action": "sqs:SendMessage",
-            "Resource": FINALIZER_QUEUE,
-            "Condition": {"ArnEquals": {"aws:SourceArn": "arn:aws:s3:::doc-storage"}},
-        }],
-    }
-    sqs.set_queue_attributes(QueueUrl=queue_url, Attributes={"Policy": json.dumps(policy)})
-    s3.put_bucket_notification_configuration(
-        Bucket="doc-storage",
-        NotificationConfiguration={"QueueConfigurations": [{
-            "Id": "document-upload-finalizer",
-            "QueueArn": FINALIZER_QUEUE,
-            "Events": ["s3:ObjectCreated:*"],
-        }]},
-    )
+def announce_uploads(s3, sqs, queue_urls):
+    """Storage tells the service behind each queue that a file arrived."""
+    for bucket, queue in UPLOAD_QUEUES.items():
+        queue_arn = f"arn:aws:sqs:us-east-1:000000000000:{queue}"
+        policy = {
+            "Version": "2012-10-17",
+            "Statement": [{
+                "Effect": "Allow",
+                "Principal": "*",
+                "Action": "sqs:SendMessage",
+                "Resource": queue_arn,
+                "Condition": {"ArnEquals": {"aws:SourceArn": f"arn:aws:s3:::{bucket}"}},
+            }],
+        }
+        sqs.set_queue_attributes(
+            QueueUrl=queue_urls[queue], Attributes={"Policy": json.dumps(policy)}
+        )
+        s3.put_bucket_notification_configuration(
+            Bucket=bucket,
+            NotificationConfiguration={"QueueConfigurations": [{
+                "Id": queue,
+                "QueueArn": queue_arn,
+                "Events": ["s3:ObjectCreated:*"],
+            }]},
+            # Or it sends a test message, which the services log as an error.
+            SkipDestinationValidation=True,
+        )
 
 
 def create_tables(dynamodb):
@@ -184,7 +193,7 @@ def main():
 
     def storage():
         create_buckets(s3)
-        announce_uploads(s3, sqs, create_queues(sqs)["document-upload-finalizer-queue"])
+        announce_uploads(s3, sqs, create_queues(sqs))
         create_tables(aws("dynamodb"))
         create_encryption_keys(kms)
 
