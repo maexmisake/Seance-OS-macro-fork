@@ -83,6 +83,9 @@ async function open({ id, owner, version, job }: WordUpload, missed: number) {
 
   const file = Buffer.from(await upload.arrayBuffer());
   await documents.write(`${owner}/${id}/original.docx`, file);
+  // After some minutes it is the file, unless the sync service is away: then no
+  // file opens. Asked before the try, as it may come back during it.
+  const lastTry = missed > 7 && (await syncIsUp());
   const opened = await fetch(
     `${env.OVERRIDE_DOCUMENT_STORAGE_SERVICE_URL}/documents/${id}/office/open`,
     {
@@ -98,13 +101,10 @@ async function open({ id, owner, version, job }: WordUpload, missed: number) {
   let result: object = { error: false, data: { converted: true } };
   const failure = whyUnreadable(file);
   // A 500 can pass, but not for a file that is no Word document at all: a
-  // password-protected one gets that answer too. One that still gets it after
-  // some minutes is broken inside, unless the sync service is away: then every
-  // file gets it.
+  // password-protected one gets that answer too.
   if (
     opened.status === 400 ||
-    (opened.status === 500 &&
-      (failure !== "damaged" || (missed > 7 && (await syncIsUp()))))
+    (opened.status === 500 && (failure !== "damaged" || lastTry))
   ) {
     await sql`
       UPDATE "Document"

@@ -15,6 +15,8 @@ let status = 200;
 let opened: { url: string; init: RequestInit }[] = [];
 /** What the sync service answers when asked how it is. */
 let sync = 200;
+/** Whether it comes back while a file is being opened. */
+let recovers = false;
 /** What the app hears about its jobs. */
 let heard: object[] = [];
 
@@ -104,6 +106,7 @@ globalThis.fetch = (async (url: string, init: RequestInit) => {
     return new Response(null, { status: sync });
   }
   opened.push({ url, init });
+  if (recovers) sync = 200;
   return new Response(null, { status });
 }) as typeof fetch;
 
@@ -227,9 +230,18 @@ test("keeps a file that failed, and tries it less and less often", async () => {
   assert.equal(written.length, 0);
   assert.ok(files.has(`docx-upload/${OWNER}/fails/7.docx`));
 
+  // Nor is it the file's fault when the service comes back during the last try.
+  recovers = true;
+  for (let i = 0; i < 1024; i++) {
+    sync = 502;
+    await second();
+  }
+  recovers = false;
+  assert.equal(written.length, 0);
+
   // With it, and minutes later, it is the file.
   sync = 200;
-  for (let i = 0; i < 1024; i++) await second();
+  for (let i = 0; i < 2048; i++) await second();
   assert.deepEqual(written.at(-1)!.values, ["damaged", "fails"]);
   assert.ok(!files.has(`docx-upload/${OWNER}/fails/7.docx`));
 });
