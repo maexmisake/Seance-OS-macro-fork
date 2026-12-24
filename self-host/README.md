@@ -30,7 +30,14 @@ Then open **http://localhost:8090**.
    sends lands there, including the one with your code.
 3. Type the code.
 
-The same address always opens the same account.
+The same address always opens the same account. Two things to know:
+
+- Accounts keep work apart, but they don't keep people out: anyone who uses this
+  computer can read the codes in the mailbox.
+- A second address with the same ending, like `you@seance.local`, joins the first
+  one's team and sees what that team shares, passwords included. For a separate
+  team, use another ending or switch this off: "Allow @seance.local emails to join"
+  while making the first team, or later Settings → Members → "Auto-join on domain".
 
 ## Everyday commands
 

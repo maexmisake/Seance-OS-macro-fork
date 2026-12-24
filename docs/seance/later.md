@@ -16,6 +16,8 @@ Macro runs these four in its cloud, and its own local setup leaves them out too.
 
 ## Milestone 3: cut down to V1
 
+- Start with the one small workflow planned in [github-actions.md](github-actions.md).
+  Milestone 2 changed a single line of app code, so its checks were run by hand.
 - Many features can be switched off without touching code: add their names to
   `FLAGPIG_OFF` in [docker-compose.yml](../../self-host/docker-compose.yml). All 220
   switches are in `feature-flags.json`. We run with Macro's choices for its own
@@ -26,6 +28,9 @@ Macro runs these four in its cloud, and its own local setup leaves them out too.
   for Macro's star count, the only outside address we saw the browser contact.
 - The image service fetches the logos on the integrations page from
   `assets.pipedream.net`.
+- When you make a team, "Allow @… emails to join" is on: everyone who signs up with
+  the same address ending gets in and sees the team's passwords. Off is the safer
+  start for a private Seance.
 - Every new account gets Macro's sample documents and a "Macro Support" channel.
   Nobody reads it.
 - Accounts are on Macro's Free plan, with its limits (5 GB of files), until billing
@@ -59,3 +64,7 @@ Macro runs these four in its cloud, and its own local setup leaves them out too.
 - `infra/local/openbao/start.sh`: on a slow first start it took "not answering yet"
   for "new and empty" and stopped with an error. Being cut off during that first
   start left an empty file that stopped it for good.
+- Search doesn't find the text of a project's description. The sync service hands it
+  to the storage service, which answers 404.
+- Drive's delete window says "permanently deleted", but the item goes to Trash and
+  can be restored.
