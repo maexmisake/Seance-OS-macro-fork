@@ -14,7 +14,7 @@ use entity_access_inbound::axum_extractors::DocumentAccessExtractor;
 use model_owner::Owner;
 use office_assets_core::OfficeAssetError;
 use office_runtime_core::{OfficeRuntimeError, OfficeSyncRoomPort, SyncedOfficeExport};
-use s3_key::document_key_url_path;
+use s3_key::{build_original_docx_key, document_key_url_path};
 use sha2::{Digest, Sha256};
 use shared_types::{
     document::{DocumentBasic, FileType, response::LocationResponseData},
@@ -436,6 +436,13 @@ async fn export_basic_document(
     document_id: &str,
     file_type: FileType,
 ) -> anyhow::Result<String> {
+    // A Word upload that could not be opened is kept whole for its download.
+    if file_type == FileType::Docx {
+        let original = build_original_docx_key(owner, document_id);
+        if ctx.s3_client.exists(&original).await? {
+            return sign_office_export_key(ctx, &original);
+        }
+    }
     let result = get_presigned_url_by_type(
         ctx,
         owner,

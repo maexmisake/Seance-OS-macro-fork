@@ -27,6 +27,11 @@ const answer = (job: string, data: object) =>
 const server = Bun.serve({
   port: 6969,
   fetch(request, server) {
+    // Nobody signs in here, so any page open in the browser could connect.
+    const origin = request.headers.get("origin");
+    if (origin && origin !== env.FRONTEND_ORIGIN) {
+      return new Response("Only the app may connect", { status: 403 });
+    }
     if (server.upgrade(request)) return;
     return new Response("WebSocket server running on port 6969");
   },
@@ -84,8 +89,13 @@ async function open({ id, owner, version, job }: WordUpload) {
   );
 
   let result: object = { error: false, data: { converted: true } };
-  if (opened.status === 400) {
-    const failure = whyUnreadable(file);
+  const failure = whyUnreadable(file);
+  // A 500 can pass, but not for a file that is no Word document at all: a
+  // password-protected one gets that answer too.
+  if (
+    opened.status === 400 ||
+    (opened.status === 500 && failure !== "damaged")
+  ) {
     await sql`
       UPDATE "Document"
       SET "uploaded" = false, "contentState" = 'failed', "contentLocation" = NULL,

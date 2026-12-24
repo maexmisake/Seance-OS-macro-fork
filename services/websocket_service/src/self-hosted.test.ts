@@ -16,6 +16,7 @@ let opened: { url: string; init: RequestInit }[] = [];
 /** What the app hears about its jobs. */
 let heard: object[] = [];
 
+let connect: any;
 let handlers: any;
 let wake = () => {};
 let slept = () => {};
@@ -46,6 +47,7 @@ Object.assign(process.env, {
   DATABASE_URL: "postgres://database",
   DOCX_DOCUMENT_UPLOAD_BUCKET: "docx-upload",
   DOCUMENT_STORAGE_BUCKET: "doc-storage",
+  FRONTEND_ORIGIN: "http://localhost:8090",
   INTERNAL_API_SECRET_KEY: "key",
   OVERRIDE_DOCUMENT_STORAGE_SERVICE_URL: "http://storage",
 });
@@ -74,6 +76,7 @@ Object.assign(process.env, {
     }
   },
   serve: (options: any) => {
+    connect = options.fetch;
     handlers = options.websocket;
     return {
       publish: (topic: string, message: string) => {
@@ -103,6 +106,24 @@ beforeEach(() => {
   status = 200;
   opened = [];
   heard = [];
+});
+
+test("lets no other website connect", () => {
+  const from = (origin: string) => {
+    let upgraded = false;
+    const refused = connect(new Request("http://web", { headers: { origin } }), {
+      upgrade: () => (upgraded = true),
+    });
+    return { upgraded, status: refused?.status };
+  };
+  assert.deepEqual(from("http://localhost:8090"), {
+    upgraded: true,
+    status: undefined,
+  });
+  assert.deepEqual(from("https://elsewhere.example"), {
+    upgraded: false,
+    status: 403,
+  });
 });
 
 test("answers the app's heartbeat, Word jobs and jobs it cannot do", async () => {
@@ -164,20 +185,21 @@ test("opens a Word file once its upload has arrived", async () => {
 
 test("says why a file cannot be opened", async () => {
   status = 400;
-  const reasons = {
-    locked: Buffer.from("EncryptedPackage", "utf16le"),
-    broken: WORD,
-    picture: Buffer.from("GIF89a"),
-  };
-  waiting = Object.entries(reasons).map(([id, file]) => upload(id, file));
+  waiting = [
+    upload("broken", WORD),
+    upload("picture", Buffer.from("GIF89a")),
+  ];
+  await second();
+  status = 500;
+  waiting = [upload("locked", Buffer.from("EncryptedPackage", "utf16le"))];
   await second();
 
   assert.deepEqual(
     written.map(({ values }) => values),
     [
-      ["password_protected", "locked"],
       ["damaged", "broken"],
       ["not_word_document", "picture"],
+      ["password_protected", "locked"],
     ],
   );
   assert.match(written[0].text, /"contentState" = 'failed'/);
