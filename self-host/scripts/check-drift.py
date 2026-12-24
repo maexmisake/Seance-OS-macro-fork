@@ -81,6 +81,8 @@ for route in routes:
 expected = {"queues": set(), "buckets": set(), "tables": set()}
 wanted = {}
 lists = resources[resources.index("pub const QUEUES"):]
+# Macro's list leaves out the OVERRIDE_ that this setting is only read with.
+lists = lists.replace('"STATIC_FILE_SERVICE_S3', '"OVERRIDE_STATIC_FILE_SERVICE_S3')
 for name, bindings in found(r"Queue \{[^{}]*?name: ([\w:]+),\s*bindings: &\[(.*?)\],\n    \}",
                             lists, 25):
     queue = queue_names[name.split("::")[1] if "::" in name else "DocumentUploadFinalizerQueue"]
@@ -102,9 +104,7 @@ aliases = {value for value in constants.values() if value.startswith("alias/")}
 made = {*created["kms"]["encrypt"], *created["kms"]["sign"]}
 need(aliases == made, f"init/resources.json: keys differ: {sorted(aliases ^ made)}")
 for key, value in wanted.items():
-    # Macro's list leaves out the OVERRIDE_ that some services only read it with.
-    need(value in (settings.get(key), settings.get(f"OVERRIDE_{key}")),
-         f"services.env should have {key}={value}")
+    need(settings.get(key) == value, f"services.env should have {key}={value}")
 
 # Every other setting: only that it is there.
 for key in found(r'env\.insert\(\s*"([A-Z0-9_]+)"\.into\(\)',
