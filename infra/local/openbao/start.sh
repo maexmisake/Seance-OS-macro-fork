@@ -32,7 +32,9 @@ trap 'exit 0' INT TERM
 attempt=0
 while :; do
     status=0
-    bao operator init -status >/dev/null 2>&1 || status=$?
+    # The CLI answers 2, "not initialized", while nothing listens yet as well.
+    wget -q -O /dev/null "$BAO_ADDR/v1/sys/seal-status" 2>/dev/null || status=1
+    [ "$status" = 1 ] || bao operator init -status >/dev/null 2>&1 || status=$?
     case "$status" in
         0)
             if [ ! -e "$state/bootstrap.json" ] && [ -s "$state/bootstrap.json.tmp" ]; then
