@@ -108,7 +108,11 @@ export function PreviewFrame(props: PreviewFrameProps) {
           (event.target as HTMLElement).blur?.();
         }
       }}
-      onPointerDown={() => setInteractedWith(true)}
+      // Ahead of the content's own handler, which may already move the focus.
+      on:pointerdown={{
+        capture: true,
+        handleEvent: () => setInteractedWith(true),
+      }}
       tabIndex={-1}
     >
       <SplitHeaderScope.Root
