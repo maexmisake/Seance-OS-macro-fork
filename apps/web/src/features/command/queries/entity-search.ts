@@ -1,6 +1,5 @@
 import { SERVICE_SEARCH_DEBOUNCE_MS } from '@app/features/soup/search/service-debounce';
 import { shownMatchedMember } from '@app/features/soup/search/utils';
-import { hasFeature } from '@core/constant/seanceScope';
 import {
   type Bucket,
   type QuickAccessItem,
@@ -344,9 +343,10 @@ export function useEntitySearch(
   );
   const contactsActive = () =>
     searchActive() && CONTACT_CATEGORIES.has(categoryFilter()) && hasQuery();
-  const contacts = hasFeature('crm')
-    ? options?.contactDiscovery?.(scopedSearchTerm, contactsActive)
-    : undefined;
+  const contacts = options?.contactDiscovery?.(
+    scopedSearchTerm,
+    contactsActive
+  );
   const people = {
     users: () => [
       ...(activeList()

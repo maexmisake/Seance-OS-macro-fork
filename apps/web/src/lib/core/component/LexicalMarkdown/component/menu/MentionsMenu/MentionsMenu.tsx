@@ -16,7 +16,7 @@ import {
   enableWhatsappLinked,
   isFeatureEnabled,
 } from '@core/constant/featureFlags';
-import { hasFeature, hasFeatureFor } from '@core/constant/seanceScope';
+import { hasFeature } from '@core/constant/seanceScope';
 import {
   type EntityBucket,
   type EntityItem,
@@ -161,13 +161,7 @@ type MentionsMenuProps = {
 export function MentionsMenu(props: MentionsMenuProps) {
   return (
     <Suspense fallback={null}>
-      <MentionsMenuInner
-        {...props}
-        sources={offeredSources(props.sources)}
-        documentBuckets={(
-          props.documentBuckets ?? DEFAULT_DOCUMENT_BUCKETS
-        ).filter(hasFeatureFor)}
-      />
+      <MentionsMenuInner {...props} sources={offeredSources(props.sources)} />
     </Suspense>
   );
 }
@@ -247,8 +241,7 @@ function MentionsMenuInner(props: MentionsMenuProps) {
     useEntityMention({
       buckets: props.documentBuckets ?? DEFAULT_DOCUMENT_BUCKETS,
       searchTerm: activeSearchTerm,
-      // An empty list of buckets would list every one of them.
-      enabled: () => props.menu.isOpen() && props.documentBuckets?.length !== 0,
+      enabled: props.menu.isOpen,
     });
   const docs = docsMention.entities;
 
@@ -257,11 +250,11 @@ function MentionsMenuInner(props: MentionsMenuProps) {
     useEntityMention({
       buckets: ['channel', 'dm'],
       searchTerm: activeSearchTerm,
-      enabled: () => props.menu.isOpen() && hasFeature('channels'),
+      enabled: props.menu.isOpen,
     });
   const channels = channelsMention.entities;
 
-  const companiesEnabled = () => hasFeature('crm') && !props.searchContactsOnly;
+  const companiesEnabled = () => !props.searchContactsOnly;
   const companyMention =
     customCompanies ??
     useEntityMention({

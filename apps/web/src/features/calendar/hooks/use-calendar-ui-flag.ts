@@ -11,6 +11,7 @@ import {
   enableTaskStartDate,
   enableTimeTracking,
 } from '@core/constant/featureFlags';
+import { hasFeature } from '@core/constant/seanceScope';
 import type { Accessor } from 'solid-js';
 
 /**
@@ -49,7 +50,7 @@ export function useCalendarTasksFlag(): Accessor<boolean> {
 export function useCalendarSessionsFlag(): Accessor<boolean> {
   const tasks = useCalendarTasksFlag();
   const timeTracking = useFeatureFlag(enableTimeTracking);
-  return () => tasks() && timeTracking().enabled;
+  return () => hasFeature('calendar') && tasks() && timeTracking().enabled;
 }
 
 /** Whether a guest the organizer allows to invite may add guests. */

@@ -1,7 +1,6 @@
 import type { EntityAppearance } from '@app/features/entity-appearance/core/appearance';
 import { t } from '@app/lib/i18n';
 import { isBotPrincipalId } from '@core/constant/macroAgent';
-import { hasFeatureFor } from '@core/constant/seanceScope';
 import {
   type Bucket,
   type EntityItem,
@@ -155,7 +154,7 @@ export function useQuickAccessEntities<T extends EntityType>(
     // replace its owner; pagination/loading must not recreate the list at page one.
     return untrack(() =>
       quickAccess.useList({
-        buckets: b ?? BUCKET_COMBINATIONS.all.filter(hasFeatureFor),
+        buckets: b ?? BUCKET_COMBINATIONS.all,
         searchTerm,
         enabled,
         peopleMode: currentMode,

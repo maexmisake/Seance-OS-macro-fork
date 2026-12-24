@@ -1347,8 +1347,7 @@ export function useSoupBackfills(
   // Sender metadata must be durable before the first composer is opened.
   // This small catalog runs alongside the sync, never behind it.
   useMailAccountsQuery(
-    () =>
-      hasFeature('email') && ENABLE_GRAPHQL_BACKFILL && isLeader() && !!userId()
+    () => ENABLE_GRAPHQL_BACKFILL && isLeader() && !!userId()
   );
   const [cacheHost, setCacheHost] = createSignal<CacheHost>();
   const [cacheGeneration, setCacheGeneration] = createSignal(0);

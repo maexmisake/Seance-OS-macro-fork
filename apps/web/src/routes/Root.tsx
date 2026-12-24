@@ -61,7 +61,7 @@ import {
   systemThemeEffect,
 } from '@theme/utils/themeUtils';
 import { detect } from 'detect-browser';
-import { createEffect, type JSX, on, onCleanup, onMount, Show } from 'solid-js';
+import { createEffect, type JSX, on, onCleanup, onMount } from 'solid-js';
 import { perfMark } from '../observability/perf-marks';
 import { AppRouterView } from './app-router-view';
 
@@ -248,9 +248,7 @@ export function Root() {
             <EntityProvider>
               <UserContextProvider>
                 <EmailLinksContextProvider>
-                  <Show when={hasFeature('calls')}>
-                    <FullScreenCallPrompt />
-                  </Show>
+                  <FullScreenCallPrompt />
                   <IosPushNotificationModal />
                   <IpadUnsupportedDialog />
                   <GlobalShareInboxConflictDialog />
@@ -258,11 +256,9 @@ export function Root() {
                     directory={createAppChannelDirectory()}
                   >
                     <CallProvider>
-                      <Show when={hasFeature('calls')}>
-                        <CallKitSync />
-                        <CallStartedNotifier />
-                        <IncomingCallEvents />
-                      </Show>
+                      <CallKitSync />
+                      <CallStartedNotifier />
+                      <IncomingCallEvents />
                       <QuickAccessProvider>
                         <Title>{tabTitle()}</Title>
                         <MeetingSessionProvider>
@@ -282,9 +278,7 @@ export function Root() {
                           </IsomorphicRouter>
                           {/* Outside the router, inside the meeting
                               sessions its Disconnect leaves through. */}
-                          <Show when={hasFeature('calls')}>
-                            <RecordingConsentHost />
-                          </Show>
+                          <RecordingConsentHost />
                         </MeetingSessionProvider>
                         <ToastRegion />
                       </QuickAccessProvider>

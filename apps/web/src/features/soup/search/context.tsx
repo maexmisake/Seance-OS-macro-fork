@@ -1,4 +1,3 @@
-import { hasFeature } from '@core/constant/seanceScope';
 import { useQuickAccess } from '@core/context/quickAccess';
 import type { EntityData } from '@entity';
 import { type EntityTypeItemMap, useQuickAccessEntities } from '@property';
@@ -14,12 +13,12 @@ import {
 } from 'solid-js';
 
 const SEARCH_ENTITY_TYPES = [
-  ...(hasFeature('channels') ? [EntityType.CHANNEL] : []),
-  ...(hasFeature('agents') ? [EntityType.CHAT] : []),
+  EntityType.CHANNEL,
+  EntityType.CHAT,
   EntityType.DOCUMENT,
   EntityType.PROJECT,
   EntityType.TASK,
-];
+] as const;
 
 type SearchEntityType = (typeof SEARCH_ENTITY_TYPES)[number];
 
@@ -75,9 +74,7 @@ export const SearchProvider: FlowComponent = (props) => {
     undefined,
     anySearching
   );
-  const routines: Accessor<SoupSearchPoolEntry[]> = hasFeature('automations')
-    ? useQuickAccess().useList('routine').items
-    : () => [];
+  const routines = useQuickAccess().useList('routine').items;
   const entityPool = (searching: Accessor<boolean>) => {
     const hold = { searching };
     setHolds((list) => [...list, hold]);

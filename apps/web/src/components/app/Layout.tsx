@@ -208,12 +208,12 @@ export function RootFrame(props: ParentProps) {
         </Show>
         <DesktopTabRow />
         <BundleUpdateProgressBar />
-        <Show when={hasFeature('billing') && paywallOpen()}>
+        <Show when={paywallOpen()}>
           <Suspense fallback={null}>
             <Paywall />
           </Suspense>
         </Show>
-        <Show when={hasFeature('usage') && usageLimitOpen()}>
+        <Show when={usageLimitOpen()}>
           <AiUsageLimitDialog />
         </Show>
         <div class="min-h-0 flex-1 flex flex-col">

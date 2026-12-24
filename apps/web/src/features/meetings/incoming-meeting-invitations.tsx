@@ -6,7 +6,6 @@ import {
   subscribeToMeetingInvitationResolutions,
 } from '@channel/Call/meeting-invitation-resolution';
 import { DEV_MODE_ENV } from '@core/constant/featureFlags';
-import { hasFeature } from '@core/constant/seanceScope';
 import { useUserId } from '@core/context/user';
 import { isTouchDevice } from '@core/mobile/isTouchDevice';
 import { fireAndForget } from '@core/util/fireAndForget';
@@ -36,9 +35,7 @@ export function IncomingMeetingInvitationsProvider(props: ParentProps) {
   return (
     <>
       {props.children}
-      <Show when={hasFeature('calls')}>
-        <IncomingMeetingInvitationsReceiver />
-      </Show>
+      <IncomingMeetingInvitationsReceiver />
     </>
   );
 }

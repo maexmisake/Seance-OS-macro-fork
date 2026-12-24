@@ -6,7 +6,6 @@ import type {
   SearchOperatorValues,
 } from '@app/features/next-soup/core/search-operator-completions';
 import { formatLocale, t } from '@app/lib/i18n';
-import { hasFeature } from '@core/constant/seanceScope';
 import { useQuickAccess } from '@core/context/quickAccess';
 import { useUserId } from '@core/context/user';
 import { otherMemberAddresses } from '@core/util/member-address-match';
@@ -32,7 +31,7 @@ export function createSearchOperatorValues(
 ): Accessor<SearchOperatorValues> {
   const people = createSearchPeople(person);
   const tags = createTagOptions().options;
-  const linksQuery = useMailAccountsQuery(() => hasFeature('email'));
+  const linksQuery = useMailAccountsQuery();
   const channels = useQuickAccess().useList('channel', 'dm').items;
   const viewer = useUserId();
   const team = useCurrentTeamQuery();
