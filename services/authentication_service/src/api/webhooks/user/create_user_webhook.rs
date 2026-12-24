@@ -695,6 +695,11 @@ fn spawn_domain_team_join(ctx: &ApiContext, user_id: &str) {
 /// Marketing and sample content for a person's new account. Fire-and-forget:
 /// none of it may block signing in.
 fn spawn_human_signup_content(ctx: &ApiContext, user_id: &str, email: &str) {
+    // All of it belongs to Macro the company: its mailing list, how-to guide and support team.
+    if macro_env::self_hosted() {
+        return;
+    }
+
     let support_channel_name = match Email::parse_from_str(email) {
         Ok(email) => support_channel_name(&email),
         Err(e) => {

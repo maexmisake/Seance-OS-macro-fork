@@ -18,16 +18,22 @@ use roles_and_permissions_core::port::UserRolesAndPermissionsService;
 ///   member's plan is the one recorded on their membership; enterprise teams
 ///   are unlimited.
 /// - Everyone else is a personal account on whatever tier their roles say.
+/// - A self-hosted installation sells no plans: everyone there is unlimited.
 #[derive(Clone)]
 pub struct RolesTeamsEntitlementSource<P, T> {
     permissions: P,
     teams: T,
+    self_hosted: bool,
 }
 
 impl<P, T> RolesTeamsEntitlementSource<P, T> {
     /// Build the resolver.
     pub fn new(permissions: P, teams: T) -> Self {
-        Self { permissions, teams }
+        Self {
+            permissions,
+            teams,
+            self_hosted: macro_env::self_hosted(),
+        }
     }
 }
 
@@ -175,6 +181,12 @@ where
     #[tracing::instrument(skip(self, user), err)]
     async fn entitlement(&self, user: &MacroUserIdStr<'_>) -> Result<Entitlement> {
         let user_owned = user.clone().into_owned();
+        if self.self_hosted {
+            return Ok(Entitlement {
+                unlimited: true,
+                ..Entitlement::personal(user_owned, PlanTier::Max)
+            });
+        }
         let own_tier = self.tier_of(user).await?;
 
         let teams = self.teams.user_teams(user).await.map_err(entitlement_err)?;
@@ -240,6 +252,12 @@ where
 
     #[tracing::instrument(skip_all, err)]
     async fn user_plan(&self, user: &MacroUserIdStr<'_>) -> Result<UserPlan> {
+        if self.self_hosted {
+            return Ok(UserPlan {
+                tier: PlanTier::Max,
+                unlimited: true,
+            });
+        }
         if let Some(plan) = self
             .teams
             .user_billed_plan(user)
