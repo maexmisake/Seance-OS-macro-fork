@@ -1,0 +1,34 @@
+# Only what the Rust workspace and the embedded SDK bundle read. Cargo needs
+# every workspace member, built or not.
+*
+!Cargo.toml
+!Cargo.lock
+!.cargo
+!.sqlx
+!rust-toolchain.toml
+!feature-flags.json
+!package.json
+!bun.lock
+!bunfig.toml
+!crates
+!services
+!vendor
+!tooling
+!packages
+!docker/code_execution_service
+!self-host/images/start-service.sh
+!apps/web/patches
+!static_assets
+# Read at compile time by crates outside these folders.
+!infra/local/certs/ca.pem
+!infra/stacks/doppler-projects/index.ts
+!infra/stacks/internal-pki/doppler-projects.ts
+!apps/*/package.json
+
+**/node_modules
+**/target
+**/.wrangler
+**/.env
+**/.env.*
+**/.dev.vars*
+**/*.log

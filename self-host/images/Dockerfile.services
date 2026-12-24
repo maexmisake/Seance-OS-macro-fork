@@ -1,0 +1,112 @@
+# syntax=docker/dockerfile:1
+#
+# Every Rust service in one image, compiled from this checkout. Compose starts
+# a different binary from /app/out for each service.
+#
+# The build context is the repository root; Dockerfile.services.dockerignore
+# lists what reaches it.
+
+# The SDK bundle some services embed. Cargo would otherwise run this generator
+# itself and need Bun inside the Rust build.
+FROM oven/bun:1.3.5 AS code_mode_assets
+WORKDIR /src
+COPY --parents package.json bun.lock bunfig.toml packages vendor/ironcalc/pkg \
+  apps/web/patches apps/*/package.json services/*/package.json \
+  services/bots_service/*/package.json ./
+RUN bun install --frozen-lockfile --ignore-scripts \
+  --filter @macro-inc/code-mode-sdk --filter @macro-inc/sdk \
+  --filter @macro-inc/sdk-docs --filter @macro-inc/sdk-mcp
+RUN bun packages/code-mode-sdk/scripts/generate.ts /out
+
+FROM rust:1.94.0-trixie AS builder
+# RUSTUP_TOOLCHAIN makes rustup skip rust-toolchain.toml, which would download
+# phone and WebAssembly targets this image has no use for.
+ENV RUSTUP_TOOLCHAIN=1.94.0 \
+  SQLX_OFFLINE=true \
+  CARGO_INCREMENTAL=0 \
+  RUSTFLAGS="-C link-arg=-fuse-ld=mold" \
+  CODE_MODE_ASSETS_DIR=/code-mode-assets
+RUN apt-get update \
+  && apt-get install -y --no-install-recommends \
+    cmake clang libclang-dev libseccomp-dev mold \
+  && rm -rf /var/lib/apt/lists/*
+WORKDIR /src
+# Only the last stage uses these two: a change there needs no compiling.
+COPY --exclude=docker --exclude=self-host . .
+COPY --from=code_mode_assets /out /code-mode-assets
+# Less optimizing, in smaller pieces: the largest service still needs 13 GB to
+# compile, and Docker Desktop often has 16 in total.
+ENV CARGO_PROFILE_RELEASE_OPT_LEVEL=1 CARGO_PROFILE_RELEASE_LTO=off \
+  CARGO_PROFILE_RELEASE_CODEGEN_UNITS=256
+# Lower this if the build is still killed for using too much memory.
+ARG CARGO_BUILD_JOBS=12
+ENV CARGO_BUILD_JOBS=${CARGO_BUILD_JOBS}
+# The cache mounts let a rebuild reuse compiled crates. Docker drops them when its
+# build cache is full, which only makes the next build slower. The last mount is a
+# lock: the heavy steps here and in Dockerfile.web take turns, because together
+# they need more memory than there is.
+RUN --mount=type=cache,id=seance-cargo-registry,target=/usr/local/cargo/registry \
+  --mount=type=cache,id=seance-cargo-git,target=/usr/local/cargo/git \
+  --mount=type=cache,id=seance-services-target,target=/src/target,sharing=locked \
+  --mount=type=cache,id=seance-one-at-a-time,target=/run/one-at-a-time,sharing=locked \
+  <<'EOF'
+set -eu
+# Running out of memory freezes Docker Desktop and slows the whole computer down,
+# so wait for enough of it, ten minutes at most. The smaller images may still be
+# building.
+for try in $(seq 41); do
+  free=$(awk '/MemAvailable/ {print int($2 / 1048576)}' /proc/meminfo)
+  [ "$free" -lt 12 ] || break
+  [ "$try" -lt 41 ] || exit 1
+  echo "Waiting for memory: this needs 12 GB and Docker has $free GB free." \
+    "Is Seance running? Then stop it: docker compose stop" >&2
+  sleep 15
+done
+packages="authentication_service connection_gateway contacts_service
+  document_storage_service event_stream_service document_upload_finalizer_handler
+  email_service calendar_service notification_service static_file_service
+  unfurl_service image_proxy_service search_processing_service
+  agent_harness_service code_execution_service whatsapp_session_service"
+small="connection_gateway_service contacts_service event_stream_service
+  document_upload_finalizer_local_worker calendar_service notification_service
+  static_file_service unfurl_service image_proxy_service
+  search_processing_service code_execution_service code_sandbox_init
+  code_sandbox_spawner whatsapp_session_service"
+large="authentication_service email_service pubsub_workers
+  document_storage_service agent_harness_service"
+# Every call names every package, so they all share one set of compiled crates.
+build() {
+  cargo build --release --locked $(printf -- '--package %s ' $packages) \
+    $(printf -- '--bin %s ' "$@")
+}
+build $small
+# One at a time: together they need more memory than there is.
+for bin in $large; do build "$bin"; done
+mkdir -p /out
+for bin in $small $large; do
+  install -s -m 0755 "target/release/$bin" /out/
+done
+EOF
+
+FROM denoland/deno:2.9.6 AS deno
+
+# Same packages as docker/Dockerfile.runtime, without the Docker client: no
+# service here gets the host's Docker socket.
+FROM debian:trixie-slim
+RUN apt-get update \
+  && apt-get install -y --no-install-recommends \
+    ca-certificates dumb-init curl git bubblewrap libseccomp2 util-linux \
+  && rm -rf /var/lib/apt/lists/*
+RUN useradd --system --uid 10001 --user-group --home-dir /app --shell /usr/sbin/nologin macro \
+  && install -d -o macro -g macro /data/agent-git
+WORKDIR /app
+COPY --from=deno /usr/bin/deno /usr/local/bin/deno
+COPY --chmod=0755 self-host/images/start-service.sh /app/start-service.sh
+COPY --chmod=0755 docker/code_execution_service/entrypoint.sh /app/code-execution-entrypoint.sh
+# search_processing_service loads this by relative path to read PDF text.
+COPY services/search_processing_service/pdfium-lib/linux/libpdfium.so /app/pdfium-lib/linux/libpdfium.so
+COPY --from=builder /out/ /app/out/
+ENV PORT=8080 DENO_BINARY=/usr/local/bin/deno
+EXPOSE 8080
+USER macro
+ENTRYPOINT ["dumb-init", "--", "/app/start-service.sh"]

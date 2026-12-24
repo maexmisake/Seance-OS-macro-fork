@@ -1,0 +1,104 @@
+{
+  "queues": {
+    "slack-import-dlq": {
+      "MessageRetentionPeriod": "1209600"
+    },
+    "slack-import-queue": {
+      "VisibilityTimeout": "900",
+      "RedrivePolicy": "{\"deadLetterTargetArn\": \"arn:aws:sqs:us-east-1:000000000000:slack-import-dlq\", \"maxReceiveCount\": 5}"
+    },
+    "notification-queue": {},
+    "notification-ingress-queue": {},
+    "push-delivery-queue": {},
+    "webhook-event-queue.fifo": {},
+    "email-service-backfill-queue": {},
+    "email-service-crm-cleanup-queue": {},
+    "email-service-crm-population-queue.fifo": {
+      "VisibilityTimeout": "60",
+      "DelaySeconds": "10"
+    },
+    "delete-chat-handler-queue": {},
+    "contacts-queue": {},
+    "convert-service-queue": {},
+    "delete-document-handler-queue": {},
+    "document-upload-finalizer-queue": {},
+    "document-text-extractor-lambda-queue": {},
+    "email-service-scheduled-queue": {},
+    "email-service-gmail-inbox-sync-queue": {},
+    "email-service-gmail-inbox-retry-queue": {},
+    "email-service-gmail-ops-queue": {},
+    "email-service-gmail-ops-retry-queue": {},
+    "email-service-refresh-queue": {
+      "VisibilityTimeout": "300"
+    },
+    "email-service-link-maintenance-queue": {
+      "VisibilityTimeout": "300"
+    },
+    "search-event-queue": {},
+    "email-sfs-delete-queue": {},
+    "email-service-sfs-mapper-queue": {},
+    "static-file-s3-event-notification-queue": {},
+    "reminder-dispatch-queue": {},
+    "calendar-reminder-dispatch-queue": {},
+    "calendar-service-backfill-queue": {}
+  },
+  "buckets": [
+    "macro-email-attachments",
+    "doc-storage",
+    "docx-upload",
+    "static-file-storage",
+    "bulk-upload-staging",
+    "macro-call-recording-local",
+    "agent-session-changes",
+    "github-pull-request-patches",
+    "local-teammate-runtime"
+  ],
+  "tables": {
+    "bulk-upload": {
+      "keys": [
+        "PK",
+        "SK"
+      ],
+      "index": {
+        "name": "DocumentPkIndex",
+        "keys": [
+          "SK"
+        ]
+      }
+    },
+    "connection-gateway-table": {
+      "keys": [
+        "PK",
+        "SK"
+      ],
+      "index": {
+        "name": "ConnectionPkIndex",
+        "keys": [
+          "SK",
+          "PK"
+        ]
+      }
+    },
+    "static-file-metadata": {
+      "keys": [
+        "file_id"
+      ]
+    }
+  },
+  "kms": {
+    "encrypt": [
+      "alias/macro-local-cursor-api-key",
+      "alias/macro-local-codex-oauth",
+      "alias/macro-local-mcp-oauth",
+      "alias/macro-local-agent-browser-proxy",
+      "alias/macro-local-imap-credentials",
+      "alias/macro-local-microsoft-token",
+      "alias/macro-local-connector-grants",
+      "alias/macro-local-connector-vault",
+      "alias/whatsapp-session-service-local"
+    ],
+    "sign": [
+      "alias/macro-local-passwords-jwt"
+    ]
+  }
+}

@@ -32,7 +32,9 @@ trap 'exit 0' INT TERM
 attempt=0
 while :; do
     status=0
-    bao operator init -status >/dev/null 2>&1 || status=$?
+    # The CLI answers 2, "not initialized", while nothing listens yet as well.
+    wget -q -O /dev/null "$BAO_ADDR/v1/sys/seal-status" 2>/dev/null || status=1
+    [ "$status" = 1 ] || bao operator init -status >/dev/null 2>&1 || status=$?
     case "$status" in
         0)
             if [ ! -e "$state/bootstrap.json" ] && [ -s "$state/bootstrap.json.tmp" ]; then
@@ -42,7 +44,7 @@ while :; do
             ;;
         2)
             # Raft may report uninitialized briefly while loading existing data.
-            if [ ! -e "$state/bootstrap.json" ] && [ ! -e "$state/bootstrap.json.tmp" ]; then
+            if [ ! -e "$state/bootstrap.json" ] && [ ! -s "$state/bootstrap.json.tmp" ]; then
                 bao operator init -recovery-shares=1 -recovery-threshold=1 -format=json > "$state/bootstrap.json.tmp"
                 mv "$state/bootstrap.json.tmp" "$state/bootstrap.json"
                 echo 'Initialized local OpenBao; bootstrap credentials remain in /openbao/file/bootstrap.json.'

@@ -1,0 +1,117 @@
+#!/usr/bin/env python3
+"""Lists what Macro's own local stack has that this one is missing.
+
+Macro describes its local stack in Rust; the files here are written by hand
+after it. Run this after taking an update from Macro:
+
+    python self-host/scripts/check-drift.py
+"""
+
+import json
+from pathlib import Path
+import re
+import sys
+
+ROOT = Path(__file__).resolve().parents[2]
+HERE = ROOT / "self-host"
+LOCAL = ROOT / "tooling/xtask/crates/xtask_local/src/local"
+
+# Left out on purpose.
+SKIPPED_ROUTES = {
+    "/i": "sends usage tracking to outside companies",
+}
+SKIPPED_SETTINGS = {
+    "RUST_MIN_STACK": "only unoptimized builds need it",
+    "COMPUTERS_AGENT_EFFECTS": "there are no agent computers here",
+    "OTEL_EXPORTER_OTLP_ENDPOINT": "no tracing here",
+    "OTEL_RESOURCE_ATTRIBUTES": "no tracing here",
+    "OVERRIDE_TELEMETRY_INTAKE_URL": "no tracing here",
+    "SYNC_SERVICE_OTEL_EXPORTER_OTLP_ENDPOINT": "no tracing here",
+}
+
+problems = []
+
+
+def need(condition, problem):
+    if not condition:
+        problems.append(problem)
+
+
+def read(path):
+    return path.read_text(encoding="utf-8")
+
+
+def found(pattern, text, at_least):
+    """Every match. Too few means Macro reworded the file, not that it's empty."""
+    matches = re.findall(pattern, text, re.S)
+    if len(matches) < at_least:
+        sys.exit(f"Found {len(matches)} matches for {pattern!r}, expected {at_least} or"
+                 " more. Macro's files changed shape, so update this script.")
+    return matches
+
+
+inventory = read(LOCAL / "inventory.rs")
+resources = read(LOCAL / "resources.rs")
+queue_names = dict(found(r'pub (\w+) \{\s*local: "([^"]+)"',
+                         read(ROOT / "crates/platform/events/macro_queues/src/lib.rs"), 20))
+constants = dict(found(r'const (\w+): &str = "([^"]+)"', resources, 10))
+compose = read(HERE / "docker-compose.yml")
+caddyfile = read(HERE / "Caddyfile")
+created = json.loads(read(HERE / "init/resources.json"))
+settings = dict(re.findall(r"^([A-Z0-9_]+)=(.*)$", read(HERE / "services.env"), re.M))
+private = set(re.findall(r"^export ([A-Z0-9_]+)=", read(HERE / "init/secrets.sh"), re.M))
+
+# Services, and the address each one answers at.
+for service in found(r"RustService \{\n(.*?)\n    \},", inventory, 20):
+    if "Mode::Local" not in re.search(r"modes: &\[(.*?)\]", service).group(1):
+        continue
+    binary = re.search(r'cargo_bin: "(\w+)"', service).group(1)
+    need(f"/app/out/{binary}\n" in compose, f"docker-compose.yml does not run {binary}")
+    need(re.search(rf"\b{binary}\b", read(HERE / "images/Dockerfile.services")),
+         f"images/Dockerfile.services does not build {binary}")
+routes = found(r'path_prefix: Some\("([^"]+)"\)', inventory, 10)
+special = re.search(r"\.chain\(\[(.*?)\]\)", read(LOCAL / "proxy.rs"), re.S)
+routes += found(r'"(/[\w-]+)"', special.group(1) if special else "", 8)
+for route in routes:
+    need(route in SKIPPED_ROUTES or re.search(rf"{route}(/\*| )", caddyfile),
+         f"Caddyfile has no route for {route}")
+
+# Queues, buckets, tables and keys: made by init/provision.py, and named in the
+# settings the way the services expect.
+expected = {"queues": set(), "buckets": set(), "tables": set()}
+wanted = {}
+lists = resources[resources.index("pub const QUEUES"):]
+# Macro's list leaves out the OVERRIDE_ that this setting is only read with.
+lists = lists.replace('"STATIC_FILE_SERVICE_S3', '"OVERRIDE_STATIC_FILE_SERVICE_S3')
+for name, bindings in found(r"Queue \{[^{}]*?name: ([\w:]+),\s*bindings: &\[(.*?)\],\n    \}",
+                            lists, 25):
+    queue = queue_names[name.split("::")[1] if "::" in name else "DocumentUploadFinalizerQueue"]
+    expected["queues"].add(queue)
+    for key, form in found(r'\(\s*([\w:"]+),\s*(Name|Url),?\s*\)', bindings, 1):
+        if "::" in key:
+            key = "OVERRIDE" + re.sub(r"(?=[A-Z])", "_", key.split("::")[1]).upper()
+        address = f"http://localstack:4566/000000000000/{queue}"
+        wanted[key.strip('"')] = queue if form == "Name" else address
+for kind, minimum in (("Bucket", 8), ("Table", 3)):
+    for name, key in found(rf'{kind} \{{[^{{}}]*?name: ([\w"-]+),\s*env_key: "(\w+)"', lists, minimum):
+        name = constants.get(name, name.strip('"'))
+        expected[kind.lower() + "s"].add(name)
+        wanted[key] = name
+for kind, names in expected.items():
+    need(names == set(created[kind]),
+         f"init/resources.json: {kind} differ: {sorted(names ^ set(created[kind]))}")
+aliases = {value for value in constants.values() if value.startswith("alias/")}
+made = {*created["kms"]["encrypt"], *created["kms"]["sign"]}
+need(aliases == made, f"init/resources.json: keys differ: {sorted(aliases ^ made)}")
+for key, value in wanted.items():
+    need(settings.get(key) == value, f"services.env should have {key}={value}")
+
+# Every other setting: only that it is there.
+for key in found(r'env\.insert\(\s*"([A-Z0-9_]+)"\.into\(\)',
+                 read(LOCAL / "local_env.rs") + read(LOCAL / "env_layer.rs"), 100):
+    need(key in settings or key in private or key in SKIPPED_SETTINGS,
+         f"services.env has no {key}")
+
+if problems:
+    sys.exit("Missing here:\n" + "\n".join(f"  - {problem}" for problem in sorted(set(problems))))
+print("Nothing is missing.")

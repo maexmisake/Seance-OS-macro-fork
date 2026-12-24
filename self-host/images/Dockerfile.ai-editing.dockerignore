@@ -1,0 +1,21 @@
+# As docker/lexical-service.local.Dockerfile.dockerignore: Bun needs every
+# workspace member's package.json, installed or not.
+*
+!package.json
+!bun.lock
+!bunfig.toml
+!apps/*/package.json
+!apps/web/patches
+!services/*/package.json
+!services/bots_service/*/package.json
+!services/ai_editing_service
+!packages
+!vendor/ironcalc/pkg
+
+**/node_modules
+**/dist
+**/.wrangler
+**/.env
+**/.env.*
+**/.dev.vars*
+**/*.log

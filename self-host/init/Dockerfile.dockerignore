@@ -1,0 +1,13 @@
+*
+!.github/kafka-cluster-topics.json
+!crates/macro_db/macro_db_client/migrations
+!feature-flags.json
+!infra/local/openbao/bootstrap.py
+!infra/openbao/openbao_provisioning.py
+!infra/stacks/opensearch/helpers
+!packages/sdk/scripts
+!packages/sdk/src
+!self-host/init
+!tooling/flagpig
+**/node_modules
+**/.env*

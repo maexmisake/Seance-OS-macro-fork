@@ -1,0 +1,74 @@
+# syntax=docker/dockerfile:1
+#
+# The web app, served by Caddy, which also passes every other address on to the
+# services (see ../Caddyfile).
+#
+# The build context is the repository root; Dockerfile.web.dockerignore lists
+# what reaches it.
+
+# Parts of the app are Rust, compiled for the browser: the same ones as the
+# `build-wasm` recipe in apps/web/justfile.
+FROM rust:1.94.0-trixie AS wasm
+# RUSTUP_TOOLCHAIN makes rustup skip rust-toolchain.toml, which would download
+# phone targets this image has no use for.
+ENV RUSTUP_TOOLCHAIN=1.94.0 CARGO_INCREMENTAL=0
+RUN rustup target add wasm32-unknown-unknown \
+  && apt-get update \
+  && apt-get install -y --no-install-recommends binaryen clang \
+  && rm -rf /var/lib/apt/lists/* \
+  && curl -fsSL --retry 5 "https://github.com/wasm-bindgen/wasm-pack/releases/download/v0.15.0/wasm-pack-v0.15.0-$(uname -m)-unknown-linux-musl.tar.gz" \
+    | tar -xz -C /usr/local/bin --strip-components=1 --wildcards '*/wasm-pack'
+WORKDIR /src
+COPY --parents .cargo Cargo.toml Cargo.lock crates services vendor tooling packages \
+  static_assets feature-flags.json ./
+# The last mount is the lock that Dockerfile.services explains.
+RUN --mount=type=cache,id=seance-cargo-registry,target=/usr/local/cargo/registry \
+  --mount=type=cache,id=seance-cargo-git,target=/usr/local/cargo/git \
+  --mount=type=cache,id=seance-wasm-target,target=/src/target,sharing=locked \
+  --mount=type=cache,id=seance-one-at-a-time,target=/run/one-at-a-time,sharing=locked \
+  <<'EOT'
+set -eu
+# build <crate> <folder in apps/web/src/lib> <name> <wasm-pack options...>
+build() {
+  crate=$1 folder=$2 name=$3
+  shift 3
+  wasm-pack build "crates/$crate" --target web --out-dir "/out/$folder/wasm" \
+    --out-name "$name" "$@"
+}
+build local_cache/cache_wasm graphql-cache cache_wasm --release
+build ai/folds/agent_fold_wasm core/agent-fold agent_fold --release -- --no-default-features
+build databases/database_sql/database_sql_wasm core/database-sql database_sql --release
+build types/primitives/natural_time core/natural-time natural_time --release
+build passwords/import/password_import_wasm core/password-import password_import_wasm --release
+export CARGO_TARGET_WASM32_UNKNOWN_UNKNOWN_RUSTFLAGS="-C target-feature=+simd128"
+build engines/pptx/pptx_engine_wasm core/pptx-engine pptx_engine --release
+build engines/docx/docx_engine_wasm core/docx-engine docx_engine --release
+build engines/fig/fig_engine_wasm core/fig-engine fig_engine --profile fig-engine-wasm
+build engines/psd/psd_engine_wasm core/psd-engine psd_engine --profile psd-engine-wasm
+build engines/illustrator/ai_engine_wasm core/ai-engine ai_engine --profile ai-engine-wasm
+EOT
+
+FROM oven/bun:1.3.5 AS bundle
+WORKDIR /src
+COPY --parents package.json bun.lock bunfig.toml packages vendor/ironcalc/pkg \
+  apps/web/patches apps/*/package.json services/*/package.json \
+  services/bots_service/*/package.json ./
+RUN bun install --frozen-lockfile --filter @coparse/web
+# The last three are the app's imports from outside its folder (tsconfig.json).
+COPY --parents apps/web feature-flags.json static_assets \
+  apps/marketing/seo/download-redirects.json \
+  crates/ai/sessions/agent_harness/core/sandbox_sizes.json \
+  services/ai_editing_service/src ./
+COPY --from=wasm /out/ apps/web/src/lib/
+# What `just stack` builds (static_build_command in
+# tooling/xtask/crates/xtask_local/src/local/frontend.rs): the app finds every
+# service at the address it was opened from, and sends no usage tracking.
+ENV MODE=development NODE_ENV=production \
+  VITE_LOCAL_SERVERS=ALL VITE_LOCAL_BACKEND_ORIGIN=same-origin VITE_LOCAL_ONLY=true \
+  VITE_FEATURE_FLAGS_SOURCE=flagpig VITE_AI_EDITING_WORKER_URL=/ai-editing
+RUN --mount=type=cache,id=seance-one-at-a-time,target=/run/one-at-a-time,sharing=locked \
+  cd apps/web && bun run --bun build
+
+FROM caddy:2-alpine
+COPY self-host/Caddyfile /etc/caddy/Caddyfile
+COPY --from=bundle /src/apps/web/dist /srv/frontend

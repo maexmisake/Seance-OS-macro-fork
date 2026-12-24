@@ -1,0 +1,29 @@
+# The web app, the packages it is made of, and the Rust workspace its browser
+# modules are compiled from. Cargo and Bun need every workspace member.
+*
+!Cargo.toml
+!Cargo.lock
+!.cargo
+!package.json
+!bun.lock
+!bunfig.toml
+!feature-flags.json
+!static_assets
+!crates
+!services
+!vendor
+!tooling
+!packages
+!apps/*/package.json
+!apps/web
+!apps/marketing/seo/download-redirects.json
+!self-host/Caddyfile
+
+**/node_modules
+**/target
+**/dist
+**/.wrangler
+**/.env
+**/.env.*
+**/.dev.vars*
+**/*.log

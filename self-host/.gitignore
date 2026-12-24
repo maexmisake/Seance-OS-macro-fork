@@ -1,0 +1,5 @@
+# This computer's own choices, such as SEANCE_PORT.
+.env
+
+# Holds no secrets. The root .gitignore would skip it, as it does every *.env.
+!services.env
