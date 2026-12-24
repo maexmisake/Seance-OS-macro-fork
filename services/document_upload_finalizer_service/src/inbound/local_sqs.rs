@@ -3,8 +3,11 @@ use std::time::Duration;
 
 use anyhow::Context as _;
 use aws_sdk_sqs::types::Message;
+use document_storage_service_client::DocumentStorageServiceClient;
 use lambda_runtime::tracing;
 use macro_env_var::maybe_env_vars;
+use s3_key::DocumentKey;
+use service_urls::DocumentStorageServiceUrl;
 
 use crate::AppContext;
 use crate::inbound::s3_notification::object_created_events_from_body;
@@ -13,6 +16,7 @@ const LOCALSTACK_ACCOUNT_ID: &str = "000000000000";
 const QUEUE_NAME: &str = "document-upload-finalizer-queue";
 
 maybe_env_vars! {
+    struct DocumentStorageServiceAuthKey;
     struct DocumentUploadFinalizerQueueUrl;
     struct LocalAwsUrl;
 }
@@ -23,8 +27,15 @@ pub async fn run_local_sqs_worker(context: Arc<AppContext>) -> Result<(), anyhow
         .map(|queue_url| queue_url.to_string())
         .unwrap_or_else(default_queue_url);
     let sqs_client = aws_sdk_sqs::Client::new(&macro_aws_config::get_macro_aws_config().await);
+    let document_storage = match DocumentStorageServiceAuthKey::new() {
+        Some(auth_key) => Some(DocumentStorageServiceClient::new(
+            auth_key.to_string(),
+            DocumentStorageServiceUrl::new()?.to_string(),
+        )),
+        None => None,
+    };
 
-    poll_forever(context, sqs_client, queue_url).await
+    poll_forever(context, document_storage, sqs_client, queue_url).await
 }
 
 fn default_queue_url() -> String {
@@ -39,6 +50,7 @@ fn default_queue_url() -> String {
 
 async fn poll_forever(
     context: Arc<AppContext>,
+    document_storage: Option<DocumentStorageServiceClient>,
     sqs_client: aws_sdk_sqs::Client,
     queue_url: String,
 ) -> Result<(), anyhow::Error> {
@@ -60,7 +72,8 @@ async fn poll_forever(
         };
 
         for message in response.messages.unwrap_or_default() {
-            let processed = handle_message(context.clone(), &message).await;
+            let processed =
+                handle_message(context.clone(), document_storage.as_ref(), &message).await;
 
             match processed {
                 Ok(()) => delete_message(&sqs_client, &queue_url, &message).await,
@@ -89,7 +102,11 @@ async fn delete_message(sqs_client: &aws_sdk_sqs::Client, queue_url: &str, messa
     }
 }
 
-async fn handle_message(context: Arc<AppContext>, message: &Message) -> Result<(), anyhow::Error> {
+async fn handle_message(
+    context: Arc<AppContext>,
+    document_storage: Option<&DocumentStorageServiceClient>,
+    message: &Message,
+) -> Result<(), anyhow::Error> {
     let Some(body) = &message.body else {
         tracing::warn!(
             ?message,
@@ -112,7 +129,39 @@ async fn handle_message(context: Arc<AppContext>, message: &Message) -> Result<(
             .handle_object_created(event)
             .await
             .with_context(|| format!("failed to finalize upload for s3 key {key}"))?;
+        if let Some(document_storage) = document_storage {
+            announce_content(document_storage, &key)
+                .await
+                .with_context(|| format!("failed to announce content for s3 key {key}"))?;
+        }
     }
 
     Ok(())
+}
+
+/// Search reads a file once its content is announced. Macro's cloud does that
+/// in a Lambda of its own (`search_upload_handler`), on the same event.
+async fn announce_content(
+    document_storage: &DocumentStorageServiceClient,
+    key: &str,
+) -> Result<(), anyhow::Error> {
+    let Ok(DocumentKey::Versioned {
+        document_id,
+        version_id,
+        ..
+    }) = DocumentKey::from_s3_key(key)
+    else {
+        return Ok(());
+    };
+    let Some(file_type) = document_storage
+        .get_document_basic(&document_id)
+        .await?
+        .and_then(|document| document.try_file_type())
+    else {
+        return Ok(());
+    };
+
+    document_storage
+        .publish_document_content_uploaded(&document_id, file_type, Some(version_id.to_string()))
+        .await
 }

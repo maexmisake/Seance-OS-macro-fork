@@ -348,7 +348,15 @@ services:
 
   search-processing-service:
     <<: *service
-    command: /app/out/search_processing_service
+    # Each start also has it read the files search does not know yet.
+    command:
+      - sh
+      - -c
+      - |
+        (curl -fsS -o /dev/null --retry 60 --retry-delay 5 --retry-all-errors \
+          -H "x-internal-auth-key: $$INTERNAL_API_SECRET_KEY" --json '{"dry_run": false}' \
+          http://localhost:8080/internal/backfill/missing-documents &)
+        exec /app/out/search_processing_service
     environment: { RPC_IDENTITY: search-processing-service }
 
   agent-harness-service:
@@ -438,12 +446,19 @@ services:
       test: >-
         bun -e "fetch('http://localhost:8096/health').then(r => process.exit(r.ok ? 0 : 1), () => process.exit(1))"
 
+  # Takes in uploaded Word files.
   websocket-service:
     <<: *defaults
     build:
       context: ..
       dockerfile: docker/websocket-service.Dockerfile
-    networks: [services]
+    command: sh -c '. /secrets/services.env && exec bun src/self-hosted.ts'
+    env_file: services.env
+    volumes:
+      - secrets:/secrets:ro
+    networks: [data]
+    depends_on:
+      provision: { condition: service_completed_successfully }
 
   # Carries out AI edits in documents.
   ai-editing-worker:
