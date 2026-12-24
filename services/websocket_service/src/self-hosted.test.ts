@@ -166,7 +166,10 @@ test("opens a Word file once its upload has arrived", async () => {
   );
   assert.deepEqual(opened[0].init, {
     method: "POST",
-    headers: { "x-internal-auth-key": "key" },
+    headers: {
+      "x-internal-auth-key": "key",
+      "x-internal-macro-user-id": OWNER,
+    },
   });
   assert.deepEqual(
     [...files],
@@ -217,4 +220,11 @@ test("keeps a file that failed, and tries it less and less often", async () => {
   await second();
   assert.match(opened.at(-1)!.url, /next/);
   assert.ok(!files.has(`docx-upload/${OWNER}/next/7.docx`));
+
+  // Minutes later it is not the server.
+  status = 500;
+  waiting = waiting.slice(0, 1);
+  for (let i = 0; i < 512; i++) await second();
+  assert.deepEqual(written.at(-1)!.values, ["damaged", "fails"]);
+  assert.ok(!files.has(`docx-upload/${OWNER}/fails/7.docx`));
 });

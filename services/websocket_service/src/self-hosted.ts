@@ -78,7 +78,7 @@ function whyUnreadable(file: Buffer) {
 }
 
 /** Has document storage open one upload. False while it is still on its way. */
-async function open({ id, owner, version, job }: WordUpload) {
+async function open({ id, owner, version, job }: WordUpload, missed: number) {
   const upload = uploads.file(`${owner}/${id}/${version}.docx`);
   if (!(await upload.exists())) return false;
 
@@ -88,17 +88,22 @@ async function open({ id, owner, version, job }: WordUpload) {
     `${env.OVERRIDE_DOCUMENT_STORAGE_SERVICE_URL}/documents/${id}/office/open`,
     {
       method: "POST",
-      headers: { "x-internal-auth-key": env.INTERNAL_API_SECRET_KEY! },
+      headers: {
+        "x-internal-auth-key": env.INTERNAL_API_SECRET_KEY!,
+        // Without a name it asks as a stand-in user, who may see nothing.
+        "x-internal-macro-user-id": owner,
+      },
     },
   );
 
   let result: object = { error: false, data: { converted: true } };
   const failure = whyUnreadable(file);
   // A 500 can pass, but not for a file that is no Word document at all: a
-  // password-protected one gets that answer too.
+  // password-protected one gets that answer too. One that still gets it after
+  // some minutes is broken inside.
   if (
     opened.status === 400 ||
-    (opened.status === 500 && failure !== "damaged")
+    (opened.status === 500 && (failure !== "damaged" || missed > 7))
   ) {
     await sql`
       UPDATE "Document"
@@ -132,7 +137,7 @@ for (let second = 0; ; second++) {
     const missed = misses.get(upload.id) ?? 0;
     if (second % 2 ** missed) continue;
     try {
-      if (await open(upload)) misses.delete(upload.id);
+      if (await open(upload, missed)) misses.delete(upload.id);
       else misses.set(upload.id, missed + 1);
     } catch (error) {
       console.error(`Word file ${upload.id} could not be opened yet:`, error);
