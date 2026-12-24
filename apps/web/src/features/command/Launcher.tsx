@@ -151,7 +151,8 @@ function matchesLauncherSearch(item: CreatableBlock, query: string) {
     creatableId(item),
     creatableDescription(item),
     item.launcherHint,
-    item.blockName,
+    // In the code a folder is a "project", which today is something else.
+    item.blockName !== 'project' && item.blockName,
     ...(item.keywords ?? []),
   ]
     .filter(Boolean)
