@@ -102,7 +102,9 @@ aliases = {value for value in constants.values() if value.startswith("alias/")}
 made = {*created["kms"]["encrypt"], *created["kms"]["sign"]}
 need(aliases == made, f"init/resources.json: keys differ: {sorted(aliases ^ made)}")
 for key, value in wanted.items():
-    need(settings.get(key) == value, f"services.env should have {key}={value}")
+    # Macro's list leaves out the OVERRIDE_ that some services only read it with.
+    need(value in (settings.get(key), settings.get(f"OVERRIDE_{key}")),
+         f"services.env should have {key}={value}")
 
 # Every other setting: only that it is there.
 for key in found(r'env\.insert\(\s*"([A-Z0-9_]+)"\.into\(\)',
