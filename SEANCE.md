@@ -37,11 +37,13 @@ Only the current milestone is work. The others are context.
 - **Keep:** documents, databases, tasks, projects, canvases, spreadsheets, Drive,
   search, snippets, code files, notifications, and the entities, mentions,
   relationships, properties and events that connect them.
-- **Defer:** agents, external integrations, email, calendar, automations, CRM,
-  collaborative editing.
+- **Defer:** agents, external integrations, email, calendar, calls, forms,
+  automations, CRM, collaborative editing.
+- **Evaluate when agents are introduced (milestone 7):** channels.
 - **Remove:** billing, account managers.
-- **Not decided, settle in milestone 3:** channels, calls, forms, passwords, the
-  desktop and mobile apps.
+- **Not decided, settle in milestone 3:** passwords, the desktop and mobile apps.
+
+The first four lines are settled. Don't reopen them.
 
 Deferring collaborative editing means hiding multi-user editing. It does not mean
 deleting `services/sync_service`: documents are stored through it.
