@@ -47,6 +47,10 @@ Macro runs these four in its cloud, and its own local setup leaves them out too.
 - There is no backup or restore.
 - It is plain HTTP on this computer. Safari does not accept the sign-in cookies
   that way, and any other device needs HTTPS.
+- The sign-in server learns Seance's address on the very first start only. If
+  `SEANCE_PORT` changes later, signing in by email still works; signing in through
+  another company, or connecting an AI client, will not until its list of return
+  addresses is updated.
 - Building needs about 14 GB of memory for the largest service. A small server
   should get finished images instead.
 

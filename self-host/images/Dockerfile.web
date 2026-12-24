@@ -19,14 +19,13 @@ RUN rustup target add wasm32-unknown-unknown \
   && curl -fsSL --retry 5 "https://github.com/wasm-bindgen/wasm-pack/releases/download/v0.15.0/wasm-pack-v0.15.0-$(uname -m)-unknown-linux-musl.tar.gz" \
     | tar -xz -C /usr/local/bin --strip-components=1 --wildcards '*/wasm-pack'
 WORKDIR /src
-# The file is of no use. Copying it makes this wait until the services are
-# compiled: both at once need more memory than Docker has.
-COPY --from=services /etc/os-release /tmp/
 COPY --parents .cargo Cargo.toml Cargo.lock crates services vendor tooling packages \
   static_assets feature-flags.json ./
+# The last mount is the lock that Dockerfile.services explains.
 RUN --mount=type=cache,id=seance-cargo-registry,target=/usr/local/cargo/registry \
   --mount=type=cache,id=seance-cargo-git,target=/usr/local/cargo/git \
   --mount=type=cache,id=seance-wasm-target,target=/src/target,sharing=locked \
+  --mount=type=cache,id=seance-one-at-a-time,target=/run/one-at-a-time,sharing=locked \
   <<'EOT'
 set -eu
 # build <crate> <folder in apps/web/src/lib> <name> <wasm-pack options...>
@@ -67,7 +66,8 @@ COPY --from=wasm /out/ apps/web/src/lib/
 ENV MODE=development NODE_ENV=production \
   VITE_LOCAL_SERVERS=ALL VITE_LOCAL_BACKEND_ORIGIN=same-origin VITE_LOCAL_ONLY=true \
   VITE_FEATURE_FLAGS_SOURCE=flagpig VITE_AI_EDITING_WORKER_URL=/ai-editing
-RUN cd apps/web && bun run --bun build
+RUN --mount=type=cache,id=seance-one-at-a-time,target=/run/one-at-a-time,sharing=locked \
+  cd apps/web && bun run --bun build
 
 FROM caddy:2-alpine
 COPY self-host/Caddyfile /etc/caddy/Caddyfile

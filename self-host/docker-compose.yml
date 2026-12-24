@@ -38,8 +38,6 @@ services:
     build:
       context: ..
       dockerfile: self-host/images/Dockerfile.web
-      additional_contexts:
-        services: service:authentication-service
     ports:
       - "127.0.0.1:${SEANCE_PORT:-8090}:80"
     networks: [services, data]

@@ -34,27 +34,34 @@ WORKDIR /src
 # Only the last stage uses these two: a change there needs no compiling.
 COPY --exclude=docker --exclude=self-host . .
 COPY --from=code_mode_assets /out /code-mode-assets
-# Less optimizing, in smaller pieces, so that the largest service compiles in the
-# 16 GB that Docker Desktop often has in total.
+# Less optimizing, in smaller pieces: the largest service still needs 13 GB to
+# compile, and Docker Desktop often has 16 in total.
 ENV CARGO_PROFILE_RELEASE_OPT_LEVEL=1 CARGO_PROFILE_RELEASE_LTO=off \
   CARGO_PROFILE_RELEASE_CODEGEN_UNITS=256
 # Lower this if the build is still killed for using too much memory.
 ARG CARGO_BUILD_JOBS=12
 ENV CARGO_BUILD_JOBS=${CARGO_BUILD_JOBS}
 # The cache mounts let a rebuild reuse compiled crates. Docker drops them when its
-# build cache is full, which only makes the next build slower.
+# build cache is full, which only makes the next build slower. The last mount is a
+# lock: the heavy steps here and in Dockerfile.web take turns, because together
+# they need more memory than there is.
 RUN --mount=type=cache,id=seance-cargo-registry,target=/usr/local/cargo/registry \
   --mount=type=cache,id=seance-cargo-git,target=/usr/local/cargo/git \
   --mount=type=cache,id=seance-services-target,target=/src/target,sharing=locked \
+  --mount=type=cache,id=seance-one-at-a-time,target=/run/one-at-a-time,sharing=locked \
   <<'EOF'
 set -eu
-# Running out of memory freezes Docker Desktop and slows the whole computer down.
-free=$(awk '/MemAvailable/ {print int($2 / 1048576)}' /proc/meminfo)
-if [ "$free" -lt 12 ]; then
-  echo "Compiling this needs 12 GB of memory and Docker has $free GB free." \
-    "Stop Seance (docker compose stop) and any other containers first." >&2
-  exit 1
-fi
+# Running out of memory freezes Docker Desktop and slows the whole computer down,
+# so wait for enough of it, ten minutes at most. The smaller images may still be
+# building.
+for try in $(seq 41); do
+  free=$(awk '/MemAvailable/ {print int($2 / 1048576)}' /proc/meminfo)
+  [ "$free" -lt 12 ] || break
+  [ "$try" -lt 41 ] || exit 1
+  echo "Waiting for memory: this needs 12 GB and Docker has $free GB free." \
+    "Is Seance running? Then stop it: docker compose stop" >&2
+  sleep 15
+done
 packages="authentication_service connection_gateway contacts_service
   document_storage_service event_stream_service document_upload_finalizer_handler
   email_service calendar_service notification_service static_file_service

@@ -70,8 +70,14 @@ inside uploaded files (their names are found) and reminders.
 
 - **Port 8090 is taken.** Create a file named `.env` in this folder with the
   line `SEANCE_PORT=8091`, start again and use that number instead.
-- **Building stops because of memory** ("needs 12 GB", "killed" or "signal: 9").
-  Run `docker compose stop`, stop any other containers and build again.
+- **Building says "Waiting for memory", or stops with "killed" or "signal: 9".**
+  Something else is using Docker's memory. Stop Seance (`docker compose stop`)
+  and any other containers. A waiting build goes on by itself; start a stopped
+  one again.
+- **The very first start was cut off, and now it never gets ready.** Nothing of
+  yours is stored yet, so start over: `docker compose down -v`, then
+  `docker compose up -d --wait`. Never do this once you have signed in: it
+  deletes everything.
 - **One part keeps restarting.** `docker compose ps -a` shows which, and
   `docker compose logs --tail 100 <its name>` shows why.
 
