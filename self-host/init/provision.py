@@ -11,6 +11,7 @@ import os
 from pathlib import Path
 import subprocess
 import sys
+import textwrap
 from uuid import UUID
 
 import boto3
@@ -166,11 +167,10 @@ def open_password_vaults(kms):
         cursor.execute("SELECT id FROM team ORDER BY id")
         teams = [UUID(str(row[0])) for row in cursor.fetchall()]
     public_key = kms.get_public_key(KeyId=os.environ["PASSWORDS_JWT_KMS_KEY_ID"])["PublicKey"]
-    pem = (
-        "-----BEGIN PUBLIC KEY-----\n"
-        + base64.encodebytes(public_key).decode()
-        + "-----END PUBLIC KEY-----\n"
-    )
+    # Lines of 64 characters, like the storage service: the vault compares the text
+    # of the two, and turns down a new team's vault when it differs.
+    lines = textwrap.wrap(base64.b64encode(public_key).decode(), 64)
+    pem = "\n".join(["-----BEGIN PUBLIC KEY-----", *lines, "-----END PUBLIC KEY-----"])
     trusted = [pem], os.environ["PASSWORDS_JWT_ISSUER"], ["ES256"]
     root_token = json.loads(Path("/openbao/file/bootstrap.json").read_text())["root_token"]
     client = LocalOpenBao(os.environ["OPENBAO_ADDRESS"], root_token)
