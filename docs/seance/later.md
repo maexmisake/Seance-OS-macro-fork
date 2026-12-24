@@ -1,59 +1,105 @@
 # Found on the way, for later milestones
 
-Noticed while getting Seance to run on one computer (milestone 2, December
-2026). Nothing here stops you from using it. Delete an entry once it is done.
+Noticed while getting Seance to run on one computer (milestone 2) and cutting it down
+to V1 (milestone 3), December 2026. Nothing here stops you from using it. Delete an
+entry once it is done.
 
 ## Does not work here yet
 
-Macro runs these five in its cloud, and its own local setup leaves them out too.
+Macro runs these in its cloud, and its own local setup leaves them out too.
 
 | What you notice | What is missing |
 | --- | --- |
-| Uploading a Word file does nothing | `services/docx_unzip_service`, and the real job service: `services/websocket_service` is only a stand-in |
-| Search finds an uploaded file by its name, not by the text inside | `services/search_upload_service`. The search service itself can already read the files |
-| Reminders never go off | A message on `reminder-dispatch-queue` once a minute |
-| An HTML page made in the app has no preview | An address of its own, set with `OVERRIDE_ARTIFACT_CONTENT_URL` |
+| "Upload folder" is not offered. Files upload, several at once too | Something that unpacks it: `services/upload_extractor_lambda_trigger_service` and `services/upload_extractor_service`. Smallest fix: one local worker that reads a queue, as the upload finalizer has, fed by the bucket `bulk-upload-staging`. Then take `folder-upload` out of `VITE_SEANCE_OFF` |
+| Old Word, Excel and PowerPoint files (`.doc`, `.xls`, `.ppt`) can be downloaded but not opened | `services/convert_service`, which needs LibreOffice. Its requests already wait on `convert-service-queue` |
+| A PDF downloads without the marks made on it | The service behind the `pdf_export` job, which is not in Macro's repository |
+| Trash never empties itself (Macro deletes after 30 days) | `services/deleted_item_poller_service`, every 4 hours. Old notifications also stay: `infra/stacks/notification-service/retention.ts`, hourly |
+| No reminders. Only an email can have one, so this waits for Email | `{"operation":"sweep"}` on `reminder-dispatch-queue` once a minute. Calendar needs the same on `calendar-reminder-dispatch-queue` |
+| An HTML page made by an agent has no preview. Nothing else makes such pages, so this waits for Agents. HTML files you upload do have one | `OVERRIDE_ARTIFACT_CONTENT_URL=http://artifacts.localhost:${SEANCE_PORT:-8090}` in `services.env`, and in the `Caddyfile` a second site `http://*.artifacts.localhost` that goes to `document-storage-service:8080` |
 | A company's logo cannot be set from a file (CRM) | The services read the picture at `OVERRIDE_STATIC_FILE_SERVICE_URL`, where only Macro's cloud has it. Our proxy does have it, at `http://web/static-file`; the app was not tried with that yet |
 
-## Milestone 3: cut down to V1
+## V1, still rough
 
-- Start with the one small workflow planned in [github-actions.md](github-actions.md).
-  Milestone 2 changed a single line of app code, so its checks were run by hand.
-- Many features can be switched off without touching code: add their names to
-  `FLAGPIG_OFF` in [docker-compose.yml](../../self-host/docker-compose.yml). All 220
-  switches are in `feature-flags.json`. We run with Macro's choices for its own
-  developers, which has 144 of them on.
-- The app is Macro's development build. That is where the "Bypass" button and the
-  `[L:0]` in the tab title come from.
-- The welcome pages are Macro's marketing, prices included. They also ask GitHub
-  for Macro's star count, the only outside address we saw the browser contact.
-- The image service fetches the logos on the integrations page from
-  `assets.pipedream.net`.
-- When you make a team, "Allow @… emails to join" is on: everyone who signs up with
-  the same address ending gets in and sees the team's passwords. Off is the safer
-  start for a private Seance.
-- Every new account gets Macro's sample documents and a "Macro Support" channel.
-  Nobody reads it.
-- Accounts are on Macro's Free plan, with its limits (5 GB of files), until billing
-  is removed.
+- Nothing measures or limits storage. A full disk comes without a warning.
+- People cannot be found in the command palette: opening one opens a direct message,
+  and those belong to channels.
+- GIF search is off with the other outside companies: it sent what you typed to one,
+  with Macro's key.
+- A database answer saved in a document can be refreshed and renamed, but not asked
+  anew. Its only editor is an AI prompt.
+- Recent and Trash can look shorter than they are for an account with old items of
+  hidden kinds: those are dropped after loading.
+- An old mention of a hidden kind of item leads to Home.
+- A word left out of a search (`spring -tomato`) is looked for inside items, but not
+  inside one whose name already matches: that one is still listed.
+- Only documents, tasks and projects show what mentions them.
+- Databases are in My Drive and in both searches, but not on Home or under Recent.
+  They have no tags or properties of their own, and spreadsheets have no details panel.
+- A database's board leaves out records that have nothing in the column it is grouped
+  by, such as one without a status. Macro means it that way. The table shows them all.
+- After "@", a project is offered twice: as itself and as its folder.
+- A phone has a bell but no Home button in its bottom bar. There is room for one
+  (`components/app/mobile/mobile-dock-views.ts`).
+- In the 20 languages besides English, a few texts still call an item shared or
+  mention chats and teams.
+- An account from before milestone 3 that skipped its workspace cannot make one any
+  more, so it has no Passwords. Only a test account is known to be like that.
+- Signing in works with an email code only. Google or another company needs a change
+  in `features/auth` as well as the account with them.
+
+## When a hidden feature comes back
+
+- **Sharing or teams:** new tasks and projects are visible to the whole team unless
+  you say otherwise, new tags are personal, and the switches for both are hidden. Pick
+  one rule before a second person joins. Until then nobody can be invited from the
+  app, though an old invitation link still works. A workspace takes in nobody by the
+  ending of their email address either (`email_code_signup.rs`,
+  `create_user_webhook.rs`).
+- **AI and email:** nobody has a plan limit now. Two smaller limits are left, on free
+  models and on a second mailbox; they depend on the role `self_serve`.
+- **AI:** new tasks go to OpenAI again (to find duplicates) once `OPENAI_BASE_URL` is
+  taken out of `services.env`.
+- **Anything that needs another company:** take its `=http://localhost:9` lines out of
+  `services.env`. Signing in through one also needs `fusionauth` on the network
+  `services` again (`docker-compose.yml`).
 
 ## Milestone 4: fewer containers
 
+- These only serve hidden features: `calendar-service`, `email-service`,
+  `email-pubsub-workers`, `whatsapp-session-service`, `code-execution-service` and
+  `ai-editing-worker`. Together they use about 1.3 of the 6.6 GB of memory. Tried on a
+  fresh installation with all six stopped: signing up, every page and kind of item,
+  uploads, search inside files and passwords still worked, and no other service asked
+  for them. Not tried: starting without them, though nothing lists them in
+  `depends_on`. Their addresses in the `Caddyfile` can go too.
 - `code-execution-service` runs code written by AI and is the only container with
-  full rights over the machine Docker runs on. Nothing uses it without agents.
+  full rights over the machine Docker runs on. Start with it.
+- `agent-harness-service` looks like one of them but is not: it also remembers who has
+  finished signing up. Without it, everybody is asked to set up a workspace again. Move
+  that first (`crates/accounts/onboarding`).
+- `websocket-service` has a real job now: it opens uploaded Word files. The upload
+  finalizer or the storage service could do it, and the container could go.
+- `sync-service` must stay. Every document is stored through it.
 - `sync-service` and `ai-editing-worker` are made for Cloudflare. Here they run in
   its developer tool, `wrangler dev`.
 - LocalStack stands in for Amazon's storage, queues and keys. Its free edition
   stopped at version 4.14.0, so it gets no more fixes.
-- `whatsapp-session-service`, `calendar-service`, `email-service` and
-  `email-pubsub-workers` only serve deferred features.
+- About 100 MB of Macro's tutorial videos are still in the web image, and nothing
+  plays them.
 
 ## Milestones 5 and 6: stabilize, then Unraid
 
+- "Macro" is still in the tab title, the sign-in page, the "/" menu, themes and
+  messages.
 - There is no backup or restore.
 - Every service can read all private values, including the key that signs the
   services' certificates. One that was broken into could pose as any other. Give
   each service only what it needs.
+- The browser still asks other companies for a few things: Google for the fonts of an
+  uploaded PowerPoint, Figma or Illustrator file, Loom or Supercut for their player
+  when you rest on a link to one, and the sites you link to or keep passwords for.
+- Most services can reach the internet but don't need to. The network `data` has no
+  way out: `unfurl-service` and `image-proxy-service` need one, the rest could stay in.
 - It is plain HTTP on this computer. Safari does not accept the sign-in cookies
   that way, and any other device needs HTTPS.
 - The sign-in server learns Seance's address on the very first start only. If
@@ -72,6 +118,12 @@ Macro runs these five in its cloud, and its own local setup leaves them out too.
   to the storage service, which answers 404.
 - Drive's delete window says "permanently deleted", but the item goes to Trash and
   can be restored.
+- "My Drive" in a project's Location section opened a page that no longer exists,
+  and the whole app showed an error. Fixed here, in `project-location-picker.tsx`.
 - Its local setup never finishes setting a channel picture. Nothing announces the
   files that reach `static-file-storage`, and the services read the setting
   `STATIC_FILE_SERVICE_S3_EVENT_QUEUE_URL` only with `OVERRIDE_` in front.
+- With its local setup, "Make a copy" of an uploaded file made an empty one, and
+  copied or downloaded Markdown linked to Macro's development site. Both are fixed here.
+- A Word file that cannot be opened (password, damaged) could not be downloaded
+  either, although the original is kept. Fixed here, in `export_document.rs`.

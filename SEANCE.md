@@ -22,9 +22,9 @@ system.
 Only the current milestone is work. The others are context.
 
 1. Establish the fork (done)
-2. **Run it in Docker Desktop on Windows** (current). How to start, stop and
-   rebuild it is in [self-host/README.md](self-host/README.md)
-3. Cut the app down to V1 scope
+2. Run it in Docker Desktop on Windows (done). How to start, stop and rebuild it is
+   in [self-host/README.md](self-host/README.md)
+3. **Cut the app down to V1 scope** (current)
 4. Consolidate containers and services
 5. Stabilize and brand Seance OS V1
 6. Deploy to Unraid
@@ -37,16 +37,36 @@ What we noticed and left for a later milestone is in
 
 ### V1 scope
 
-- **Keep:** documents, databases, tasks, projects, canvases, spreadsheets, Drive,
-  search, snippets, code files, notifications, and the entities, mentions,
-  relationships, properties and events that connect them.
-- **Defer:** agents, external integrations, email, calendar, calls, forms,
-  automations, CRM, collaborative editing.
-- **Evaluate when agents are introduced (milestone 7):** channels.
-- **Remove:** billing, account managers.
-- **Not decided, settle in milestone 3:** passwords, the desktop and mobile apps.
+- **Keep:** Home, Search, Drive, documents, databases, tasks, projects, canvas,
+  spreadsheets, snippets, code files, notifications and settings; and what connects
+  them: entities, @mentions, backlinks, properties, tags, events, one search, version
+  history, split panes and the command palette. Of the settings: Account, Appearance,
+  Notifications, Keyboard shortcuts, Tasks and Tags.
+- **Defer:** calendar, forms, GitHub reviews, automations, skills, channels (looked at
+  again in milestone 7), agents, email, calls, CRM, scheduling and WhatsApp;
+  collaborative editing, advanced sharing, automatic tagging and AI memory. Of the
+  settings: usage limits, downloads, teams, external integrations, machines, MCP
+  server, API keys and bots.
+- **Remove:** billing, account managers and the limits of Macro's paid plans.
+- **Not decided:** passwords, the desktop and mobile apps. They stay as they are.
 
-The first four lines are settled. Don't reopen them.
+The first three lines are settled. Don't reopen them.
+
+Left out along the way, because they need something that is deferred or missing here:
+making slides, Photoshop, Figma and Illustrator files (uploaded ones open), GIF search,
+uploading a whole folder at once, and webhooks (addresses through which another app adds
+rows to a database).
+
+Deferred means out of sight, not deleted. Three switches do it, and turning one back
+brings the feature back:
+
+| Switch | What it does |
+| --- | --- |
+| `VITE_SEANCE_OFF` in [Dockerfile.web](self-host/images/Dockerfile.web) | Leaves features out of the app. Take a name out and rebuild. [seanceScope.ts](apps/web/src/lib/core/constant/seanceScope.ts) lists the names; new code asks it with `hasFeature` |
+| `SELF_HOSTED` in [services.env](self-host/services.env) | Services: no plan limits, no Macro support channel, no sample documents, new teams are private |
+| `FLAGPIG_OFF` in [docker-compose.yml](self-host/docker-compose.yml) | Macro's own switches. Needs no rebuild |
+
+Without them nothing is hidden. Macro's own tests run that way.
 
 Deferring collaborative editing means hiding multi-user editing. It does not mean
 deleting `services/sync_service`: documents are stored through it.
@@ -103,7 +123,11 @@ Update between milestones, or when we want a specific fix. Not on a schedule.
 
 3. Resolve conflicts. In `CLAUDE.md`, `README.md` and `.gitattributes`, take Macro's
    new version and put our edits back. Keep our version of `.mcp.json`,
-   `.cursor/mcp.json` and `opencode.json`. Files we deleted stay deleted.
+   `.cursor/mcp.json` and `opencode.json`. Files we deleted stay deleted. For
+   `.github/workflows`, run the command in
+   [github-actions.md](docs/seance/github-actions.md#after-every-update-from-macro),
+   conflict or not. Macro may have added a feature we defer: give it a name in
+   `seanceScope.ts`, or hide it under one that is there.
 4. Check that `LICENSE.txt` is unchanged, GitHub Actions is still off and the app
    still starts. Then update the pinned commit above and commit.
 5. Open a pull request and merge it with **Create a merge commit**. Squash or
@@ -116,8 +140,9 @@ edits: one file conflicted, `CLAUDE.md`, in two places.
 
 ## GitHub Actions
 
-Off for the whole repository, on purpose. Leave it off until the plan in
-[docs/seance/github-actions.md](docs/seance/github-actions.md) says otherwise.
+One small workflow of our own is ready. Actions itself stays off for the whole
+repository until the owner says yes:
+[docs/seance/github-actions.md](docs/seance/github-actions.md).
 
 ## Working rules
 
