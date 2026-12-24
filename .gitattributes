@@ -1,3 +1,7 @@
+# Seance fork: check out text files with LF everywhere, so a Windows clone can
+# feed shell scripts and configs to Linux containers.
+* text=auto eol=lf
+
 # Mark .sqlx files as generated so they're excluded from PR diff stats
 **/.sqlx/** linguist-generated=true
 

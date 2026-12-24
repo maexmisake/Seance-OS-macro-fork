@@ -1,5 +1,8 @@
 # Repository guide for coding agents
 
+**This is Seance OS, a self-hosted fork of Macro. Read [SEANCE.md](SEANCE.md)
+first (direction, scope, working rules). It wins over Macro's guide below.**
+
 Macro is a document and collaboration app (Rust backend, SolidJS/Tauri web
 frontend). `AGENTS.md` symlinks to `CLAUDE.md`; edit `CLAUDE.md` only.
 
@@ -33,7 +36,7 @@ root. `python3 checks/run.py` verifies placement and boundaries.
 - **Frontend & Mobile:** [Web guide](apps/web/AGENTS.md) · [Web testing rule](.agents/rules/web/testing.md) · [iOS releases](apps/web/docs/ios-releases.md) · [Android dev](docs/development/android.md) · [Email renderer](packages/email-renderer/README.md) · Skills: `writing-typescript-unit-tests`, `perf-investigation`
 - **Local, Cloud & Browser:** [Running locally](docs/development/running-locally.md) · [Cursor Cloud](docs/development/cursor-cloud.md) · [App agent guide](docs/agent-guide/README.md) · [MCP servers](docs/development/mcp-servers.md) · Skills: `local-preview`, `agent-session-analysis`
 - **Feature flags:** add to `feature-flags.json` and PostHog; PostHog may have more (`feature-flags` skill)
-- **CI, SDK & Infra:** [PR CI](docs/development/ci.md) (`run-ci` skill) · [SDK rule](.agents/rules/sdk.md) (`add-sdk-endpoint` skill) · [SDK release](packages/sdk/RELEASING.md) (`release-sdk` skill) · [Infrastructure](docs/development/infrastructure.md)
+- **SDK & Infra:** [SDK rule](.agents/rules/sdk.md) (`add-sdk-endpoint` skill) · [Infrastructure](docs/development/infrastructure.md)
 
 ## Rules
 
@@ -76,9 +79,8 @@ root. `python3 checks/run.py` verifies placement and boundaries.
 - Test affected packages/services locally (PR CI skips web, workspace Rust,
   functional, and browser suites; [`main` runs them](docs/development/ci.md#main-tests)). Run `just check` (`full`
   adds tsc/clippy).
-- Add the `run-ci` label deliberately (`run-ci` skill) at checkpoints or when
-  done — never after every push. A PR is done only when `CI gate` passes on its
-  latest commit.
+- GitHub Actions is off on this fork, so there is no `run-ci` or `CI gate` to
+  wait for. Report the local checks you ran.
 - Leave browser checks/screenshots to the user when requested; keep requested
   previews running and stop verification-only browsers/stacks. Report what you
   tested and any blocked checks.
