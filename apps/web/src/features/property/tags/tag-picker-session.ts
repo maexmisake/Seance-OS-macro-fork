@@ -329,6 +329,8 @@ export function createTagPickerSession(props: {
     const value = createDraftLabel().trim();
     if (!value || creating) return;
     creating = true;
+    // Taken now: the color list may stay open, and follows the mouse.
+    const color = selectedColor();
 
     // The add is dropped if another login takes over before it is sent.
     const session = queryAccountSession();
@@ -346,7 +348,7 @@ export function createTagPickerSession(props: {
           option: {
             value,
             display_order: nextDisplayOrder(provisioned.options),
-            color: selectedColor(),
+            color,
           },
         },
       });
