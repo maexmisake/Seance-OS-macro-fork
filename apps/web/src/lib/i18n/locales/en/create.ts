@@ -504,7 +504,7 @@ export default {
   taskTemplateEditNamed: 'Edit template {{name}}',
   taskTemplateDeleteTitle: 'Delete “{{name}}”?',
   taskTemplateDeleteBody:
-    'This removes the template. Existing tasks are unchanged.',
+    'This removes the template for everyone who can use it. Existing tasks are unchanged.',
   taskTemplateDelete: 'Delete template',
   taskTemplateCreationConflict:
     'Template creation input changed. Restore the original draft or start a new template after checking whether the first save succeeded.',
