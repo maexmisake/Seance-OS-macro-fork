@@ -3,6 +3,7 @@ import { isCodexBotId } from '@core/constant/codexAgent';
 import { isCursorBotId } from '@core/constant/cursorAgent';
 import { isMacroAgentId } from '@core/constant/macroAgent';
 import { isMacroNewId } from '@core/constant/macroNew';
+import { hasFeature } from '@core/constant/seanceScope';
 import { useUserId } from '@core/context/user';
 import type { IUser } from '@core/user';
 import { useAgentsQuery } from '@queries/agents/agents';
@@ -51,6 +52,7 @@ export function useOwnAgentAssignees(
 export function useAgentAssignees(
   enabled: Accessor<boolean>
 ): Accessor<IUser[]> {
+  if (!hasFeature('agents')) return () => [];
   const own = useOwnAgentAssignees(enabled);
   const savedAgents = () => own() ?? [];
   // Reuse the message composer's system-agent roster and rollout policy.
@@ -76,6 +78,7 @@ export function useAssignableAgents(enabled: Accessor<boolean>): {
   agents: Accessor<IUser[]>;
   own: Accessor<IUser[] | undefined>;
 } {
+  if (!hasFeature('agents')) return { agents: () => [], own: () => undefined };
   const agents = useAgentsQuery(enabled);
   const teams = useQuery(() => ({
     ...userTeamsQueryOptions(),

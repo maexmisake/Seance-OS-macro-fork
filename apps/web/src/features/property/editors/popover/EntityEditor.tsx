@@ -8,6 +8,7 @@ import {
   HoverCard,
   useHoldParentHoverCardOpen,
 } from '@core/component/HoverCard';
+import { hasFeature } from '@core/constant/seanceScope';
 import { useUserId } from '@core/context/user';
 import { fireAndForget } from '@core/util/fireAndForget';
 import { lazyNamed } from '@core/util/lazyNamed';
@@ -203,7 +204,7 @@ function createTaskInvite(selfFilter: () => EntityEditorProps['selfFilter']) {
     setInvitee(email);
   };
   return {
-    invite: () => (taskId() ? invite : undefined),
+    invite: () => (hasFeature('sharing') && taskId() ? invite : undefined),
     Launcher,
   };
 }
@@ -331,6 +332,7 @@ function listsAgents(
   selfFilter: EntityEditorProps['selfFilter']
 ): boolean {
   return (
+    hasFeature('agents') &&
     property.propertyDefinitionId === SYSTEM_PROPERTY_IDS.ASSIGNEES &&
     (!selfFilter || agentAssigneeHost(selfFilter.entityType) !== undefined)
   );

@@ -1,4 +1,5 @@
 import { useCalendarSessionsFlag } from '@app/features/calendar/hooks/use-calendar-ui-flag';
+import { hasFeature } from '@core/constant/seanceScope';
 import { isTouchDevice } from '@core/mobile/isTouchDevice';
 import { type JSX, Show } from 'solid-js';
 import { ENTRY_PERSON } from './entry-person';
@@ -30,7 +31,7 @@ export function TaskTimePill(props: {
     },
     person: ENTRY_PERSON,
     get planning() {
-      return planning();
+      return hasFeature('calendar') && planning();
     },
   };
   return (

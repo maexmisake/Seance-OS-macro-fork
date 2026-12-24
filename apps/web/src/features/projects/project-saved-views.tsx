@@ -2,6 +2,7 @@ import { t } from '@app/lib/i18n';
 import { createSearchParams } from '@app/lib/split-router';
 import { usePending } from '@app/observability/flow';
 import { useSplitPanelOrThrow } from '@components/app/split-layout/layoutUtils';
+import { hasFeature } from '@core/constant/seanceScope';
 import { useUserId } from '@core/context/user';
 import { queryReadyGate } from '@queries/gate';
 import { useCurrentTeamQuery } from '@queries/team/teams';
@@ -220,7 +221,7 @@ export function createProjectSavedViews(props: {
     updateSettings: (patch: Partial<ProjectCollectionSettings>) =>
       setState('settings', patch),
     team: () => {
-      if (!queryReadyGate(teamQuery)) return;
+      if (!hasFeature('sharing') || !queryReadyGate(teamQuery)) return;
       const team = teamQuery.data?.team;
       return team ? { id: team.id, name: team.name } : undefined;
     },

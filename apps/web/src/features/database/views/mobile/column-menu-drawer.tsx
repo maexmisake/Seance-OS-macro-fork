@@ -32,6 +32,7 @@ import {
   type DatabaseColumnCast,
   type DatabaseRelationTable,
 } from '../../core/column-schema';
+import { ADD_SOURCE_COLUMN_HINT } from '../../core/entity-property';
 
 /**
  * A column's menu on touch: a sheet of its actions. Change type opens the
@@ -349,8 +350,7 @@ function ColumnTypePage(props: {
                   <span class="truncate">Entity property</span>
                   <Show when={!props.types.hasEntityPropertySource}>
                     <span class="text-xs text-ink-muted">
-                      Add a Documents, Tasks, Projects, Companies, or Contacts
-                      column first
+                      {ADD_SOURCE_COLUMN_HINT}
                     </span>
                   </Show>
                 </span>

@@ -1,6 +1,7 @@
 import { t } from '@app/lib/i18n';
 import { usePending } from '@app/observability/flow';
 import { toast } from '@core/component/Toast/Toast';
+import { hasFeature } from '@core/constant/seanceScope';
 import { writeClipboardData } from '@core/util/dataTransfer';
 import { fireAndForget } from '@core/util/fireAndForget';
 import { buildSimpleEntityUrl } from '@core/util/url';
@@ -292,7 +293,7 @@ export function useDatabaseHostBindings(
   };
   const [focusedCell, setFocusedCell] = createSignal<DatabaseCellFocus>();
   const awareness = useDatabaseAwareness(
-    () => databaseId,
+    () => (hasFeature('collaboration') ? databaseId : undefined),
     () => ({ tableId: props.tableId, ...focusedCell() })
   );
   const remoteUsers = () =>

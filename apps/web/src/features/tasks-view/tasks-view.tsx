@@ -25,6 +25,7 @@ import { projectDetailRoute, tasksProjectsRoute } from '@app/routes/routes';
 import { useSplitLayout } from '@components/app/split-layout/layout';
 import { useSplitPanelOrThrow } from '@components/app/split-layout/layoutUtils';
 import { SplitPanel } from '@components/app/split-panel';
+import { hasFeature } from '@core/constant/seanceScope';
 import { useUserId } from '@core/context/user';
 import { fireAndForget } from '@core/util/fireAndForget';
 import { ListEntityMetadataQueryProvider } from '@entity';
@@ -382,7 +383,7 @@ export function TasksView(props: TasksViewProps) {
         }
         savedViewSource={(id) => useSavedView({ viewerId, id })}
         savedViewTeam={() => {
-          if (!queryReadyGate(teamQuery)) return;
+          if (!hasFeature('sharing') || !queryReadyGate(teamQuery)) return;
           const team = teamQuery.data?.team;
           return team ? { id: team.id, name: team.name } : undefined;
         }}

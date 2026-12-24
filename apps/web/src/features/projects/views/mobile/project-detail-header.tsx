@@ -1,6 +1,7 @@
 import { AskMacroButton } from '@app/features/chat/ChatWithAgentButton';
 import { MobileHeader } from '@components/app/mobile-header/mobile-header';
 import { ShareTrigger } from '@core/component/TopBar/ShareButton';
+import { hasFeature } from '@core/constant/seanceScope';
 import { isMobile } from '@core/mobile/isMobile';
 import { Show } from 'solid-js';
 import type { ProjectDetailHeaderProps } from '../../project-detail';
@@ -13,7 +14,7 @@ export function MobileProjectDetailHeader(props: ProjectDetailHeaderProps) {
       <MobileHeader
         trailing={
           <>
-            <Show when={props.source.project()}>
+            <Show when={hasFeature('agents') && props.source.project()}>
               {(project) => (
                 <MobileHeader.Island>
                   <AskMacroButton

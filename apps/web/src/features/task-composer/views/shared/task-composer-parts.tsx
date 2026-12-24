@@ -8,6 +8,7 @@ import { TaskComposerPropertyEditor } from '@block-md/component/TaskComposerProp
 import { SimilarTasksSection } from '@block-md/component/TaskDuplicateList';
 import { MarkdownShell } from '@core/component/LexicalMarkdown/builder/MarkdownShell';
 import { ScrollArea } from '@core/component/ScrollArea';
+import { hasFeature } from '@core/constant/seanceScope';
 import { fireAndForget } from '@core/util/fireAndForget';
 import PaperclipIcon from '@icon/system/regular/paperclip.svg';
 import { Property } from '@property';
@@ -493,7 +494,7 @@ function ErrorMessage() {
 function ShareToggle() {
   const composer = useTaskComposer();
   return (
-    <Show when={composer.team()}>
+    <Show when={hasFeature('sharing') && composer.team()}>
       {(team) => (
         <Tooltip class="min-w-0 max-w-full" label={composer.sharingHint()}>
           <ToggleSwitch

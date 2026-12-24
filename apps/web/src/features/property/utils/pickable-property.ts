@@ -1,7 +1,16 @@
+import { hasFeature, hasFeatureFor } from '@core/constant/seanceScope';
 import type { EntityType } from '@service-properties/generated/schemas/entityType';
 import { SYSTEM_PROPERTY_IDS } from '../identifiers';
 import type { PropertyDefinitionDomain } from '../types';
 import { isFrozenCompanyDealDefinition } from './company-deal-fields';
+
+/** Whether this build offers the feature that items of `type` belong to. */
+export function isEntityTypeOffered(type: string | null | undefined): boolean {
+  if (!type) return true;
+  if (type === 'THREAD') return hasFeature('email');
+  if (type === 'CALL_RECORD') return hasFeature('calls');
+  return hasFeatureFor(type.toLowerCase());
+}
 
 /**
  * Whether a generic property picker offers this definition to an entity of
@@ -13,6 +22,9 @@ export function isPickableProperty(
 ): boolean {
   // Tag definitions are managed through the dedicated Tags UI.
   if (property.valueType === 'TAG') return false;
+
+  // It could only link to items this build leaves out.
+  if (!isEntityTypeOffered(property.specificEntityType)) return false;
 
   // Entity panels show Project separately; explicit draft catalogs can include it.
   if (property.id === SYSTEM_PROPERTY_IDS.PROJECT && !options.includeProject)

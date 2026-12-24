@@ -1,5 +1,6 @@
 import { t } from '@app/lib/i18n';
 import { toast } from '@core/component/Toast/Toast';
+import { hasFeature } from '@core/constant/seanceScope';
 import { registerHotkey, useHotkeyDOMScope } from '@core/hotkey/hotkeys';
 import { isTouchDevice } from '@core/mobile/isTouchDevice';
 import { createControlledOpenSignal } from '@core/util/createControlledOpenSignal';
@@ -1226,7 +1227,8 @@ function TagAssignmentEditor(props: {
 
     setTagEditorMode({
       type: 'create',
-      initialScope: currentTeamQuery.data?.team ? 'team' : 'user',
+      initialScope:
+        hasFeature('sharing') && currentTeamQuery.data?.team ? 'team' : 'user',
       initialLabel: label,
     });
     setTagEditorOpen(true, false);

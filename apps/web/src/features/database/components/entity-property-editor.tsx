@@ -18,6 +18,7 @@ import {
 } from '../core/column-schema';
 import type { DatabaseViewColumn } from '../core/database-view';
 import {
+  ADD_SOURCE_COLUMN_HINT,
   defaultEntityPropertyColumnName,
   type EntityPropertyDefinitionChoice,
   type EntityPropertySourceColumn,
@@ -436,8 +437,7 @@ export function EntityPropertyEditor(props: EntityPropertyEditorProps) {
             when={sourceColumns().length > 0}
             fallback={
               <p class="rounded-md bg-hover/50 px-2.5 py-2 text-ink-muted">
-                Add a Documents, Tasks, Projects, Companies, or Contacts column
-                first.
+                {ADD_SOURCE_COLUMN_HINT}.
               </p>
             }
           >

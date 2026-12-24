@@ -1,10 +1,8 @@
 import { t } from '@app/lib/i18n';
+import { isEntityTypeOffered } from './pickable-property';
 
-/**
- * Get dropdown options for property data types
- * This is the single source of truth for all property type labels
- */
-export const getPropertyDataTypeDropdownOptions = () => [
+/** Every type, with links to items this build may leave out. */
+const allPropertyDataTypes = () => [
   {
     value: 'string' as const,
     get label() {
@@ -109,3 +107,12 @@ export const getPropertyDataTypeDropdownOptions = () => [
     },
   },
 ];
+
+/**
+ * Get dropdown options for property data types
+ * This is the single source of truth for all property type labels
+ */
+export const getPropertyDataTypeDropdownOptions = () =>
+  allPropertyDataTypes().filter(({ value }) =>
+    isEntityTypeOffered(value.split(':')[1])
+  );

@@ -14,6 +14,7 @@ import { DATABASE_MODEL, modelsForPlan } from '@core/component/AI/constant';
 import { DocumentBlockContainer } from '@core/component/DocumentBlockContainer';
 import { toast } from '@core/component/Toast/Toast';
 import { PaywallKey, usePaywallState } from '@core/constant/PaywallState';
+import { hasFeature } from '@core/constant/seanceScope';
 import { useUserId } from '@core/context/user';
 import { registerHotkey } from '@core/hotkey/hotkeys';
 import { TOKENS } from '@core/hotkey/tokens';
@@ -323,7 +324,7 @@ const Block: Component = () => {
   };
   /** The active table's forms, in whichever menu switches tables. */
   const tableMenuItems = () => {
-    if (!activeTable()) return undefined;
+    if (!hasFeature('forms') || !activeTable()) return undefined;
 
     return () => (
       <Suspense fallback={<Skeleton.Row label="Loading forms" />}>
@@ -658,7 +659,9 @@ const Block: Component = () => {
                               }}
                               onOpenRelated={openRelated}
                               onShareDatabase={
-                                detail() ? openShareDatabase : undefined
+                                hasFeature('sharing') && detail()
+                                  ? openShareDatabase
+                                  : undefined
                               }
                               actionsRef={(actions) => {
                                 gridEntry = {

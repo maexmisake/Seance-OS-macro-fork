@@ -1,3 +1,4 @@
+import { hasFeature } from '@core/constant/seanceScope';
 import { fireAndForget } from '@core/util/fireAndForget';
 import ArrowLeftIcon from '@icon/system/regular/arrow-left.svg';
 import ArrowRightIcon from '@icon/system/regular/arrow-right.svg';
@@ -383,7 +384,7 @@ export function TableNavigation(props: {
         </Show>
         <Show when={props.canCreate || props.menuItems}>
           <TabSelector.AddMenu
-            label="Add table or form"
+            label={hasFeature('forms') ? 'Add table or form' : 'New table'}
             onCloseAutoFocus={(event) => {
               if (!open()) return;
               event.preventDefault();

@@ -1,3 +1,4 @@
+import { hasFeature } from '@core/constant/seanceScope';
 import { SYSTEM_PROPERTY_IDS } from '../identifiers';
 import { propertyDisplayName } from './system-labels';
 import { propertyNameMatches } from './transforms';
@@ -45,6 +46,7 @@ const SUGGESTIONS_BY_NAME = new Map<string, BuiltInPropertySuggestion>([
 export function builtInPropertySuggestion(
   name: string
 ): BuiltInPropertySuggestion | undefined {
+  if (!hasFeature('crm')) return undefined;
   return SUGGESTIONS_BY_NAME.get(name.trim().toLowerCase());
 }
 

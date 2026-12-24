@@ -19,6 +19,7 @@ import {
   type DatabaseRelationTargets,
 } from '../core/column-schema';
 import type { DatabaseViewColumn } from '../core/database-view';
+import { ADD_SOURCE_COLUMN_HINT } from '../core/entity-property';
 
 const types: { label: string; to: DatabaseColumnKind }[] = [
   { label: 'Text', to: { type: 'text' } },
@@ -279,8 +280,7 @@ export function ColumnTypeMenu(props: ColumnTypeMenuProps) {
                       </Dropdown.ItemLabel>
                       <Show when={!props.hasEntityPropertySource}>
                         <Dropdown.ItemDescription class="text-xs text-ink-muted">
-                          Add a Documents, Tasks, Projects, Companies, or
-                          Contacts column first
+                          {ADD_SOURCE_COLUMN_HINT}
                         </Dropdown.ItemDescription>
                       </Show>
                     </span>

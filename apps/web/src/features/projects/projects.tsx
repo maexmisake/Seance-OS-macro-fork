@@ -23,6 +23,7 @@ import {
   enableProjectFolders,
   enableTaskStartDate,
 } from '@core/constant/featureFlags';
+import { hasFeature } from '@core/constant/seanceScope';
 import { useUserId } from '@core/context/user';
 import { isTouchDevice } from '@core/mobile/isTouchDevice';
 import { fireAndForget } from '@core/util/fireAndForget';
@@ -319,7 +320,9 @@ function useProjectRowMenuHost() {
     canOpenInNewSplit: () => globalSplitManager()?.canAppendSplit() ?? false,
     onCopyLink: (id: string) => copyLink.executeByBlock(id, 'initiative'),
     onCopyId: (id: string) => copyId.executeById(id),
-    onShare: (projectId: string) => setSharing(projectId),
+    onShare: hasFeature('sharing')
+      ? (projectId: string) => setSharing(projectId)
+      : undefined,
     favorite: {
       isFavorited: (project: Project) =>
         favoriteAction.isFavorited(projectEntity(project)),

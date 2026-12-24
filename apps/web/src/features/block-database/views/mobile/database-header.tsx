@@ -13,6 +13,7 @@ import { SplitPermissionsBadge } from '@components/app/split-layout/components/S
 import { BlockLiveIndicators } from '@core/component/LiveIndicators';
 import { toast } from '@core/component/Toast/Toast';
 import { ShareTrigger } from '@core/component/TopBar/ShareButton';
+import { hasFeature } from '@core/constant/seanceScope';
 import { triggerFocusNewElement } from '@core/directive/focusInput';
 import { isMobile } from '@core/mobile/isMobile';
 import DuplicateIcon from '@icon/system/regular/copy.svg';
@@ -206,7 +207,7 @@ function DatabaseTitleMenu(
         mobileTitle={props.detail.database.name}
         entity={entity()}
         permissions={props.header.permissions()}
-        tools={tools()}
+        tools={hasFeature('agents') ? tools() : undefined}
         ops={ops()}
       />
       {transfers.dialogs(() => undefined)}

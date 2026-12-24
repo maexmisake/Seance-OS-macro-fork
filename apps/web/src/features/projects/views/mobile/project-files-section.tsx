@@ -12,6 +12,7 @@ import { openEntityInSplitFromUnifiedList } from '@app/features/next-soup/utils'
 import { t } from '@app/lib/i18n';
 import { useGlobalNotificationSource } from '@components/app/GlobalAppState';
 import { useSplitPanelOrThrow } from '@components/app/split-layout/layoutUtils';
+import { hasFeature } from '@core/constant/seanceScope';
 import { useUserId } from '@core/context/user';
 import { fireAndForget } from '@core/util/fireAndForget';
 import { type EntityData, EntityRowIcon } from '@entity';
@@ -230,20 +231,22 @@ function MobileProjectFilesSectionBody(props: {
                       </span>
                     </div>
                   </button>
-                  <Button
-                    variant="ghost"
-                    size="icon-md"
-                    class="min-h-11 min-w-11 shrink-0 text-ink-muted"
-                    aria-label={t('drive.share')}
-                    onClick={() =>
-                      fireAndForget(
-                        shareAction.execute([entity]),
-                        'mobile-project-files-share'
-                      )
-                    }
-                  >
-                    <ShareIcon class="size-4" aria-hidden="true" />
-                  </Button>
+                  <Show when={hasFeature('sharing')}>
+                    <Button
+                      variant="ghost"
+                      size="icon-md"
+                      class="min-h-11 min-w-11 shrink-0 text-ink-muted"
+                      aria-label={t('drive.share')}
+                      onClick={() =>
+                        fireAndForget(
+                          shareAction.execute([entity]),
+                          'mobile-project-files-share'
+                        )
+                      }
+                    >
+                      <ShareIcon class="size-4" aria-hidden="true" />
+                    </Button>
+                  </Show>
                 </div>
               )}
             </For>

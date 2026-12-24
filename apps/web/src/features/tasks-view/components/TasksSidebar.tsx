@@ -19,6 +19,7 @@ import {
 import { useSplitLayout } from '@components/app/split-layout/layout';
 import { toast } from '@core/component/Toast/Toast';
 import { enableTimeTracking } from '@core/constant/featureFlags';
+import { hasFeature } from '@core/constant/seanceScope';
 import { isTouchDevice } from '@core/mobile/isTouchDevice';
 import { fireAndForget } from '@core/util/fireAndForget';
 import ClockIcon from '@icon/system/regular/clock.svg';
@@ -192,7 +193,7 @@ function TimeSection(props: {
       label: () => t('timeTracking.team'),
       icon: UsersIcon,
     },
-  ];
+  ].filter((view) => view.id !== 'team' || hasFeature('teams'));
   return (
     <Show when={flag().enabled}>
       <CollapsibleSection.Root

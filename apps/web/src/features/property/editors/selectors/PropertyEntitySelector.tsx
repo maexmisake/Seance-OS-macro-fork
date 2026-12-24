@@ -1,6 +1,7 @@
 import { t } from '@app/lib/i18n';
 import { useInfiniteScrollSentinel } from '@app/lib/primitives/infinite-scroll-sentinel';
 import { isBotPrincipalId } from '@core/constant/macroAgent';
+import { hasFeature } from '@core/constant/seanceScope';
 import { useEmail, useUserId } from '@core/context/user';
 import { isTouchDevice } from '@core/mobile/isTouchDevice';
 import { emailToId, useAugmentUserWithDmActivity } from '@core/user';
@@ -806,7 +807,7 @@ export function PropertyEntitySelector(props: EntityInputProps) {
     if (typed?.t === 'failed') {
       return t('viewMenus.addressLookupFailed', { email: typed.address });
     }
-    if (typed?.t === 'no-account') {
+    if (typed?.t === 'no-account' && hasFeature('sharing')) {
       return t('viewMenus.addressWithoutAccountDescription', {
         email: typed.address,
       });

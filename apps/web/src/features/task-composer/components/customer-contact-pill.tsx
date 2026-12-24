@@ -1,5 +1,6 @@
 import { useCanUseCrm } from '@app/features/crm/can-use-crm';
 import { t } from '@app/lib/i18n';
+import { hasFeature } from '@core/constant/seanceScope';
 import { useQuickAccess } from '@core/context/quickAccess';
 import { Property } from '@property';
 import type { EntityProperty, PropertyApiValues } from '@property/types';
@@ -26,6 +27,7 @@ export function CustomerContactPill(props: {
   /** The editor the pill opens; `Property.SheetEditor` inside a touch sheet. */
   editor: typeof Property.PopoverEditor;
 }) {
+  if (!hasFeature('crm')) return null;
   const canUseCrm = useCanUseCrm();
   const contacts = useQuickAccess().useList('crm_contact').items;
 
