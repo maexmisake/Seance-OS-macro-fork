@@ -1,6 +1,7 @@
 import { t } from '@app/lib/i18n';
 import { EntityIcon } from '@core/component/EntityIcon';
 import { toast } from '@core/component/Toast/Toast';
+import { hasFeature } from '@core/constant/seanceScope';
 import { fireAndForget } from '@core/util/fireAndForget';
 import { formatRelativeTimestamp, MultiSelectCheckbox } from '@entity';
 import ArrowCounterClockwiseIcon from '@icon/system/regular/arrow-counter-clockwise.svg';
@@ -108,7 +109,9 @@ export function DriveRedesignTrash() {
     const captured = currentQueryAccount();
     const confirmed = await confirmDialog({
       title: t('drive.deleteForeverConfirmTitle', { count: targets.length }),
-      body: t('drive.deleteForeverConfirmDescription'),
+      body: hasFeature('agents')
+        ? t('drive.deleteForeverConfirmDescription')
+        : `${t('drive.emptyTrashConfirmDescription', { count: targets.length })} ${t('drive.trashFolderCascadeWarning')}`,
       confirmLabel: t('drive.deleteForever'),
       tone: 'danger',
     });

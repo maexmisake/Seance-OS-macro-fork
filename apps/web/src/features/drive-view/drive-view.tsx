@@ -24,6 +24,7 @@ import {
   enableDriveRedesign,
   enableProjectFolders,
 } from '@core/constant/featureFlags';
+import { hasFeature } from '@core/constant/seanceScope';
 import { useIsAuthenticated, useUserId } from '@core/context/user';
 import { createOpenTracker } from '@core/internal/open-tracker';
 import { getDisplayName, tryMacroId } from '@core/user';
@@ -345,7 +346,9 @@ function DriveComposition(props: { route: DriveRouteState }) {
           { replace: true }
         );
         toast.alert(t('drive.folderUnavailable'), {
-          subtext: t('drive.folderUnavailableDescription'),
+          subtext: hasFeature('sharing')
+            ? t('drive.folderUnavailableDescription')
+            : undefined,
         });
       }
     )

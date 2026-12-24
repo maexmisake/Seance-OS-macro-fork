@@ -212,7 +212,9 @@ function MobileTrashView() {
     const captured = currentQueryAccount();
     const confirmed = await confirmDialog({
       title: t('drive.deleteForeverConfirmTitle', { count: 1 }),
-      body: t('drive.deleteForeverConfirmDescription'),
+      body: hasFeature('agents')
+        ? t('drive.deleteForeverConfirmDescription')
+        : `${t('drive.emptyTrashConfirmDescription', { count: 1 })} ${t('drive.trashFolderCascadeWarning')}`,
       confirmLabel: t('drive.deleteForever'),
       tone: 'danger',
     });

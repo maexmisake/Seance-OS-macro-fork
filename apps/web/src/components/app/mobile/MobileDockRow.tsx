@@ -161,13 +161,15 @@ function MoreViewsDrawer(props: {
                       </MobileDrawer.Close>
                     )}
                   </For>
-                  <div class="-mx-1 h-px shrink-0 bg-edge" />
-                  <MobileDrawer.Close
-                    aria-label={t('mobile.views')}
-                    class="flex h-9 shrink-0 items-center px-3 text-sm font-medium text-ink-muted"
-                  >
-                    {t('mobile.views')}
-                  </MobileDrawer.Close>
+                  <Show when={props.views.length > props.visibleCount}>
+                    <div class="-mx-1 h-px shrink-0 bg-edge" />
+                    <MobileDrawer.Close
+                      aria-label={t('mobile.views')}
+                      class="flex h-9 shrink-0 items-center px-3 text-sm font-medium text-ink-muted"
+                    >
+                      {t('mobile.views')}
+                    </MobileDrawer.Close>
+                  </Show>
                 </div>
               </MobileDrawer.ScrollBody>
             }

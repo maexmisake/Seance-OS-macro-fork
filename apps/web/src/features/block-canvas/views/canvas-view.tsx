@@ -1,5 +1,6 @@
 import { useSidePanel } from '@components/app/side-panel';
 import { toast } from '@core/component/Toast/Toast';
+import { hasFeature } from '@core/constant/seanceScope';
 import { fireAndForget } from '@core/util/fireAndForget';
 import { ContextMenu } from '@kobalte/core/context-menu';
 import { Layer } from '@ui';
@@ -146,17 +147,19 @@ function CanvasModeBar(props: {
         <Show when={props.onMode}>
           {(onMode) => <CanvasModeTabs mode="canvas" onMode={onMode()} />}
         </Show>
-        <ClaudeImportButton
-          busy={props.importing}
-          onFiles={(files) =>
-            fireAndForget(
-              (async () => {
-                if (await props.onImport(files)) view.fitSelection();
-              })(),
-              'canvas-artifact-import'
-            )
-          }
-        />
+        <Show when={hasFeature('integrations')}>
+          <ClaudeImportButton
+            busy={props.importing}
+            onFiles={(files) =>
+              fireAndForget(
+                (async () => {
+                  if (await props.onImport(files)) view.fitSelection();
+                })(),
+                'canvas-artifact-import'
+              )
+            }
+          />
+        </Show>
       </div>
     </Layer>
   );
@@ -197,11 +200,13 @@ export function CanvasView(
       <CanvasSurfaceWithContextMenu onEditArtifact={setEditingArtifact} />
       <CanvasViewParts.EmptyState />
       <CanvasToolbar />
-      <CanvasModeBar
-        onMode={props.onMode}
-        importing={props.importing}
-        onImport={props.onImport}
-      />
+      <Show when={props.onMode || hasFeature('integrations')}>
+        <CanvasModeBar
+          onMode={props.onMode}
+          importing={props.importing}
+          onImport={props.onImport}
+        />
+      </Show>
       <Show when={editingArtifact()} keyed>
         {(id) => (
           <CanvasArtifactEditor

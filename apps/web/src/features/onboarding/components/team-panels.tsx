@@ -118,7 +118,7 @@ export function TeamStatus(props: { message: string }) {
 export function TeamLoadError(props: { onRetry: () => void }) {
   return (
     <p role="alert" class="text-center text-sm text-ink-muted">
-      Couldn't load your team.{' '}
+      Couldn't load your {hasFeature('teams') ? 'team' : 'workspace'}.{' '}
       <button type="button" class="underline" onClick={props.onRetry}>
         Try again
       </button>

@@ -101,7 +101,13 @@ export function TeamStep(props: {
           <TeamLoadError onRetry={team.retry} />
         </Match>
         <Match when={team.state().t === 'loading'}>
-          <TeamStatus message="Loading your team" />
+          <TeamStatus
+            message={
+              hasFeature('teams')
+                ? 'Loading your team'
+                : 'Loading your workspace'
+            }
+          />
         </Match>
         <Match when={onTeam(team.state())} keyed>
           {(name) => (
