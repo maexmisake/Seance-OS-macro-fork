@@ -29,8 +29,12 @@ const FEATURES = [
   'collaboration',
   // Customers: companies, contacts and pipelines.
   'crm',
+  // Making slides, Photoshop, Figma and Illustrator files. Uploaded ones open.
+  'design-files',
   'downloads',
   'email',
+  // Uploading a whole folder. Files always upload, several at once too.
+  'folder-upload',
   'forms',
   // Connected apps, and imports from them.
   'integrations',
@@ -72,12 +76,15 @@ export const hasFeature = (feature: SeanceFeature): boolean =>
  * has for it: block types, entity types, view ids and pane route ids.
  */
 const KIND_FEATURES: Partial<Record<string, SeanceFeature>> = {
+  'account-manager': 'account-managers',
+
   agent: 'agents',
   'agent-chats': 'agents',
   'agent-dms': 'agents',
   'agent-screen': 'agents',
   agent_session: 'agents',
   'agent-session-compose': 'agents',
+  'agent-signup': 'agents',
   agents: 'agents',
   'agents-archive': 'agents',
   chat: 'agents',
@@ -93,6 +100,10 @@ const KIND_FEATURES: Partial<Record<string, SeanceFeature>> = {
   routines: 'automations',
   scheduled_action: 'automations',
 
+  // Links that invite somebody to Macro and credit the sender.
+  'internal-invite-links': 'billing',
+  invite: 'billing',
+
   calendar: 'calendar',
   calendar_event: 'calendar',
   'calendar-event-compose': 'calendar',
@@ -105,12 +116,15 @@ const KIND_FEATURES: Partial<Record<string, SeanceFeature>> = {
   'call-detail': 'calls',
   calls: 'calls',
   'drive-call': 'calls',
+  meet: 'calls',
 
   channel: 'channels',
   'channel-compose': 'channels',
+  'channel-invite': 'channels',
   channel_message: 'channels',
   channel_thread: 'channels',
   channels: 'channels',
+  dm: 'channels',
   'home-channel': 'channels',
 
   companies: 'crm',
@@ -123,11 +137,16 @@ const KIND_FEATURES: Partial<Record<string, SeanceFeature>> = {
 
   email: 'email',
   'email-compose': 'email',
+  'email-signup-callback': 'email',
   email_thread: 'email',
+  'inbox-link-callback': 'email',
   mail: 'email',
 
   form: 'forms',
+  'form-respond': 'forms',
 
+  'connector-callback': 'integrations',
+  'github-connect': 'integrations',
   'import-linear': 'integrations',
 
   // GitHub pull requests and issues are the entities from elsewhere.
@@ -138,6 +157,8 @@ const KIND_FEATURES: Partial<Record<string, SeanceFeature>> = {
   reviews: 'reviews',
 
   'booking-links': 'scheduling',
+  'booking-receipt': 'scheduling',
+  'public-booking': 'scheduling',
 
   skill: 'skills',
   'skill-compose': 'skills',
@@ -151,3 +172,16 @@ export const hasFeatureFor = (kind: string): boolean => {
   const feature = KIND_FEATURES[kind];
   return feature === undefined || hasFeature(feature);
 };
+
+const DESIGN_KINDS: ReadonlySet<string> = new Set([
+  'ai',
+  'fig',
+  'pptx',
+  'psd',
+  'slides',
+]);
+
+/** Whether this build offers making new items of `kind`. */
+export const canCreate = (kind: string): boolean =>
+  hasFeatureFor(kind) &&
+  (hasFeature('design-files') || !DESIGN_KINDS.has(kind));

@@ -21,6 +21,7 @@ import {
   blockAcceptedMimetypeToFileExtension,
   blockAcceptsFileExtension,
 } from '@core/constant/allBlocks';
+import { hasFeature } from '@core/constant/seanceScope';
 import { heicConversionService } from '@core/heic/service';
 import { DesktopUploadCopyError } from '@core/mobile/nativeStagedUpload';
 import { openFilePicker, openFolderPicker } from '@core/util/filePicker';
@@ -643,6 +644,12 @@ export async function handleFileFolderDrop(
   folderEntries: FileSystemDirectoryEntry[],
   onFilesReady: (files: UploadFileEntry[]) => void | Promise<void>
 ): Promise<void> {
+  if (folderEntries.length > 0 && !hasFeature('folder-upload')) {
+    toast.failure(
+      'Whole folders cannot be uploaded here yet. Upload the files in them instead.'
+    );
+    folderEntries = [];
+  }
   const filesPromise = mapFileEntriesToFiles(fileEntries).map(
     async (filePromise) => {
       const file = await filePromise;

@@ -42,6 +42,16 @@ describe('hasFeature', () => {
   });
 });
 
+describe('canCreate', () => {
+  it('leaves out making design files, which still open when uploaded', async () => {
+    const scope = await scopeWith('design-files email');
+    for (const kind of ['psd', 'slides', 'email'])
+      expect(scope.canCreate(kind)).toBe(false);
+    expect(scope.canCreate('canvas')).toBe(true);
+    expect(scope.hasFeatureFor('psd')).toBe(true);
+  });
+});
+
 describe('the self-hosted build', () => {
   it('names only features that exist, so a typo cannot leave one on', async () => {
     const { isSeanceFeature } = await scopeWith(undefined);
