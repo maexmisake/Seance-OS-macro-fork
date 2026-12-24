@@ -1,43 +1,42 @@
 # syntax=docker/dockerfile:1
 #
-# The provisioning image. Runs once per `macroctl up` and is idempotent:
-# creates the database and applies migrations, provisions object storage,
-# queues, tables and the KMS key, and creates the search indices.
+# One image for three jobs: secrets.sh and provision.py, which run before every
+# start, and flagPig, Macro's local feature flag switchboard. It also holds the
+# sign-in server's first-start instructions (the `fusionauth` target).
 #
-# Build context is the repository root.
-ARG MACRO_IMAGE_SERVICES=ghcr.io/macro-inc/macro-services
-ARG MACRO_VERSION=latest
+# The build context is the repository root; Dockerfile.dockerignore lists what
+# reaches it.
+FROM rust:1.94.0-trixie AS sqlx
+RUN --mount=type=cache,id=seance-cargo-registry,target=/usr/local/cargo/registry \
+  cargo install sqlx-cli --version 0.8.6 --locked --no-default-features \
+    --features postgres,rustls --root /out
 
-FROM ${MACRO_IMAGE_SERVICES}:${MACRO_VERSION} AS services
-FROM oven/bun:1.2-slim AS bun
+FROM fusionauth/fusionauth-app:1.62.1 AS fusionauth
+COPY self-host/init/kickstart.json /usr/local/fusionauth/kickstart/kickstart.json
+
+FROM oven/bun:1.3.5 AS bun
 
 FROM debian:trixie-slim
-
-RUN apt-get update && apt-get install -y --no-install-recommends \
-      ca-certificates curl jq awscli postgresql-client \
-    && apt-get clean && rm -rf /var/lib/apt/lists/*
-
-# Bun runs the canonical OpenSearch index bootstrap (TypeScript). Copying the
-# binary avoids a second package manager in this image.
+RUN apt-get update \
+  && apt-get install -y --no-install-recommends \
+    ca-certificates openssl openssh-client \
+    python3-boto3 python3-confluent-kafka python3-psycopg2 \
+  && rm -rf /var/lib/apt/lists/*
 COPY --from=bun /usr/local/bin/bun /usr/local/bin/bun
-
-# The migration runner: macro_db_migrator's CLI, which carries the migrations
-# compiled in. No sqlx-cli, no migrations directory to keep in sync.
-COPY --from=services /app/out/macro_db_migrate /usr/local/bin/macro_db_migrate
-
+COPY --from=sqlx /out/bin/sqlx /usr/local/bin/sqlx
 WORKDIR /app
 
-# The canonical index mappings and their helper package.
-COPY infra/stacks/opensearch/helpers /app/opensearch-helpers
-RUN cd /app/opensearch-helpers && bun install --frozen-lockfile
+COPY infra/stacks/opensearch/helpers opensearch-helpers
+RUN cd opensearch-helpers && bun install --frozen-lockfile --production
 
-COPY .github/kafka-cluster-topics.json /app/kafka-topics.json
-COPY self-host/init/resources.json /app/resources.json
-COPY self-host/init/provision.sh /app/provision.sh
-COPY self-host/init/render-kickstart.sh /app/render-kickstart.sh
-COPY self-host/kickstart /app/kickstart-templates
-COPY infra/stacks/fusionauth-instance/templates/reconcile_secondary_idp_link.js /app/kickstart-templates/reconcile_secondary_idp_link.js
+# Kept at their repository paths, which the scripts find each other by.
+COPY infra/local/openbao/bootstrap.py infra/local/openbao/
+COPY infra/openbao/openbao_provisioning.py infra/openbao/
+COPY feature-flags.json ./
+COPY tooling/flagpig tooling/flagpig
+COPY packages/sdk/scripts/experimental-flags* packages/sdk/scripts/
+COPY packages/sdk/src packages/sdk/src
 
-RUN chmod +x /app/provision.sh /app/render-kickstart.sh
-
-ENTRYPOINT ["/app/provision.sh"]
+COPY crates/macro_db/macro_db_client/migrations migrations
+COPY .github/kafka-cluster-topics.json kafka-topics.json
+COPY self-host/init/secrets.sh self-host/init/provision.py self-host/init/resources.json ./

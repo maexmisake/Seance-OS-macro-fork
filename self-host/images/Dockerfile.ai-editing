@@ -1,0 +1,20 @@
+# syntax=docker/dockerfile:1
+#
+# The worker that carries out AI edits in documents. Same start as
+# docker/ai-editing-worker.Dockerfile, which needs the repository mounted.
+#
+# The build context is the repository root; Dockerfile.ai-editing.dockerignore
+# lists what reaches it.
+FROM oven/bun:1.3.5 AS bun
+
+FROM node:22-trixie-slim
+RUN apt-get update \
+  && apt-get install -y --no-install-recommends ca-certificates \
+  && rm -rf /var/lib/apt/lists/*
+COPY --from=bun /usr/local/bin/bun /usr/local/bin/bun
+WORKDIR /app
+COPY . .
+RUN bun install --frozen-lockfile --filter ai-editing-worker
+WORKDIR /app/services/ai_editing_service
+RUN bun scripts/generate-sandbox.ts
+CMD ["sh", "-c", "printf 'OPENAI_API_KEY=%s\\nANTHROPIC_API_KEY=%s\\nCEREBRAS_API_KEY=%s\\n' \"$OPENAI_API_KEY\" \"$ANTHROPIC_API_KEY\" \"$CEREBRAS_API_KEY\" > .dev.vars && exec npx wrangler dev --env local --ip 0.0.0.0 --var SYNC_WS_BASE:ws://sync-service:8787 --var OTEL_EXPORTER_OTLP_ENDPOINT:"]
