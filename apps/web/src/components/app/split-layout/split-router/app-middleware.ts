@@ -48,7 +48,7 @@ import { URL_PARAMS as CHANNEL_URL_PARAMS } from '@block-channel/constants';
 import { URL_PARAMS as MD_URL_PARAMS } from '@block-md/constants';
 import { URL_PARAMS as PDF_URL_PARAMS } from '@block-pdf/constants';
 import { openInNewTabMiddleware } from '@components/app/tab-layout/open-in-tab-middleware';
-import { hasFeatureFor } from '@core/constant/seanceScope';
+import { hasFeature, hasFeatureFor } from '@core/constant/seanceScope';
 import {
   isSettingsTabOffered,
   settingsSlugToTab,
@@ -81,7 +81,8 @@ function redirectLeftOutFeatures({
 }: SplitRouterMiddlewareContext): SplitRouterMiddlewareResult | undefined {
   const { route } = to.location;
   // `id` names the view in `/component/<view>`.
-  const { type, id, documentType, blockType, tab } = routeParams(route);
+  const { type, id, documentType, blockType, tab, timeView } =
+    routeParams(route);
   if (paneRootMatch(route)?.id === 'settings' && typeof tab === 'string') {
     const page = settingsSlugToTab(tab);
     return page && !isSettingsTabOffered(page)
@@ -94,7 +95,13 @@ function redirectLeftOutFeatures({
       (kind) => typeof kind === 'string'
     ),
   ];
-  if (!kinds.every(hasFeatureFor)) return redirect('/home');
+  // Pages of a left-out feature inside a view that stays. An item opened from
+  // one keeps its address.
+  const page = route.matches.at(-1)?.id;
+  const leftOutPage =
+    (page === 'drive-tab' && tab === 'shared' && !hasFeature('sharing')) ||
+    (page === 'tasks-time' && timeView === 'team' && !hasFeature('teams'));
+  if (leftOutPage || !kinds.every(hasFeatureFor)) return redirect('/home');
 }
 
 function crmPipelinePath(pipelineId: string): string {

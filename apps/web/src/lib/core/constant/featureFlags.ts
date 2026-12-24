@@ -338,7 +338,7 @@ export const ENABLE_PDF_MULTISPLIT = defineFlag({
 
 export const ENABLE_PROJECT_SHARING = defineFlag({
   env: 'ENABLE_PROJECT_SHARING',
-  default: hasFeature('sharing'),
+  default: true,
 }).enabled;
 
 export const ENABLE_CANVAS_IMAGES = defineFlag({

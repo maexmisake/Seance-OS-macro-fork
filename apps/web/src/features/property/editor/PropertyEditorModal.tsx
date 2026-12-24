@@ -81,6 +81,7 @@ import {
 } from 'solid-js';
 import { PickerRowsSkeleton } from '../editors/picker-skeleton';
 import { outsideTeamEntity } from '../editors/selectors/outside-assignees';
+import { isPropertyOffered } from '../utils/pickable-property';
 import {
   propertyDisplayName,
   propertyNameInSentence,
@@ -744,8 +745,9 @@ function PropertyList(props: {
     if (!name) return false;
     return properties().some(
       (property) =>
-        property.displayName.trim().toLowerCase() === name ||
-        propertyDisplayName(property).trim().toLowerCase() === name
+        isPropertyOffered(property) &&
+        (property.displayName.trim().toLowerCase() === name ||
+          propertyDisplayName(property).trim().toLowerCase() === name)
     );
   };
   const showCreatePropertyOption = () =>

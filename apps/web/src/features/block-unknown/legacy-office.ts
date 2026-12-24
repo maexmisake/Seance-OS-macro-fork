@@ -5,6 +5,8 @@
  * the upgrade and detect when it lands.
  */
 
+import { SELF_HOSTED } from '@core/constant/seanceScope';
+
 export type UpgradedOfficeType = 'docx' | 'pptx' | 'xlsx';
 
 const UPGRADE_TARGETS: Record<string, UpgradedOfficeType> = {
@@ -37,6 +39,8 @@ export function shouldAwaitLegacyUpgrade(
   document: { fileType?: string | null; createdAt?: string | null },
   now: number
 ): boolean {
+  // Nothing upgrades these files in a self-hosted installation.
+  if (SELF_HOSTED) return false;
   if (!legacyOfficeUpgradeTarget(document.fileType)) return false;
   if (!document.createdAt) return false;
   const created = Date.parse(document.createdAt);

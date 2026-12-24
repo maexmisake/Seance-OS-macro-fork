@@ -1,4 +1,5 @@
 import { toast } from '@core/component/Toast/Toast';
+import { hasFeature } from '@core/constant/seanceScope';
 import { useIsAuthenticated, useUserId } from '@core/context/user';
 import { fireAndForget } from '@core/util/fireAndForget';
 import {
@@ -601,13 +602,21 @@ export function useCreateTeamWithInvitesMutation(
           invalidateUserTeams();
           const hasInvites = invites && invites.length > 0;
           toast.success(
-            hasInvites ? 'Team created and invitations sent' : 'Team created'
+            hasInvites
+              ? 'Team created and invitations sent'
+              : hasFeature('teams')
+                ? 'Team created'
+                : 'Workspace created'
           );
         },
 
         onError: (error, _args, context) => {
           console.error('Failed to create team', error);
-          toast.failure('Failed to create team');
+          toast.failure(
+            hasFeature('teams')
+              ? 'Failed to create team'
+              : 'Failed to create workspace'
+          );
 
           if (context?.previousTeams) {
             queryClient.setQueryData(

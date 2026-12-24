@@ -5,6 +5,7 @@ import {
   baseRoute,
   driveRootDocumentRoute,
   driveSplitRoute,
+  driveTabRoute,
   emailSplitRoute,
   emailThreadRoute,
   homeCalendarRoute,
@@ -13,13 +14,18 @@ import {
   legacyContentRoute,
   notFoundRoute,
   settingsRoute,
+  tasksSplitRoute,
+  tasksTimeRoute,
 } from '@app/routes/routes';
 import { expect, it, vi } from 'vitest';
 import { createAppSplitRouterMiddleware } from './app-middleware';
 
 // Before the routes above load, because a build's scope never changes.
 vi.hoisted(() =>
-  vi.stubEnv('VITE_SEANCE_OFF', 'agents billing calendar channels email skills')
+  vi.stubEnv(
+    'VITE_SEANCE_OFF',
+    'agents billing calendar channels email sharing skills teams'
+  )
 );
 vi.mock('@components/app/split-layout/componentRegistry', () => ({
   resolveComponent: vi.fn(() => ({ type: 'mock-component' })),
@@ -33,7 +39,11 @@ const routes = createRoutesManifest({
       children: [
         { ...homeSplitRoute, children: [homeCalendarRoute, homeChannelRoute] },
         { ...emailSplitRoute, children: [emailThreadRoute] },
-        { ...driveSplitRoute, children: [driveRootDocumentRoute] },
+        {
+          ...driveSplitRoute,
+          children: [driveRootDocumentRoute, driveTabRoute],
+        },
+        { ...tasksSplitRoute, children: [tasksTimeRoute] },
         agentsRoute,
         settingsRoute,
         legacyContentRoute,
@@ -73,6 +83,8 @@ it.each([
   '/home/calendar/week',
   '/home/channel/channel-1',
   '/drive/skill/document-1',
+  '/drive/shared',
+  '/tasks/time/team',
   '/channel/channel-1',
   '/component/email-compose',
 ])('opens Home for %s, whose feature is left out', async (path) => {
@@ -83,9 +95,13 @@ it('opens Account for a settings page that is left out', async () => {
   expect(await destination('/settings/billing')).toBe('/settings/account');
 });
 
-it.each(['/home', '/drive/md/document-1', '/settings/tags', '/task/task-1'])(
-  'leaves %s alone',
-  async (path) => {
-    expect(await destination(path)).toBe(path);
-  }
-);
+it.each([
+  '/home',
+  '/drive/md/document-1',
+  '/drive/recent',
+  '/settings/tags',
+  '/task/task-1',
+  '/tasks/time/week',
+])('leaves %s alone', async (path) => {
+  expect(await destination(path)).toBe(path);
+});

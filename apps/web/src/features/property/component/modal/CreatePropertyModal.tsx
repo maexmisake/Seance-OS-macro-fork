@@ -56,7 +56,7 @@ import {
 } from '../../utils/builtInSuggestion';
 import { createPropertyErrorMessage } from '../../utils/create-property-error';
 import { builtInNameMessage, ERROR_MESSAGES } from '../../utils/errorHandling';
-import { isEntityTypeOffered } from '../../utils/pickable-property';
+import { isPropertyOffered } from '../../utils/pickable-property';
 import {
   buildPropertyDataType,
   type PropertyTypeValue,
@@ -307,13 +307,14 @@ export const CreatePropertyModal: Component<CreatePropertyModalProps> = (
     offersBuiltIns() &&
     !props.hiddenBuiltInIds?.includes(propertyDefinitionId) &&
     queryReadyGate(usableBuiltInsQuery) &&
-    usableBuiltInsQuery.data
-      .map(definitionOf)
-      .some(
-        (definition) =>
-          definition.id === propertyDefinitionId &&
-          isEntityTypeOffered(definition.specific_entity_type)
-      );
+    usableBuiltInsQuery.data.map(definitionOf).some(
+      (definition) =>
+        definition.id === propertyDefinitionId &&
+        isPropertyOffered({
+          id: definition.id,
+          specificEntityType: definition.specific_entity_type,
+        })
+    );
 
   createEffect(() => {
     if (props.isOpen) {

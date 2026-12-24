@@ -89,7 +89,7 @@ export function useProjectHeaderTools() {
     label: () => t('entityActions.share'),
     icon: IconShared,
     action: openShare,
-    condition: () => showShare(),
+    condition: () => hasFeature('sharing') && showShare(),
     focusTarget: getShareDrawerRecipientInput,
   };
   const showShare = () => ENABLE_PROJECT_SHARING && !isSpecialProject;

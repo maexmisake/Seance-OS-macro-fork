@@ -57,13 +57,13 @@ it('asks for a workspace name and nothing else, then opens Home', async () => {
   const { fake, navigate } = setup();
 
   // No invites, no domain switches, no way back to a step that is not there.
-  await screen.findByRole('button', { name: 'Create team' });
+  await screen.findByRole('button', { name: 'Create workspace' });
   expect(screen.getAllByRole('textbox')).toHaveLength(1);
   expect(screen.queryAllByRole('switch')).toEqual([]);
   expect(
     screen.queryByRole('button', { name: 'Back to previous step' })
   ).toBeNull();
-  await click('Create team');
+  await click('Create workspace');
 
   await waitFor(() => expect(navigate).toHaveBeenCalledWith('/home'));
   expect(navigate).toHaveBeenCalledOnce();
@@ -82,7 +82,7 @@ it('sets up a team for a personal address too', async () => {
   fireEvent.input(await screen.findByRole('textbox'), {
     target: { value: 'Home' },
   });
-  await click('Create team');
+  await click('Create workspace');
 
   await waitFor(() => expect(navigate).toHaveBeenCalledWith('/home'));
   expect(fake.calls()).toContain('createTeam:Home::closed');
@@ -102,7 +102,7 @@ it('finishes after a reload that found the team already created', async () => {
 
 it('lets someone try again when finishing fails', async () => {
   const { fake, navigate } = setup({ failures: { completion: 'Offline' } });
-  await click('Create team');
+  await click('Create workspace');
   await waitFor(() => expect(fake.notifications()).toHaveLength(1));
   expect(navigate).not.toHaveBeenCalled();
 
@@ -122,7 +122,7 @@ it('resumes a sign-up that left for a step that is not there', async () => {
   });
   setup({}, 'tools');
   expect(
-    await screen.findByRole('button', { name: 'Create team' })
+    await screen.findByRole('button', { name: 'Create workspace' })
   ).toBeTruthy();
 });
 

@@ -1,6 +1,7 @@
 import { useSplitPanelOrThrow } from '@components/app/split-layout/layoutUtils';
 import { useBlockId } from '@core/block';
 import { toast } from '@core/component/Toast/Toast';
+import { hasFeature } from '@core/constant/seanceScope';
 import { isMobile } from '@core/mobile/isMobile';
 import { blockMetadataSignal } from '@core/signal/load';
 import { useBlockDocumentName } from '@core/util/currentBlockDocumentName';
@@ -160,7 +161,8 @@ function UploadedWorkbookPreview(props: {
     <div class="flex size-full min-h-0 flex-col">
       <div class="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-edge-muted px-3 py-2 text-xs text-ink-muted">
         <span>
-          Uploaded CSV · Convert to edit and collaborate. The original file
+          Uploaded CSV · Convert to edit
+          {hasFeature('collaboration') && ' and collaborate'}. The original file
           stays available.
         </span>
         <Button

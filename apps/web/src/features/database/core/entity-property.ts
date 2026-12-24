@@ -1,6 +1,6 @@
 import { hasFeature } from '@core/constant/seanceScope';
 import { isFrozenCompanyDealDefinition } from '@property/utils/company-deal-fields';
-import { isEntityTypeOffered } from '@property/utils/pickable-property';
+import { isPropertyOffered } from '@property/utils/pickable-property';
 import type { DataType } from '@service-properties/generated/schemas/dataType';
 import type { EntityType } from '@service-properties/generated/schemas/entityType';
 import type { PropertyOwner } from '@service-properties/generated/schemas/propertyOwner';
@@ -137,7 +137,7 @@ export function groupEntityPropertyDefinitions<
     if (definition.owner.scope === 'database') continue;
     if (definition.isMetadata) continue;
     if (isFrozenCompanyDealDefinition(entityType, definition)) continue;
-    if (!isEntityTypeOffered(definition.specificEntityType)) continue;
+    if (!isPropertyOffered(definition)) continue;
     if (query && !definition.displayName.toLocaleLowerCase().includes(query)) {
       continue;
     }

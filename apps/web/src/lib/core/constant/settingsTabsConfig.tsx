@@ -425,6 +425,7 @@ export const settingsSlugToTab = (
 
 /** The feature each settings tab belongs to; a tab without one is always kept. */
 const TAB_FEATURES: Partial<Record<SettingsTab, SeanceFeature>> = {
+  'AI Memory': 'memory',
   'API Keys': 'api-keys',
   'Account Managers': 'account-managers',
   Agent: 'mcp-server',
@@ -437,8 +438,12 @@ const TAB_FEATURES: Partial<Record<SettingsTab, SeanceFeature>> = {
   Connected: 'integrations',
   Downloads: 'downloads',
   Email: 'email',
+  GitHub: 'integrations',
   Harness: 'machines',
+  Inbox: 'email',
+  Organization: 'teams',
   Routines: 'automations',
+  Subscription: 'billing',
   Team: 'teams',
   'Team Members': 'teams',
   Usage: 'usage',

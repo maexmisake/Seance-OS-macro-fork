@@ -11,7 +11,7 @@ import {
 } from '@core/constant/allBlocks';
 import { ENABLE_PROFILE_PICTURES } from '@core/constant/featureFlags';
 import { useSettingsState } from '@core/constant/SettingsState';
-import { SELF_HOSTED } from '@core/constant/seanceScope';
+import { hasFeature, SELF_HOSTED } from '@core/constant/seanceScope';
 import { staticFileIdEndpoint } from '@core/constant/servers';
 import { useSettingsTabAvailable } from '@core/constant/settingsTabsConfig';
 import { useEmail, useUserId } from '@core/context/user';
@@ -654,8 +654,9 @@ function IrreversibleWarning() {
           This is permanent and irreversible.
         </span>
         <span class="text-ink">
-          Your account and everything in it, including your documents, messages,
-          files, and settings, will be deleted and cannot be recovered.
+          Your account and everything in it, including your documents,{' '}
+          {hasFeature('channels') && 'messages, '}files, and settings, will be
+          deleted and cannot be recovered.
         </span>
       </div>
     </div>

@@ -326,7 +326,9 @@ function TeamForm(props: {
               ? 'Creating workspace…'
               : form.invites().length > 0
                 ? `Create team & invite ${form.invites().length}`
-                : 'Create team'
+                : hasFeature('teams')
+                  ? 'Create team'
+                  : 'Create workspace'
         }
         disabled={!form.canCreate() || props.finishing}
         onClick={() => fireAndForget(form.create(), 'onboarding')}

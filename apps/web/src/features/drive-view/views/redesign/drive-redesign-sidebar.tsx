@@ -878,7 +878,8 @@ function DriveFolderSearchResults(props: {
                     ? t('drive.folderSearchEmptyDescription', {
                         query: props.query.trim(),
                       })
-                    : t('drive.folderSearchNoFoldersDescription')}
+                    : hasFeature('sharing') &&
+                      t('drive.folderSearchNoFoldersDescription')}
                 </span>
               }
               primaryAction={

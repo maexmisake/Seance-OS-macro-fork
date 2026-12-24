@@ -18,6 +18,15 @@ export function isEntityTypeOffered(type: string | null | undefined): boolean {
   return hasFeatureFor(type.toLowerCase());
 }
 
+/** Whether this build offers a property: no mail field, no link to left-out items. */
+export function isPropertyOffered(property: {
+  id: string;
+  specificEntityType?: string | null;
+}): boolean {
+  if (EMAIL_PROPERTY_IDS.has(property.id) && !hasFeature('email')) return false;
+  return isEntityTypeOffered(property.specificEntityType);
+}
+
 /**
  * Whether a generic property picker offers this definition to an entity of
  * `forEntityType`. Project is offered only with `includeProject`.
@@ -29,10 +38,7 @@ export function isPickableProperty(
   // Tag definitions are managed through the dedicated Tags UI.
   if (property.valueType === 'TAG') return false;
 
-  // It could only link to items this build leaves out.
-  if (!isEntityTypeOffered(property.specificEntityType)) return false;
-
-  if (EMAIL_PROPERTY_IDS.has(property.id) && !hasFeature('email')) return false;
+  if (!isPropertyOffered(property)) return false;
 
   // Entity panels show Project separately; explicit draft catalogs can include it.
   if (property.id === SYSTEM_PROPERTY_IDS.PROJECT && !options.includeProject)
