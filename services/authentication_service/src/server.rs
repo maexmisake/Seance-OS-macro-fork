@@ -976,11 +976,14 @@ async fn run_server() -> anyhow::Result<()> {
         stripe_inbox_wake,
         stripe_inbox_stop.clone(),
     ));
-    stripe_inbox_tasks.spawn(stripe_inbox_inbound::worker::run_audit(
-        stripe_audit,
-        stripe_inbox_inbound::worker::AUDIT_CHECK_INTERVAL,
-        stripe_inbox_stop.clone(),
-    ));
+    // Nobody pays in a self-hosted installation, so Stripe has nothing to compare.
+    if !macro_env::self_hosted() {
+        stripe_inbox_tasks.spawn(stripe_inbox_inbound::worker::run_audit(
+            stripe_audit,
+            stripe_inbox_inbound::worker::AUDIT_CHECK_INTERVAL,
+            stripe_inbox_stop.clone(),
+        ));
+    }
     stripe_inbox_tasks.close();
     let user_deletion = Arc::new(
         crate::outbound::user_deletion::UserDeletionAdapter::new(
