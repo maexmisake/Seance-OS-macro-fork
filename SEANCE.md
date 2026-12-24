@@ -21,9 +21,9 @@ system.
 
 Only the current milestone is work. The others are context.
 
-1. **Establish the fork** (current)
-2. Run it in Docker Desktop on Windows, looking first at Macro's self-hosting
-   [PR 6046](https://github.com/macro-inc/macro/pull/6046)
+1. Establish the fork (done)
+2. **Run it in Docker Desktop on Windows** (current). How to start, stop and
+   rebuild it is in [self-host/README.md](self-host/README.md)
 3. Cut the app down to V1 scope
 4. Consolidate containers and services
 5. Stabilize and brand Seance OS V1
@@ -31,6 +31,9 @@ Only the current milestone is work. The others are context.
 7. Introduce agents as teammates
 8. Expand features gradually
 9. Maintain, and track upstream
+
+What we noticed and left for a later milestone is in
+[docs/seance/later.md](docs/seance/later.md).
 
 ### V1 scope
 
