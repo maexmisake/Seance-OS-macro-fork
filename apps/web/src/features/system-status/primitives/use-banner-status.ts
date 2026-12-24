@@ -1,4 +1,5 @@
 import { dismissedIdStorage, makePersistedState } from '@app/lib/persistence';
+import { SELF_HOSTED } from '@core/constant/seanceScope';
 import { useCurrentSystemStatusQuery } from '@queries/system-status/status';
 import { createEffect, createSignal, on } from 'solid-js';
 import { type BannerStatus, bannerStatus } from '../core/status';
@@ -19,6 +20,9 @@ export function useBannerStatus(): {
   status: () => BannerStatus | undefined;
   dismiss: () => void;
 } {
+  // Only Macro's staff can set one.
+  if (SELF_HOSTED) return { status: () => undefined, dismiss: () => {} };
+
   const query = useCurrentSystemStatusQuery();
   const [dismissedId, setDismissedId] = makePersistedState(
     createSignal<string>(),

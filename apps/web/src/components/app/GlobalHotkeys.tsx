@@ -25,6 +25,7 @@ import {
   type SettingsTab,
   useSettingsState,
 } from '@core/constant/SettingsState';
+import { hasFeature } from '@core/constant/seanceScope';
 import { getShortcutSheet, type ShortcutSheet } from '@core/hotkey/getCommands';
 import { registerHotkey } from '@core/hotkey/hotkeys';
 import { activeScope } from '@core/hotkey/state';
@@ -360,6 +361,7 @@ export default function GlobalShortcuts() {
   registerHotkey({
     scopeId: 'global',
     description: () => t('commands.mcpSetup'),
+    condition: () => hasFeature('mcp-server'),
     keyDownHandler: () => {
       openMacroMcpSetupModal();
       return true;
@@ -568,6 +570,7 @@ export default function GlobalShortcuts() {
   registerHotkey({
     scopeId: 'global',
     description: () => t('commands.uploadFolders'),
+    condition: () => hasFeature('folder-upload'),
     icon: () => <Upload class="size-4" />,
     keyDownHandler: () => {
       openFolderPicker({ multiple: true }, async (files) => {

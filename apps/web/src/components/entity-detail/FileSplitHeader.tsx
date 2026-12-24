@@ -30,6 +30,7 @@ import {
 import { getShareDrawerRecipientInput } from '@core/component/TopBar/ShareButton';
 import { useShareModal } from '@core/component/TopBar/shareModal';
 import { UnavailableFileMenu } from '@core/component/views/shared/unavailable-file-menu';
+import { hasFeature } from '@core/constant/seanceScope';
 import type { FileDownloadController } from '@core/util/createFileDownload';
 import { fireAndForget } from '@core/util/fireAndForget';
 import { buildEntityData } from '@entity';
@@ -123,12 +124,14 @@ export function FileSplitHeader(props: {
       label: () => t('entityActions.askMacro'),
       icon: ChatWithAgentIcon,
       action: () => fireAndForget(openChatWithAgent(chatEntity()), 'file'),
+      condition: () => hasFeature('agents'),
     },
     {
       group: 'sharing',
       label: () => t('entityActions.share'),
       icon: IconShared,
       action: openShare,
+      condition: () => hasFeature('sharing'),
       focusTarget: getShareDrawerRecipientInput,
     },
   ];

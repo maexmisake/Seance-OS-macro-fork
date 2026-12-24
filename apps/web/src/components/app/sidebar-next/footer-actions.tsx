@@ -5,6 +5,7 @@ import { globalSplitManager } from '@app/signal/splitLayout';
 import { SidebarOpenInSplitMenu } from '@components/app/app-sidebar/sidebar';
 import { UserIcon } from '@core/component/UserIcon';
 import { useSettingsState } from '@core/constant/SettingsState';
+import { SELF_HOSTED } from '@core/constant/seanceScope';
 import { useSettingsTabAvailable } from '@core/constant/settingsTabsConfig';
 import { useEmail, useUserId } from '@core/context/user';
 import { TOKENS } from '@core/hotkey/tokens';
@@ -128,7 +129,10 @@ export const FooterActions = (props: {
         )}
       </Show>
       <DownloadsButton />
-      <HelpMenu />
+      {/* Every entry in it reaches the Macro team. */}
+      <Show when={!SELF_HOSTED}>
+        <HelpMenu />
+      </Show>
       <ManagedByIndicator compact />
       <SidebarOpenInSplitMenu
         content={() => SETTINGS_CONTENT}

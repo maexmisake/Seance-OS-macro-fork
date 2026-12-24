@@ -22,6 +22,7 @@ import { dismissBootShell } from '@components/app/boot-shell';
 import { RootFrame } from '@components/app/Layout';
 import { useSessionWebsockets } from '@core/auth/session-websockets';
 import { ToastRegion } from '@core/component/Toast/ToastRegion';
+import { hasFeature } from '@core/constant/seanceScope';
 import { ChannelDirectoryProvider } from '@core/context/channels';
 import { EmailLinksContextProvider } from '@core/context/emailLinks';
 import { QuickAccessProvider } from '@core/context/quickAccess';
@@ -60,7 +61,7 @@ import {
   systemThemeEffect,
 } from '@theme/utils/themeUtils';
 import { detect } from 'detect-browser';
-import { createEffect, type JSX, on, onCleanup, onMount } from 'solid-js';
+import { createEffect, type JSX, on, onCleanup, onMount, Show } from 'solid-js';
 import { perfMark } from '../observability/perf-marks';
 import { AppRouterView } from './app-router-view';
 
@@ -200,7 +201,7 @@ const BOOT_SHELL_MAX_WAIT_MS = 8000;
  */
 function AppRouteFrame(props: RouteSectionProps) {
   useUserInfoSideEffects();
-  useRecordSuggestionsActivity();
+  if (hasFeature('agents')) useRecordSuggestionsActivity();
   useSessionWebsockets();
   useNotificationCoverTimeout();
   onMount(() => {
@@ -247,7 +248,9 @@ export function Root() {
             <EntityProvider>
               <UserContextProvider>
                 <EmailLinksContextProvider>
-                  <FullScreenCallPrompt />
+                  <Show when={hasFeature('calls')}>
+                    <FullScreenCallPrompt />
+                  </Show>
                   <IosPushNotificationModal />
                   <IpadUnsupportedDialog />
                   <GlobalShareInboxConflictDialog />
@@ -255,9 +258,11 @@ export function Root() {
                     directory={createAppChannelDirectory()}
                   >
                     <CallProvider>
-                      <CallKitSync />
-                      <CallStartedNotifier />
-                      <IncomingCallEvents />
+                      <Show when={hasFeature('calls')}>
+                        <CallKitSync />
+                        <CallStartedNotifier />
+                        <IncomingCallEvents />
+                      </Show>
                       <QuickAccessProvider>
                         <Title>{tabTitle()}</Title>
                         <MeetingSessionProvider>
@@ -277,7 +282,9 @@ export function Root() {
                           </IsomorphicRouter>
                           {/* Outside the router, inside the meeting
                               sessions its Disconnect leaves through. */}
-                          <RecordingConsentHost />
+                          <Show when={hasFeature('calls')}>
+                            <RecordingConsentHost />
+                          </Show>
                         </MeetingSessionProvider>
                         <ToastRegion />
                       </QuickAccessProvider>

@@ -1,3 +1,4 @@
+import { hasFeature } from '@core/constant/seanceScope';
 import {
   getLoginCookieOptions,
   syncLoginStorage,
@@ -32,7 +33,9 @@ export function useSyncLoginCookie() {
       query.data.authenticated ? query.data.id : undefined
     );
     setCacheSessionAccount(account?.userId, account?.session);
-    setCrmAccessAccount(account?.userId, account?.session);
+    // Without an account CRM access stays unproven, which hides every CRM field.
+    if (hasFeature('crm'))
+      setCrmAccessAccount(account?.userId, account?.session);
   });
 
   // Set while a login replaces the session, until the query shows the identity
