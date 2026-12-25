@@ -33,10 +33,10 @@ http://localhost, http://127.0.0.1 {
 	# %41, because `query` lets a malformed address pass and the queues don't mind.
 	@order `path('/mailpit/proxy*') || (path('/local-storage/*', '/static-file/*') && {query}.matches('Action=|%([46][1-9A-Fa-f]|[57][0-9Aa])'))`
 	error @order 403
-	# Macro's page for trying out this route loads its program from the internet.
+	# Macro's pages for trying out these routes load their program from the internet.
 	@tryout {
 		method GET
-		path */soup/graphql
+		path */soup/graphql /lexical/
 	}
 	error @tryout 404
 
@@ -46,8 +46,8 @@ http://localhost, http://127.0.0.1 {
 
 	# A stored file can hold a script, even a picture (SVG). Opened in a tab of its own
 	# it would run with the rights of Seance, so there every script is off. The types
-	# named here hold none, and videos would not play under that rule. Macro's cloud has
-	# the same list: infra/packages/shared/src/file_host_response.ts.
+	# named here hold none that could reach Seance, and videos would not play under that
+	# rule. Macro's cloud has the same list: infra/packages/shared/src/file_host_response.ts.
 	@stored path /local-storage/* /static-file/*
 	map {http.response.header.Content-Type} {stored_file_rule} {
 		"~^(application/pdf|(audio|video)/[\w.+-]+|image/(avif|bmp|gif|hei[cf]|jpe?g|png|tiff|vnd\.microsoft\.icon|webp|x-icon))$" "frame-ancestors 'self'"
