@@ -296,6 +296,19 @@ describe('file download lifecycle', () => {
     expect(load).toHaveBeenCalledTimes(1);
   });
 
+  it('tells an action without a control whether the download worked', async () => {
+    const download = (load: DownloadSource['load']) =>
+      startFileDownload({ id: 'attachment', name: 'report.pdf', load });
+    expect(await download(async () => ok({ blob: new Blob(['report']) }))).toBe(
+      true
+    );
+    expect(
+      await download(async () =>
+        err([{ code: 'NETWORK_ERROR', message: 'offline' }])
+      )
+    ).toBe(false);
+  });
+
   it('allows retry after a network failure', async () => {
     const load = vi
       .fn()

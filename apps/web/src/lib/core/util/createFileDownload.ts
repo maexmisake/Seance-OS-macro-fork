@@ -403,16 +403,17 @@ export type FileDownloadController = ReturnType<typeof createFileDownload>;
  * for an action with no control to bind it to. The controller cancels its
  * transfer when its owner is disposed, and choosing a menu item disposes the
  * menu it sits in. Resolves once the file is handed off or its failure is
- * reported; a file that is ready only after the tap's activation expired
+ * reported, to whether it worked; a file that is ready only after the tap's activation expired
  * stays prepared until its ready notice, which carries the action, closes.
  */
 export async function startFileDownload(source: DownloadSource) {
-  await createRoot(async (dispose) => {
+  return createRoot(async (dispose) => {
     const download = createFileDownload(() => source, {
       readyNotice: { onClosed: dispose },
     });
     try {
       await download.start();
+      return download.phase() !== 'error';
     } finally {
       if (!download.readyNoticeOpen()) dispose();
     }
