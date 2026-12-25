@@ -143,8 +143,8 @@ Update between milestones, or when we want a specific fix. Not on a schedule.
 Never use **Discard commits** in GitHub's "Sync fork" menu: it deletes our work.
 
 Rehearsed in December 2026 with the 1,048-commit batch. With the fork's first edits,
-one file conflicted: `CLAUDE.md`. With milestone 3 it is 52 files besides the workflow
-files, 50 of them in `apps/web/src`.
+one file conflicted: `CLAUDE.md`. With milestone 3 it is 53 files besides the workflow
+files, 51 of them in `apps/web/src`.
 
 ## GitHub Actions
 
