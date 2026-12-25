@@ -368,7 +368,7 @@ it('shows an SVG just put in, which can hold a script, from an address without r
   await waitFor(() => expect(shown()).toBe('blob:png'));
   expect(png.blob).not.toHaveBeenCalled();
 
-  // One that is gone goes to the <img>, which reports it as broken.
+  // One that cannot be read is an empty one, which the <img> reports as broken.
   setUrl('blob:gone');
-  await waitFor(() => expect(shown()).toBe('blob:gone'));
+  await waitFor(() => expect(shown()).toBe('data:,'));
 });

@@ -1,4 +1,8 @@
-import { blobToBase64 } from '@core/component/OfficeImageDrop/office-image-drop-core';
+import {
+  blobToBase64,
+  detectRasterFormat,
+  readBlobBytes,
+} from '@core/component/OfficeImageDrop/office-image-drop-core';
 import { fireAndForget } from '@core/util/fireAndForget';
 import { platformFetch } from '@core/util/platformFetch';
 import {
@@ -18,8 +22,8 @@ export const svgDataUrl = async (svg: Blob) =>
   `data:image/svg+xml;base64,${await blobToBase64(svg)}`;
 
 /**
- * `src` for an `<img>`, or {@link svgDataUrl} in place of an SVG in memory.
- * Until it is known whether it is one, the result is `''`.
+ * `src` for an `<img>`, or a `data:` address in place of a file in memory that
+ * may be an SVG. Until it is known whether it is one, the result is `''`.
  */
 export function createSafeImageSrc(src: Accessor<string>): Accessor<string> {
   const inMemory = (url: string) => url.startsWith('blob:');
@@ -34,13 +38,19 @@ export function createSafeImageSrc(src: Accessor<string>): Accessor<string> {
       onCleanup(() => (current = false));
       const safe = async () => {
         const file = await platformFetch(url);
-        const isSvg = file.headers.get('content-type')?.startsWith('image/svg');
-        return isSvg ? svgDataUrl(await file.blob()) : url;
+        const type = file.headers.get('content-type') ?? '';
+        if (/^image\/(?!svg)/.test(type)) return url;
+        // A picture dragged in from a website has the type that site gave it.
+        const blob = await file.blob();
+        const bitmap = detectRasterFormat(await readBlobBytes(blob));
+        return bitmap
+          ? `data:image/${bitmap};base64,${await blobToBase64(blob)}`
+          : svgDataUrl(blob);
       };
       fireAndForget(
         safe()
-          // It is gone from memory. The <img> then reports it as broken.
-          .catch(() => url)
+          // It cannot be read. The <img> reports this empty one as broken.
+          .catch(() => 'data:,')
           .then((shown) => current && setSafeUrl(shown)),
         'safe-image-src'
       );
