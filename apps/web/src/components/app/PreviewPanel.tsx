@@ -108,7 +108,9 @@ export function PreviewFrame(props: PreviewFrameProps) {
           (event.target as HTMLElement).blur?.();
         }
       }}
-      // Ahead of the content's own handler, which may already move the focus.
+      onPointerDown={() => setInteractedWith(true)}
+      // Also ahead of the content's own handler, which may already move the
+      // focus. The one above hears menus and dialogs drawn elsewhere too.
       on:pointerdown={{
         capture: true,
         handleEvent: () => setInteractedWith(true),
