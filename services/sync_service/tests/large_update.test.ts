@@ -60,12 +60,18 @@ async function nextAck(user: User) {
 	return message.isRemoteUpdateAck() && message.value.id;
 }
 
-it("stores a large picture and the edits after it", async () => {
+it("stores large pictures and the edits after them", async () => {
 	const id = await seed();
 	const user = await createTestUser(mf, id);
-	send(user, "picture", write(user, "A1", picture));
-	expect(await nextAck(user)).toBe("picture");
-	send(user, "typed", write(user, "B1", "typed afterwards"));
+	send(
+		user,
+		"pictures",
+		write(user, "A1", picture),
+		write(user, "B1", "typed between"),
+		write(user, "C1", picture),
+	);
+	expect(await nextAck(user)).toBe("pictures");
+	send(user, "typed", write(user, "D1", "typed afterwards"));
 	expect(await nextAck(user)).toBe("typed");
 
 	// At once, so nothing but the updates themselves has been stored.

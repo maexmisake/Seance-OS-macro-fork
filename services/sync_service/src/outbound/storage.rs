@@ -124,24 +124,29 @@ impl SessionStorage {
         Ok(res)
     }
 
+    /// Whether the log cannot hold an update, such as a picture in a spreadsheet.
+    /// Refusing it would hold up every later edit.
+    pub fn too_large_to_log(update: &[u8]) -> bool {
+        update.len() > MAX_LOGGED_UPDATE
+    }
+
     /// Persist an update and return its change status and touched Lexical nodes.
+    /// One that is too large to log is only imported: the caller has to store
+    /// the whole document before it confirms the update.
     pub async fn append_pending_operation(
         &self,
         operation: &[u8],
         document_state: &DocumentState,
     ) -> Result<ImportedUpdate> {
-        if operation.len() <= MAX_LOGGED_UPDATE {
+        if !Self::too_large_to_log(operation) {
             return self.oplog.apply_op(document_state, operation).await;
         }
-        // Too large for the log, such as a picture in a spreadsheet, and refusing
-        // it would hold up every later edit: store the whole document instead.
         let imported = document_state.import(operation)?;
         if imported.incomplete {
             return Err(Error::from(
                 "large update needs operations this document lacks",
             ));
         }
-        self.store_snapshot(document_state).await?;
         Ok(imported)
     }
 

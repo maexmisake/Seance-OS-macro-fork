@@ -267,6 +267,13 @@ pub async fn process_message(
                     );
                 }
             }
+            // One snapshot for the whole message: a large import is dozens of updates.
+            if updates
+                .iter()
+                .any(|update| SessionStorage::too_large_to_log(update))
+            {
+                session_storage.store_snapshot(document_state).await?;
+            }
 
             // Map every peer the update was written with, not only the one the
             // client registered, so history can name its author. Before the
