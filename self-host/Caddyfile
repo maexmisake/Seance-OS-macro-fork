@@ -56,6 +56,9 @@ http://localhost, http://127.0.0.1 {
 	header @stored {
 		>X-Content-Type-Options nosniff
 		>Content-Security-Policy {stored_file_rule}
+		# Opened as 127.0.0.1, Seance reads its files from localhost. The browser must not
+		# use a copy for that which it only got to show.
+		>Vary Origin
 		# "Unchanged" (304) names no type, and would lock the copy the browser keeps.
 		match status 2xx 4xx 5xx
 	}
