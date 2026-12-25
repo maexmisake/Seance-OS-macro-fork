@@ -20,9 +20,10 @@ vi.mock('@core/constant/seanceScope', async (original) => ({
 
 afterEach(cleanup);
 
+const supportMailbox = 'help@';
 const people = [
   'me@example.com',
-  'help@macro.com',
+  `${supportMailbox}macro.com`,
   'helper@agents.macro.invalid',
   'mate@notmacro.com',
 ];

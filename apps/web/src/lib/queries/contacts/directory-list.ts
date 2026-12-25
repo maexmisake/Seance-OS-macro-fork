@@ -1,3 +1,4 @@
+import { isMacroStaffEmail } from '@app/features/onboarding/core/staff';
 import { hasFeature, SELF_HOSTED } from '@core/constant/seanceScope';
 import type { IUser } from '@core/user/types';
 import type { DateValue } from '@core/util/date';
@@ -234,7 +235,7 @@ export function createContactDirectoryList(
     // ends in `.invalid`.
     const known = users.filter(
       ({ email }) =>
-        !(SELF_HOSTED && email.endsWith('@macro.com')) &&
+        !(SELF_HOSTED && isMacroStaffEmail(email)) &&
         (hasFeature('agents') || !email.endsWith('.invalid'))
     );
     return options.eligible ? known.filter(options.eligible) : known;
