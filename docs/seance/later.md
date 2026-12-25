@@ -11,12 +11,12 @@ Macro runs these in its cloud, and its own local setup leaves them out too.
 | What you notice | What is missing |
 | --- | --- |
 | "Upload folder" is not offered. Files upload, several at once too | Something that unpacks it: `services/upload_extractor_lambda_trigger_service` and `services/upload_extractor_service`. Smallest fix: one local worker that reads a queue, as the upload finalizer has, fed by the bucket `bulk-upload-staging`. Then take `folder-upload` out of `VITE_SEANCE_OFF` |
-| Old Word, Excel and PowerPoint files (`.doc`, `.xls`, `.ppt`) can be downloaded but not opened | `services/convert_service`, which needs LibreOffice. Its requests already wait on `convert-service-queue` |
+| Old Word, Excel and PowerPoint files (`.doc`, `.xls`, `.ppt`) can be downloaded but not opened. Importing an `.xls` into a spreadsheet advises "Edit in Macro", which fails for the same reason | `services/convert_service`, which needs LibreOffice. Its requests already wait on `convert-service-queue` |
 | A PDF downloads without the marks made on it | The service behind the `pdf_export` job, which is not in Macro's repository |
 | Trash never empties itself (Macro deletes after 30 days) | `services/deleted_item_poller_service`, every 4 hours. Old notifications also stay: `infra/stacks/notification-service/retention.ts`, hourly |
 | No reminders. Only an email can have one, so this waits for Email | `{"operation":"sweep"}` on `reminder-dispatch-queue` once a minute. Calendar needs the same on `calendar-reminder-dispatch-queue` |
 | An HTML page made by an agent has no preview. Nothing else makes such pages, so this waits for Agents. HTML files you upload do have one | `OVERRIDE_ARTIFACT_CONTENT_URL=http://artifacts.localhost:${SEANCE_PORT:-8090}` in `services.env`, and in the `Caddyfile` a second site `http://*.artifacts.localhost` that goes to `document-storage-service:8080` |
-| A company's logo cannot be set from a file (CRM) | The services read the picture at `OVERRIDE_STATIC_FILE_SERVICE_URL`, where only Macro's cloud has it. Our proxy does have it, at `http://web/static-file`; the app was not tried with that yet |
+| A company's logo cannot be set from a file (CRM) | The services read the picture at `OVERRIDE_STATIC_FILE_SERVICE_URL`, where only Macro's cloud has it. Our front door does have it, at `/static-file`, once `http://web` in the `Caddyfile` lets it through. Not tried yet |
 
 ## V1, still rough
 
@@ -56,6 +56,11 @@ Macro runs these in its cloud, and its own local setup leaves them out too.
   take it out.
 - Signing in works with an email code only. Google or another company needs a change
   in `features/auth` as well as the account with them.
+- Seance never asks whether it may show notifications on your desktop. The switch in
+  Settings → Notifications does work (`BrowserNotificationModal.tsx` stays quiet in a
+  development build, which ours is).
+- Macro's pages for its own developers still open if you type their address, such as
+  `/app/component/ui`.
 
 ## When a hidden feature comes back
 
@@ -69,6 +74,12 @@ Macro runs these in its cloud, and its own local setup leaves them out too.
   models and on a second mailbox; they depend on the role `self_serve`.
 - **AI:** new tasks go to OpenAI again (to find duplicates) once `OPENAI_BASE_URL` is
   taken out of `services.env`.
+- **WhatsApp, automatic tagging and AI suggestions:** a word less in `VITE_SEANCE_OFF`
+  is not enough. WhatsApp also needs `enable-whatsapp-linked`, at `/flagpig/`. Tagging is
+  the routine "Tag new email", which comes with `automations` and `email`. Suggestions
+  need `enable-suggestions` and `enable-routine-suggestions` out of `FLAGPIG_OFF`.
+- **Agents and invitations:** whoever signs up with an address ending in `@macro.com`
+  counts as Macro's staff and may do more (`is_macro_staff`).
 - **Agents that run code:** `code-execution-service` shares a network with `web`, and
   behind that are the stored files and the mailbox, where nobody signs in. Look first at
   what its sandbox can reach.
@@ -119,6 +130,13 @@ Macro runs these in its cloud, and its own local setup leaves them out too.
   stay in.
 - The mailbox (`axllent/mailpit:v1.20`) is from 2024 and has known holes. The front door
   keeps other websites away from them, but take a newer version.
+- A website that knows your email address can use up the 100 sign-in tries of a day, and
+  lock you out until the next. Refusing requests marked `Sec-Fetch-Site: cross-site` at
+  `/auth/oauth/passwordless/` would stop it.
+- The sign-in cookies also go along when another website asks for something
+  (`SameSite=None`, because of `ENVIRONMENT=local`; Macro's cloud uses `Strict`:
+  `services/authentication_service/src/api/utils.rs`). Today only the front door stops
+  such a request.
 - It is plain HTTP on this computer. Safari does not accept the sign-in cookies
   that way, and any other device needs HTTPS.
 - Seance answers only as `localhost` and `127.0.0.1`, and only its own pages. A name on

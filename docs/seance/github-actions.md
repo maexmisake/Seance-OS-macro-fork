@@ -11,7 +11,7 @@ may only read the repository and uses no secrets.
 | Check | When | Command |
 | --- | --- | --- |
 | Repository rules | Pull requests and `main` | `env -u CI python3 checks/run.py` |
-| Style | Pull requests | `bun run lint:ci` |
+| Style | Pull requests and `main` | `bun run lint:ci` |
 | Code rules | Pull requests and `main` | `bunx --yes @ast-grep/cli@0.44.1 scan` |
 | Web types | Pull requests and `main` | `bun run --cwd apps/web type-check` |
 | Known holes in Rust dependencies | Mondays | `cargo-deny --all-features --manifest-path Cargo.toml check advisories` |
