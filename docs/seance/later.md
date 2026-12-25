@@ -44,7 +44,8 @@ Macro runs these in its cloud, and its own local setup leaves them out too.
 - After "@", a project is offered twice: as itself and as its folder.
 - Sound files have no player. They can only be downloaded.
 - A phone has a bell but no Home button in its bottom bar. There is room for one
-  (`components/app/mobile/mobile-dock-views.ts`).
+  (`components/app/mobile/mobile-dock-views.ts`). On a spreadsheet, the title and that bar
+  cover the formula line and the sheet tabs.
 - In the 20 languages besides English, a few texts still call an item shared or
   mention chats and teams.
 - An account from before milestone 3 that skipped its workspace cannot make one any
@@ -77,9 +78,9 @@ Macro runs these in its cloud, and its own local setup leaves them out too.
   `GMAIL_GCP_QUEUE`. Without one, connecting a mailbox probably fails. Google cannot
   reach this computer, so something has to fetch the reports: Macro's local setup uses
   `seed_cli gmail forward`, with a Google key in `GMAIL_FORWARDER_SA_KEY`. Two more jobs
-  run only in Macro's cloud. Without `services/email_scheduled_service` (every minute),
-  nothing set for later than 15 minutes is sent. Without `services/email_refresh_service`
-  (every hour), the reports stop after a week.
+  run only in Macro's cloud. Without `services/email_scheduled_service` (every minute), no
+  Gmail message set for later is sent. Without `services/email_refresh_service` (every
+  hour), the reports stop after a week.
 - **AI memory:** nothing fills it while `ENVIRONMENT=local`
   (`agent_harness_service/src/cognition/server.rs`).
 - **AI and email:** nobody has a plan limit now. Two smaller limits are left, on free
