@@ -69,6 +69,9 @@ Macro runs these in its cloud, and its own local setup leaves them out too.
   app, though an old invitation link still works. A workspace takes in nobody by the
   ending of their email address either (`email_code_signup.rs`,
   `create_user_webhook.rs`).
+- **Channels:** an account from before milestone 3 still has a starred chat with Macro's
+  support staff, and an unread message in it. Remove that chat then. Its people are kept
+  out of every list by `queries/contacts/directory-list.ts`.
 - **MCP server, Machines, Downloads and Scheduling:** what they show still names Macro's
   own servers. Put this installation's address there first (`mcpConstants.ts`,
   `runtime-setup-prompt.ts`, `desktop-downloads.ts`, `mentionHandlers.ts`,
