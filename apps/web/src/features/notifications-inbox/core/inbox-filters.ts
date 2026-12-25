@@ -235,14 +235,14 @@ export function parseInboxFilters(raw: string | null): InboxFilters {
   const status = 'status' in value ? value.status : undefined;
   const categories = 'categories' in value ? value.categories : undefined;
   if (categories === 'all' || Array.isArray(categories)) {
+    const known = INBOX_CATEGORIES.filter((category) =>
+      categories.includes(category)
+    );
+    // Kinds this build does not have are no reason to list nothing.
+    const onlyUnknown = categories.length > 0 && known.length === 0;
     return {
       status: isStatus(status) ? status : 'all',
-      categories:
-        categories === 'all'
-          ? 'all'
-          : INBOX_CATEGORIES.filter((category) =>
-              categories.includes(category)
-            ),
+      categories: categories === 'all' || onlyUnknown ? 'all' : known,
     };
   }
 

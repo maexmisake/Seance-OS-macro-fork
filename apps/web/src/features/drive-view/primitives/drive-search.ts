@@ -10,10 +10,13 @@ import {
   type SerializedSearchParams,
   takeLast,
 } from '@app/lib/split-router';
+import { hasFeature } from '@core/constant/seanceScope';
 import { z } from 'zod';
 
 const searchSchema = z.object({
-  scope: z.enum(['default', 'all', 'attachments']),
+  scope: z.enum(
+    hasFeature('email') ? ['default', 'all', 'attachments'] : ['default', 'all']
+  ),
   sort: z.enum(['updated_at', 'created_at', 'viewed_at', 'name']),
   facets: z.record(z.string(), z.array(z.string())),
   commentId: z.string(),

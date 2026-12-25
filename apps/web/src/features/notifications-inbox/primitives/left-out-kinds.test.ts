@@ -1,6 +1,6 @@
 import { createRoot } from 'solid-js';
 import { expect, it, vi } from 'vitest';
-import { INBOX_CATEGORIES } from '../core/inbox-filters';
+import { INBOX_CATEGORIES, parseInboxFilters } from '../core/inbox-filters';
 import { type InboxUnreadCount, unreadRows } from '../core/inbox-unread';
 import { createInboxFilters } from './inbox-filters';
 
@@ -40,4 +40,12 @@ it('counts only the kinds that stay as unread', () => {
       passwords: true,
     })
   ).toBe(1);
+});
+
+it('reads a filter saved before its kinds were left out', () => {
+  const saved = (...categories: string[]) =>
+    parseInboxFilters(JSON.stringify({ categories })).categories;
+  expect(saved('email')).toBe('all');
+  expect(saved('email', 'tasks')).toEqual(['tasks']);
+  expect(saved()).toEqual([]);
 });
