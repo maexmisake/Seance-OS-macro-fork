@@ -19,6 +19,7 @@ LOCAL = ROOT / "tooling/xtask/crates/xtask_local/src/local"
 # Left out on purpose.
 SKIPPED_ROUTES = {
     "/i": "sends usage tracking to outside companies",
+    "/lexical": "the services ask lexical-service directly, and the app never does",
 }
 SKIPPED_SETTINGS = {
     "RUST_MIN_STACK": "only unoptimized builds need it",

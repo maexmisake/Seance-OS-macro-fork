@@ -33,10 +33,10 @@ http://localhost, http://127.0.0.1 {
 	# %41, because `query` lets a malformed address pass and the queues don't mind.
 	@order `path('/mailpit/proxy*') || (path('/local-storage/*', '/static-file/*') && {query}.matches('Action=|%([46][1-9A-Fa-f]|[57][0-9Aa])'))`
 	error @order 403
-	# Macro's pages for trying out these routes load their program from the internet.
+	# Macro's page for trying out this route loads its program from the internet.
 	@tryout {
 		method GET
-		path */soup/graphql /lexical/
+		path */soup/graphql
 	}
 	error @tryout 404
 
@@ -109,9 +109,6 @@ http://localhost, http://127.0.0.1 {
 	handle @harness {
 		reverse_proxy agent-harness-service:8080
 	}
-	handle_path /lexical/* {
-		reverse_proxy lexical-service:8096
-	}
 	handle_path /ai-editing/* {
 		reverse_proxy ai-editing-worker:8933
 	}
@@ -172,15 +169,5 @@ http://localhost, http://127.0.0.1 {
 		respond "Google sign-in is not set up here. Go back and sign in with your email address instead." 501
 	}
 
-	respond 404
-}
-
-# What the other containers call it. Someone in the same network could give this
-# short name to this computer, so it answers the one question they have.
-http://web {
-	handle /sync/health {
-		rewrite /health
-		reverse_proxy sync-service:8787
-	}
 	respond 404
 }
