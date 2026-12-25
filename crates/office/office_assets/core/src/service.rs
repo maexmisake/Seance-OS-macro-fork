@@ -345,6 +345,9 @@ pub fn extract_package_binaries(
 ) -> Result<Vec<ExtractedPackageBinary>, OfficeAssetError> {
     let package = OpcPackage::open(package_bytes)?;
     let max_asset = policy.max_asset_bytes() as u64;
+    // What the Word and PowerPoint engines call an entry without a type. Healthy files hold some,
+    // such as the leftovers of Office's quick saves (`[trash]/`) or a Mac's `.DS_Store`.
+    let untyped = ContentType::parse("application/octet-stream").map_err(OpcError::from)?;
     let mut items = Vec::new();
 
     for path in package.part_paths() {
@@ -360,9 +363,7 @@ pub fn extract_package_binaries(
             continue;
         }
 
-        let content_type = package
-            .content_type_of(path)
-            .ok_or_else(|| OpcError::MissingContentType(path.clone()))?;
+        let content_type = package.content_type_of(path).unwrap_or(&untyped);
 
         if is_binary_part(path, content_type, raw_bytes.as_ref()) {
             let byte_len = raw_bytes.len() as u64;

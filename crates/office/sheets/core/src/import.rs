@@ -248,9 +248,14 @@ pub fn import_xlsx(
             }
         }
 
-        let ct = package
-            .content_type_of(path)
-            .ok_or_else(|| OpcError::MissingContentType(path.clone()))?;
+        let Some(ct) = package.content_type_of(path) else {
+            // Without a type, and outside the workbook's own folder, it is no part of the workbook:
+            // the leftovers of Office's quick saves (`[trash]/`), say, or a Mac's `.DS_Store`.
+            if !key.starts_with("/xl/") {
+                continue;
+            }
+            return Err(OpcError::MissingContentType(path.clone()).into());
+        };
 
         if is_inline_xml_part(path, ct) {
             let raw_bytes = package.read_part(path)?.into_owned();

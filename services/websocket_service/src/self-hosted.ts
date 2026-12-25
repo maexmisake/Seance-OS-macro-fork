@@ -89,7 +89,7 @@ async function open({ id, owner, version, job }: WordUpload) {
   );
 
   let result: object = { error: false, data: { converted: true } };
-  // It says 400 when the fault is in the file. Every other failure can pass.
+  // It says 400 when the fault is in the file. Every other failure but 413 can pass.
   if (opened.status === 400) {
     const failure = whyUnreadable(file);
     await sql`

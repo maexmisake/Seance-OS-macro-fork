@@ -508,6 +508,31 @@ fn asset_integrity_fault_injection_blocks_corrupted_or_missing_blobs() {
 }
 
 #[test]
+fn a_file_that_cannot_be_read_is_malformed_rather_than_corrupt_state() {
+    let xmlns = r#"xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main""#;
+    for (part, broken) in [
+        ("/word/document.xml", format!("<w:document {xmlns}/>")),
+        (
+            "/word/_rels/document.xml.rels",
+            r#"<Relationships><Relationship Id="rId1" Target="a&b"/></Relationships>"#.to_owned(),
+        ),
+    ] {
+        let mut pkg = OpcPackage::open(&synthetic_word_docx()).expect("open");
+        pkg.write_part(
+            PartPath::parse(part).expect("valid"),
+            broken.into_bytes(),
+            None,
+        )
+        .expect("write");
+        let result = WordEngine.import(&pkg.save().expect("save"), &mut FakeAssetStore::new());
+        assert!(
+            matches!(result, Err(WordError::Xml { .. })),
+            "{part}: {result:?}"
+        );
+    }
+}
+
+#[test]
 fn three_peer_concurrent_character_typing_and_structural_edits_converge() {
     let bytes = synthetic_word_docx();
     let b1 = BlockId::parse("b1").expect("valid");

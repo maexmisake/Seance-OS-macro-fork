@@ -678,6 +678,36 @@ fn asset_store_fault_injection_surfaces_hash_mismatch_and_not_found() {
 }
 
 #[test]
+fn leftovers_without_a_content_type_do_not_refuse_the_workbook() {
+    let with_entry = |name: &str| {
+        let mut pkg = OpcPackage::open(&synthetic_workbook_xlsx()).expect("open");
+        pkg.write_part(PartPath::parse(name).expect("valid"), vec![1, 2, 3], None)
+            .expect("write");
+        pkg.save().expect("save")
+    };
+    let engine = SheetsEngine::new();
+
+    for leftover in ["/[trash]/0000.dat", "/.DS_Store"] {
+        let mut assets = FakeAssetStore::new();
+        let doc = engine
+            .import(&with_entry(leftover), &mut assets)
+            .expect("a healthy workbook");
+        let exported = engine.export(&doc, &assets).expect("export");
+        let exported = OpcPackage::open(&exported).expect("open");
+        assert!(!exported.has_part(&PartPath::parse(leftover).expect("valid")));
+    }
+
+    // One in the workbook's own folder may be a picture the workbook shows.
+    assert!(matches!(
+        engine.import(
+            &with_entry("/xl/media/image9.odd"),
+            &mut FakeAssetStore::new()
+        ),
+        Err(SheetsError::Opc(OpcError::MissingContentType(_)))
+    ));
+}
+
+#[test]
 fn rejects_non_workbook_package_with_not_workbook_error() {
     let mut pkg = OpcPackage::new();
     let doc_path = PartPath::parse("/word/document.xml").expect("valid");
