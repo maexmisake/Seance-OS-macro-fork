@@ -43,13 +43,21 @@ export function TasksSettings() {
       },
     });
     try {
-      await operation.run(() =>
-        save.mutateAsync({
+      await operation.run(async () => {
+        // Without teams there is one switch, so it sets both rules: tasks made
+        // before the workspace follow the personal one.
+        if (policy.scope === 'team' && !hasFeature('teams')) {
+          await save.mutateAsync({
+            scope: 'personal',
+            prevent_completing_blocked_tasks: enabled,
+          });
+        }
+        await save.mutateAsync({
           scope: policy.scope,
           team_id: policy.team_id,
           prevent_completing_blocked_tasks: enabled,
-        })
-      );
+        });
+      });
     } catch (error) {
       operation.finish('error');
       throw error;
@@ -72,8 +80,8 @@ export function TasksSettings() {
                   <MobileTaskStatusSettings team={current().team} />
                 </Show>
               </Show>
-              {/* Without teams, every task is in the private one: only its
-                  rule counts, and it needs no name. */}
+              {/* Without teams, the workspace's switch sets this rule too, and
+                  needs no name. */}
               <Show when={hasFeature('teams') || !current().team}>
                 <SettingsSection
                   title={
