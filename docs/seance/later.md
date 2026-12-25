@@ -11,7 +11,7 @@ Macro runs these in its cloud, and its own local setup leaves them out too.
 | What you notice | What is missing |
 | --- | --- |
 | "Upload folder" is not offered. Files upload, several at once too | Something that unpacks it: `services/upload_extractor_lambda_trigger_service` and `services/upload_extractor_service`. Smallest fix: one local worker that reads a queue, as the upload finalizer has, fed by the bucket `bulk-upload-staging`. Then take `folder-upload` out of `VITE_SEANCE_OFF` |
-| Old Word, Excel and PowerPoint files (`.doc`, `.xls`, `.ppt`) can be downloaded but not opened. Importing an `.xls` into a spreadsheet advises "Edit in Macro", which fails for the same reason | `services/convert_service`, which needs LibreOffice. Its requests already wait on `convert-service-queue`. For search to read the PDFs it makes, let `announce_content` in `services/document_upload_finalizer_service/src/inbound/local_sqs.rs` pass them on |
+| Old Word, Excel and PowerPoint files (`.doc`, `.xls`, `.ppt`) can be downloaded but not opened. Importing an `.xls` into a spreadsheet advises "Edit in Macro", which fails for the same reason | `services/convert_service`, which needs LibreOffice. Its requests already wait on `convert-service-queue` |
 | A PDF downloads without the marks made on it | The service behind the `pdf_export` job, which is not in Macro's repository |
 | Trash never empties itself (Macro deletes after 30 days) | `services/deleted_item_poller_service`, every 4 hours. Old notifications also stay: `infra/stacks/notification-service/retention.ts`, hourly |
 | No reminders. Only an email can have one, so this waits for Email | `{"operation":"sweep"}` on `reminder-dispatch-queue` once a minute. Calendar needs the same on `calendar-reminder-dispatch-queue` |
@@ -21,11 +21,8 @@ Macro runs these in its cloud, and its own local setup leaves them out too.
 ## V1, still rough
 
 - Nothing measures or limits storage. A full disk comes without a warning.
-- A healthy Word file with a stray extra entry is called damaged, such as
-  `[trash]/0000.dat` from SharePoint, or `.DS_Store` when a Mac packed it again. It can
-  still be downloaded. Macro's reader stops at an entry without a content type;
-  skipping it is worth trying (`extract_package_binaries` in
-  `crates/office/office_assets/core/src/service.rs`).
+- An Excel file that nothing can read, such as one with a password, only says that
+  something went wrong and to try again. A Word file says why.
 - People cannot be found in the command palette: opening one opens a direct message,
   and those belong to channels.
 - GIF search is off with the other outside companies: it sent what you typed to one,
@@ -168,6 +165,9 @@ Macro runs these in its cloud, and its own local setup leaves them out too.
 - Its local setup never finishes setting a channel picture. Nothing announces the
   files that reach `static-file-storage`, and the services read the setting
   `STATIC_FILE_SERVICE_S3_EVENT_QUEUE_URL` only with `OVERRIDE_` in front.
+- An uploaded Excel file could not be opened. The app waited for its location to name
+  the sync service, and it names the stored file for good. Fixed here, in
+  `block-spreadsheet/definition.ts`.
 - With its local setup, Home's list takes seconds once there are about a hundred items:
   the database there lacks `jit = off`, which its cloud has. Set here.
 - With its local setup, "Make a copy" of an uploaded file made an empty one, and
