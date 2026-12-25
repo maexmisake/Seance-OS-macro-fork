@@ -70,8 +70,9 @@ Macro runs these in its cloud, and its own local setup leaves them out too.
   ending of their email address either (`email_code_signup.rs`,
   `create_user_webhook.rs`).
 - **Channels:** an account from before milestone 3 still has a starred chat with Macro's
-  support staff, and an unread message in it. Remove that chat then. Its people are kept
-  out of every list by `queries/contacts/directory-list.ts`.
+  support staff, and an unread message in it. Remove that chat then. Its people are
+  still contacts of that account; `queries/contacts/directory-list.ts` keeps them out of
+  what the app suggests, after "@" for example.
 - **MCP server, Machines, Downloads and Scheduling:** what they show still names Macro's
   own servers. Put this installation's address there first (`mcpConstants.ts`,
   `runtime-setup-prompt.ts`, `desktop-downloads.ts`, `mentionHandlers.ts`,
@@ -135,8 +136,8 @@ Macro runs these in its cloud, and its own local setup leaves them out too.
   `agent-harness-service`. Without one of them it stops halfway: the sign-in is gone,
   the rest stays, and nothing tries again. Take those steps out first
   (`delete_user_data` in `services/authentication_service/src/service/user/delete_user.rs`).
-  If it did happen: signing up again with the same address and deleting once more
-  finishes it.
+  If it did happen: start both, sign up again with the same address and delete once
+  more. That finishes it.
 - `event-stream-service` is probably one more: it tells webhooks, MCP and other programs
   what happens. With it stopped, every page and making every kind of item still worked.
 - `code-execution-service` runs code written by AI and is the only container with

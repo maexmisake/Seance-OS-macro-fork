@@ -70,7 +70,7 @@ http://localhost, http://127.0.0.1 {
 		route {
 			try_files {path} /index.html
 			# Without this the browser may open its copy of the old app for days after an
-			# update. Everything else has a new name when its content is new.
+			# update. The program files have a new name when their content is new.
 			@page path *.html
 			header @page Cache-Control no-cache
 			file_server
