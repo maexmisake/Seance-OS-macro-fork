@@ -13,10 +13,6 @@ let written: { text: string; values: unknown[] }[] = [];
 /** What document storage answers, and what it was asked. */
 let status = 200;
 let opened: { url: string; init: RequestInit }[] = [];
-/** What the sync service answers when asked how it is. */
-let sync = 200;
-/** What that turns to while a file is being opened. */
-let turnsTo: number | undefined;
 /** What the app hears about its jobs. */
 let heard: object[] = [];
 
@@ -29,11 +25,6 @@ async function second() {
   const round = new Promise<void>((resolve) => (slept = resolve));
   wake();
   await round;
-}
-
-/** As many rounds as it takes until a file is tried again. */
-async function nextTry() {
-  for (const tries = opened.length; opened.length === tries; ) await second();
 }
 
 const topics = new Set<string>();
@@ -107,11 +98,7 @@ Object.assign(process.env, {
   },
 };
 globalThis.fetch = (async (url: string, init: RequestInit) => {
-  if (url === "http://web/sync/health") {
-    return new Response(null, { status: sync });
-  }
   opened.push({ url, init });
-  sync = turnsTo ?? sync;
   return new Response(null, { status });
 }) as typeof fetch;
 
@@ -129,8 +116,6 @@ beforeEach(() => {
   written = [];
   status = 200;
   opened = [];
-  sync = 200;
-  turnsTo = undefined;
   heard = [];
 });
 
@@ -197,10 +182,11 @@ test("opens a Word file once its upload has arrived", async () => {
 
 test("says why a file cannot be opened", async () => {
   status = 400;
-  waiting = [upload("broken", WORD), upload("picture", Buffer.from("GIF89a"))];
-  await second();
-  status = 500;
-  waiting = [upload("locked", Buffer.from("EncryptedPackage", "utf16le"))];
+  waiting = [
+    upload("broken", WORD),
+    upload("picture", Buffer.from("GIF89a")),
+    upload("locked", Buffer.from("EncryptedPackage", "utf16le")),
+  ];
   await second();
 
   assert.deepEqual(
@@ -228,26 +214,13 @@ test("keeps a file that failed, and tries it less and less often", async () => {
   assert.match(opened.at(-1)!.url, /next/);
   assert.ok(!files.has(`docx-upload/${OWNER}/next/7.docx`));
 
-  // Without the sync service every file fails, however long that takes.
+  // However long a service is away, the file is not to blame, and opens within
+  // minutes of its return.
   status = 500;
-  sync = 502;
   waiting = waiting.slice(0, 1);
-  for (let i = 0; i < 1024; i++) await second();
+  for (let i = 0; i < 4096; i++) await second();
   assert.equal(written.length, 0);
-  assert.ok(files.has(`docx-upload/${OWNER}/fails/7.docx`));
-
-  // Nor is it the file's fault when the service comes or goes during the try.
-  for ([sync, turnsTo] of [
-    [502, 200],
-    [200, 502],
-  ]) {
-    await nextTry();
-    assert.equal(written.length, 0);
-  }
-
-  // With it, and minutes later, it is the file.
-  [sync, turnsTo] = [200, 200];
-  await nextTry();
-  assert.deepEqual(written.at(-1)!.values, ["damaged", "fails"]);
+  status = 200;
+  for (let i = 0; i < 256; i++) await second();
   assert.ok(!files.has(`docx-upload/${OWNER}/fails/7.docx`));
 });

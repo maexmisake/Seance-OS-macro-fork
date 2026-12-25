@@ -69,23 +69,13 @@ function whyUnreadable(file: Buffer) {
   return isZip && file.includes("word/") ? "damaged" : "not_word_document";
 }
 
-/** Through the app's address, the only way from here to the sync service. */
-const syncIsUp = () =>
-  fetch("http://web/sync/health").then(
-    ({ ok }) => ok,
-    () => false,
-  );
-
 /** Has document storage open one upload. False while it is still on its way. */
-async function open({ id, owner, version, job }: WordUpload, missed: number) {
+async function open({ id, owner, version, job }: WordUpload) {
   const upload = uploads.file(`${owner}/${id}/${version}.docx`);
   if (!(await upload.exists())) return false;
 
   const file = Buffer.from(await upload.arrayBuffer());
   await documents.write(`${owner}/${id}/original.docx`, file);
-  // After some minutes it is the file, unless the sync service is away: then no
-  // file opens. Asked before and after the try, as it may come or go during it.
-  const lastTry = missed > 7 && (await syncIsUp());
   const opened = await fetch(
     `${env.OVERRIDE_DOCUMENT_STORAGE_SERVICE_URL}/documents/${id}/office/open`,
     {
@@ -99,14 +89,9 @@ async function open({ id, owner, version, job }: WordUpload, missed: number) {
   );
 
   let result: object = { error: false, data: { converted: true } };
-  const failure = whyUnreadable(file);
-  // A 500 can pass, but not for a file that is no Word document at all: a
-  // password-protected one gets that answer too.
-  if (
-    opened.status === 400 ||
-    (opened.status === 500 &&
-      (failure !== "damaged" || (lastTry && (await syncIsUp()))))
-  ) {
+  // It says 400 when the fault is in the file. Every other failure can pass.
+  if (opened.status === 400) {
+    const failure = whyUnreadable(file);
     await sql`
       UPDATE "Document"
       SET "uploaded" = false, "contentState" = 'failed', "contentLocation" = NULL,
@@ -132,7 +117,7 @@ for (const { key } of (await uploads.list()).contents ?? []) {
   if (!waits) await uploads.delete(key);
 }
 
-/** Tries that came too early or failed, by document. Each doubles its wait. */
+/** Tries that came too early or failed, by document. Each doubles its wait, up to four minutes. */
 const misses = new Map<string, number>();
 
 // Asks the database rather than waiting for a message, so an upload that a
@@ -146,9 +131,9 @@ for (let second = 0; ; second++) {
     WHERE d."fileType" = 'docx' AND d."contentState" = 'pending' AND d."deletedAt" IS NULL`;
   for (const upload of waiting) {
     const missed = misses.get(upload.id) ?? 0;
-    if (second % 2 ** missed) continue;
+    if (second % 2 ** Math.min(missed, 8)) continue;
     try {
-      if (await open(upload, missed)) misses.delete(upload.id);
+      if (await open(upload)) misses.delete(upload.id);
       else misses.set(upload.id, missed + 1);
     } catch (error) {
       console.error(`Word file ${upload.id} could not be opened yet:`, error);
