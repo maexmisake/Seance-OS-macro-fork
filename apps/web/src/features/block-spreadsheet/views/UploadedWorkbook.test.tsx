@@ -1,3 +1,4 @@
+import { documentMetadataQueryOptions } from '@queries/storage/document-metadata';
 import {
   cleanup,
   fireEvent,
@@ -30,6 +31,7 @@ vi.mock('@core/block', () => ({ useBlockId: () => 'original-upload' }));
 vi.mock('@core/signal/load', async () => {
   const { getOwner } = await import('solid-js');
   const metadata = () => ({
+    documentId: 'original-upload',
     documentVersionId: 7,
     fileType: mocks.fileType,
     projectId: 'folder',
@@ -222,6 +224,19 @@ it('keeps the source preview and retries the same copy after a failed durable sa
   expect(mocks.create).toHaveBeenCalledOnce();
   // Someone else's file: not in their folder.
   expect(mocks.create.mock.calls[0][0].projectId).toBeUndefined();
+});
+it('puts the copy in the folder the file was moved to while it was open', async () => {
+  mount();
+  const edit = await screen.findByRole('button', { name: 'Edit in Macro' });
+  clients[0].setQueryData(
+    documentMetadataQueryOptions('original-upload').queryKey,
+    (metadata) => metadata && { ...metadata, projectId: 'new-folder' }
+  );
+  // The cache tells its readers a moment later.
+  await new Promise((resolve) => setTimeout(resolve));
+  fireEvent.click(edit);
+  await waitFor(() => expect(mocks.create).toHaveBeenCalledOnce());
+  expect(mocks.create.mock.calls[0][0].projectId).toBe('new-folder');
 });
 it('shows import failures without offering conversion, and allows retry', async () => {
   mocks.load.mockRejectedValueOnce(new Error('Unsupported workbook'));

@@ -10,6 +10,7 @@ import { useBlockDocumentName } from '@core/util/currentBlockDocumentName';
 import { fireAndForget } from '@core/util/fireAndForget';
 import { downloadFile } from '@filesystem/download';
 import { storedDocumentDownloadSource } from '@queries/storage/document-download';
+import { useLiveDocumentMetadata } from '@queries/storage/document-metadata';
 import { createQuery } from '@tanstack/solid-query';
 import { Button } from '@ui';
 import {
@@ -176,13 +177,15 @@ function UploadedWorkbookPreview(
   const panel = useSplitPanelOrThrow();
   const owned = useIsDocumentOwner();
   // Taken here: in a click handler the signal no longer knows its block.
-  const metadata = blockMetadataSignal.get;
+  const loaded = blockMetadataSignal.get;
+  // Follows the file when it is moved to another folder while it is open.
+  const metadata = useLiveDocumentMetadata(() => loaded()!);
   const name = useBlockDocumentName('Imported spreadsheet');
   const source = props.source;
   const store = {
     ...createSpreadsheetStore({ source, canEdit: () => false }),
     // An Excel file is downloaded as it was uploaded, not written anew.
-    isOfficeWorkbook: () => metadata()?.fileType?.toLowerCase() !== 'csv',
+    isOfficeWorkbook: () => metadata().fileType?.toLowerCase() !== 'csv',
   };
   const actions = createDraftActions({
     snapshot: () => source.doc()?.export({ mode: 'snapshot' }),
@@ -191,7 +194,7 @@ function UploadedWorkbookPreview(
       createSpreadsheetDocument({
         title: name(),
         // Next to the file, unless its folder belongs to someone else.
-        projectId: (owned() && metadata()?.projectId) || undefined,
+        projectId: (owned() && metadata().projectId) || undefined,
         source: 'spreadsheet-upload',
       }),
     saveDocument: saveSpreadsheetDraft,
