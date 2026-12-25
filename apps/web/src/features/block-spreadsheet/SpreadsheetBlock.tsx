@@ -237,12 +237,13 @@ function SpreadsheetBlockContent(props: { share?: string }) {
                               fileType: blockMetadataSignal.get()?.fileType,
                             }
                           );
-                          await downloadFile(
+                          const { saved } = await downloadFile(
                             new Blob([exported.bytes.slice().buffer], {
                               type: exported.mimeType,
                             }),
                             exported.filename
                           );
+                          return saved;
                         }}
                         onExportXlsx={(bytes) =>
                           downloadFile(

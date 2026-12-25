@@ -243,10 +243,7 @@ function UploadedWorkbookPreview(
         store={store}
         name={name()}
         onDownloadReady={props.onDownloadReady}
-        onExportOffice={async () => {
-          if (!(await downloadStored(id)))
-            throw new Error('Unable to export this workbook.');
-        }}
+        onExportOffice={() => downloadStored(id)}
         onExportXlsx={(bytes) =>
           downloadFile(
             new Blob([bytes.slice().buffer], {

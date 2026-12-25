@@ -127,7 +127,7 @@ export function SpreadsheetEditor(props: {
   onExport: (content: string) => void;
   onExportXlsx: (bytes: Uint8Array) => void;
   /** Full-parity backend export for live `.xlsx`/`.xlsm` (`sheets_core`) workbooks. */
-  onExportOffice?: (signal: AbortSignal) => Promise<void>;
+  onExportOffice?: (signal: AbortSignal) => Promise<boolean>;
   /**
    * Hands the toolbar's downloads to actions outside it, such as the file
    * menu. The function returns false while the sheet can't be exported yet.

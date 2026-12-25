@@ -24,7 +24,6 @@ const mocks = vi.hoisted(() => ({
   downloadStored: vi.fn(),
   owned: vi.fn(),
   fileType: 'xlsx',
-  exported: Promise.resolve(),
 }));
 vi.mock('@core/block', () => ({ useBlockId: () => 'original-upload' }));
 // Like the real signal, it has a getter only while the view is being set up or
@@ -90,7 +89,7 @@ vi.mock('@ui', () => ({
 vi.mock('./SpreadsheetEditor', () => ({
   SpreadsheetEditor: (props: {
     store: SpreadsheetStore;
-    onExportOffice: () => Promise<void>;
+    onExportOffice: () => void;
     onExportXlsx: (bytes: Uint8Array) => void;
   }) => (
     <div>
@@ -100,11 +99,11 @@ vi.mock('./SpreadsheetEditor', () => ({
       </button>
       <button
         type="button"
-        onClick={() => {
-          if (props.store.isOfficeWorkbook())
-            mocks.exported = props.onExportOffice();
-          else props.onExportXlsx(new Uint8Array([1]));
-        }}
+        onClick={() =>
+          props.store.isOfficeWorkbook()
+            ? props.onExportOffice()
+            : props.onExportXlsx(new Uint8Array([1]))
+        }
       >
         Download as Excel
       </button>
@@ -150,7 +149,7 @@ beforeEach(() => {
   mocks.load.mockResolvedValue(imported);
   mocks.create.mockResolvedValue('native-copy');
   mocks.save.mockResolvedValue(undefined);
-  mocks.downloadStored.mockResolvedValue(true);
+  mocks.downloadStored.mockResolvedValue(undefined);
   mocks.owned.mockReturnValue(true);
   mocks.fileType = 'xlsx';
 });
@@ -265,11 +264,6 @@ it('downloads an Excel file as it was uploaded, even one that cannot be read', a
   );
   expect(mocks.downloadStored).toHaveBeenCalledTimes(2);
   expect(mocks.download).not.toHaveBeenCalled();
-  await mocks.exported;
-  // The editor then says so, instead of "downloaded".
-  mocks.downloadStored.mockResolvedValueOnce(false);
-  fireEvent.click(screen.getByRole('button', { name: 'Download as Excel' }));
-  await expect(mocks.exported).rejects.toThrow('Unable to export');
 });
 it('makes an Excel file from an uploaded CSV file', async () => {
   mocks.fileType = 'csv';

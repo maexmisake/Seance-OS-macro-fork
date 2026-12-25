@@ -15,7 +15,8 @@ export function createWorkbookActions(options: {
   commit: () => void;
   onExport: (bytes: Uint8Array) => void;
   /** Full-parity backend export for live `.xlsx`/`.xlsm` (`sheets_core`) workbooks. */
-  onExportOffice?: (signal: AbortSignal) => Promise<void>;
+  /** Resolves to whether the file was handed over. */
+  onExportOffice?: (signal: AbortSignal) => Promise<boolean>;
 }) {
   const [busy, setBusy] = createSignal('');
   const [notice, setNotice] = createSignal('');
@@ -176,9 +177,9 @@ export function createWorkbookActions(options: {
     setNotice('');
     try {
       if (useOfficeExport && options.onExportOffice) {
-        await options.onExportOffice(current.signal);
-        if (current.signal.aborted) return;
-        setNotice('Excel workbook downloaded');
+        const saved = await options.onExportOffice(current.signal);
+        if (saved && !current.signal.aborted)
+          setNotice('Excel workbook downloaded');
         return;
       }
       const workbook = options.store.workbook();

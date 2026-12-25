@@ -403,8 +403,9 @@ export type FileDownloadController = ReturnType<typeof createFileDownload>;
  * for an action with no control to bind it to. The controller cancels its
  * transfer when its owner is disposed, and choosing a menu item disposes the
  * menu it sits in. Resolves once the file is handed off or its failure is
- * reported, to whether it worked; a file that is ready only after the tap's activation expired
- * stays prepared until its ready notice, which carries the action, closes.
+ * reported, to whether it was handed off; a file that is ready only after the
+ * tap's activation expired stays prepared until its ready notice, which carries
+ * the action, closes.
  */
 export async function startFileDownload(source: DownloadSource) {
   return createRoot(async (dispose) => {
@@ -413,7 +414,8 @@ export async function startFileDownload(source: DownloadSource) {
     });
     try {
       await download.start();
-      return download.phase() !== 'error';
+      // A file that was not handed off leaves it at 'ready' or 'error'.
+      return download.phase() === 'idle';
     } finally {
       if (!download.readyNoticeOpen()) dispose();
     }

@@ -271,7 +271,9 @@ describe('file download lifecycle', () => {
     mocks.custom.mockReturnValue(7);
     const load = vi.fn(async () => ok({ blob: new Blob(['report']) }));
 
-    await startFileDownload({ id: 'attachment', name: 'report.pdf', load });
+    expect(
+      await startFileDownload({ id: 'attachment', name: 'report.pdf', load })
+    ).toBe(false);
 
     expect(share).not.toHaveBeenCalled();
     const [config, options] = mocks.custom.mock.calls[0];
@@ -296,17 +298,24 @@ describe('file download lifecycle', () => {
     expect(load).toHaveBeenCalledTimes(1);
   });
 
-  it('tells an action without a control whether the download worked', async () => {
-    const download = (load: DownloadSource['load']) =>
-      startFileDownload({ id: 'attachment', name: 'report.pdf', load });
-    expect(await download(async () => ok({ blob: new Blob(['report']) }))).toBe(
-      true
+  it('tells an action without a control whether the file was handed off', async () => {
+    const load = vi.fn<DownloadSource['load']>(async () =>
+      ok({ blob: new Blob(['report']) })
     );
-    expect(
-      await download(async () =>
-        err([{ code: 'NETWORK_ERROR', message: 'offline' }])
-      )
-    ).toBe(false);
+    const download = () =>
+      startFileDownload({ id: 'attachment', name: 'report.pdf', load });
+    expect(await download()).toBe(true);
+    mocks.save.mockResolvedValueOnce({ saved: false });
+    expect(await download()).toBe(false);
+    mocks.save.mockRejectedValueOnce(new Error('disk full'));
+    expect(await download()).toBe(false);
+    load.mockResolvedValueOnce(
+      err([{ code: 'NETWORK_ERROR', message: 'offline' }])
+    );
+    expect(await download()).toBe(false);
+    mocks.platform = 'android';
+    mocks.android.mockResolvedValueOnce({ canceled: true });
+    expect(await download()).toBe(false);
   });
 
   it('allows retry after a network failure', async () => {
