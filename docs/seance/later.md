@@ -45,6 +45,7 @@ Macro runs these in its cloud, and its own local setup leaves them out too.
 - A database's board leaves out records that have nothing in the column it is grouped
   by, such as one without a status. Macro means it that way. The table shows them all.
 - After "@", a project is offered twice: as itself and as its folder.
+- Sound files have no player. They can only be downloaded.
 - A phone has a bell but no Home button in its bottom bar. There is room for one
   (`components/app/mobile/mobile-dock-views.ts`).
 - In the 20 languages besides English, a few texts still call an item shared or
@@ -76,8 +77,12 @@ Macro runs these in its cloud, and its own local setup leaves them out too.
   taken out of `services.env`.
 - **WhatsApp, automatic tagging and AI suggestions:** a word less in `VITE_SEANCE_OFF`
   is not enough. WhatsApp also needs `enable-whatsapp-linked`, at `/flagpig/`. Tagging is
-  the routine "Tag new email", which comes with `automations` and `email`. Suggestions
-  need `enable-suggestions` and `enable-routine-suggestions` out of `FLAGPIG_OFF`.
+  two routines: "Tag new documents" comes with `automations`, "Tag new email" needs
+  `email` as well. Suggestions need `enable-suggestions` and `enable-routine-suggestions`
+  out of `FLAGPIG_OFF`.
+- **Calls:** they need a call server (LiveKit), and none runs here. Point the `LIVEKIT_`
+  lines in `services.env` at one, and take out the `RUST_LOG` line below them, which
+  hides some of its errors.
 - **Agents and invitations:** whoever signs up with an address ending in `@macro.com`
   counts as Macro's staff and may do more (`is_macro_staff`).
 - **Agents that run code:** `code-execution-service` shares a network with `web`, and
@@ -135,13 +140,13 @@ Macro runs these in its cloud, and its own local setup leaves them out too.
   `/auth/oauth/passwordless/` would stop it.
 - The sign-in cookies also go along when another website asks for something
   (`SameSite=None`, because of `ENVIRONMENT=local`; Macro's cloud uses `Strict`:
-  `services/authentication_service/src/api/utils.rs`). Today only the front door stops
-  such a request.
+  `services/authentication_service/src/api/utils.rs`). The front door refuses such a
+  request only when it names its page. A picture or a link on another website names none.
 - It is plain HTTP on this computer. Safari does not accept the sign-in cookies
   that way, and any other device needs HTTPS.
-- Seance answers only as `localhost` and `127.0.0.1`, and only its own pages. A name on
-  the network, HTTPS and the desktop app each have to be let in at the top of the
-  `Caddyfile`.
+- Seance answers only as `localhost` and `127.0.0.1`, and refuses requests that name
+  another page. A name on the network, HTTPS and the desktop app each have to be let in
+  at the top of the `Caddyfile`.
 - The sign-in server learns Seance's address on the very first start only. If
   `SEANCE_PORT` changes later, signing in by email still works; signing in through
   another company, or connecting an AI client, will not until its list of return
@@ -160,9 +165,13 @@ Macro runs these in its cloud, and its own local setup leaves them out too.
   can be restored.
 - "My Drive" in a project's Location section opened a page that no longer exists,
   and the whole app showed an error. Fixed here, in `project-location-picker.tsx`.
+- "Open original" on a picture just put into a document does nothing until you open the
+  document again. Until then it is shown from the browser's memory.
 - Its local setup never finishes setting a channel picture. Nothing announces the
   files that reach `static-file-storage`, and the services read the setting
   `STATIC_FILE_SERVICE_S3_EVENT_QUEUE_URL` only with `OVERRIDE_` in front.
+- With its local setup, Home's list takes seconds once there are about a hundred items:
+  the database there lacks `jit = off`, which its cloud has. Set here.
 - With its local setup, "Make a copy" of an uploaded file made an empty one, and
   copied or downloaded Markdown linked to Macro's development site. Both are fixed here.
 - A Word file that cannot be opened (password, damaged) could not be downloaded
