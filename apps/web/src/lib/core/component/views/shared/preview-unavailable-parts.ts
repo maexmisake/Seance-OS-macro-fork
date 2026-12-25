@@ -5,6 +5,7 @@ import type { BlockAlias, BlockName } from '@core/block';
 import { getPermissions } from '@core/component/SharePermissions';
 import { getShareDrawerRecipientInput } from '@core/component/TopBar/ShareButton';
 import { useShareModal } from '@core/component/TopBar/shareModal';
+import { hasFeature } from '@core/constant/seanceScope';
 import IconShared from '@icon/share.svg';
 import { queryReadyGate } from '@queries/gate';
 import { useItemRawName } from '@queries/preview';
@@ -54,6 +55,7 @@ export function usePreviewUnavailableHeader(props: {
     group: 'sharing',
     label: () => t('entityActions.share'),
     icon: IconShared,
+    condition: () => hasFeature('sharing'),
     action: openShare,
     focusTarget: getShareDrawerRecipientInput,
   };

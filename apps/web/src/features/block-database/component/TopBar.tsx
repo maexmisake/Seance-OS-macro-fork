@@ -10,6 +10,7 @@ import {
 } from '@components/app/split-layout/components/SplitLabel';
 import { BlockLiveIndicators } from '@core/component/LiveIndicators';
 import { ShareTrigger } from '@core/component/TopBar/ShareButton';
+import { hasFeature } from '@core/constant/seanceScope';
 import SparkleIcon from '@icon/system/regular/sparkle.svg';
 import { ButtonGroup } from '@ui';
 import { Skeleton } from '@ui/components/Skeleton';
@@ -103,22 +104,24 @@ export function TopBar(props: DatabaseHeaderProps) {
       <SplitHeaderRight>
         <SplitPermissionsBadge />
       </SplitHeaderRight>
-      <SplitHeaderRight>
-        <HeaderActionGroup label="Database actions">
-          <ButtonGroup.Button
-            variant="ghost"
-            size="sm"
-            class="gap-1.5"
-            disabled={props.openingChat || !props.detail}
-            aria-label="Database AI"
-            aria-busy={props.openingChat}
-            onClick={props.onOpenChat}
-          >
-            <SparkleIcon class="size-4" />
-            <span>AI</span>
-          </ButtonGroup.Button>
-        </HeaderActionGroup>
-      </SplitHeaderRight>
+      <Show when={hasFeature('agents')}>
+        <SplitHeaderRight>
+          <HeaderActionGroup label="Database actions">
+            <ButtonGroup.Button
+              variant="ghost"
+              size="sm"
+              class="gap-1.5"
+              disabled={props.openingChat || !props.detail}
+              aria-label="Database AI"
+              aria-busy={props.openingChat}
+              onClick={props.onOpenChat}
+            >
+              <SparkleIcon class="size-4" />
+              <span>AI</span>
+            </ButtonGroup.Button>
+          </HeaderActionGroup>
+        </SplitHeaderRight>
+      </Show>
     </>
   );
 }

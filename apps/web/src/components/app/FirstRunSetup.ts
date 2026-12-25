@@ -1,6 +1,7 @@
 import { ROUTER_BASE_CONCAT } from '@app/constants/routerBase';
 import { onboardingRedirectPath } from '@app/features/onboarding/core/next-target';
 import { useSplitRouter } from '@app/lib/split-router';
+import { hasFeature } from '@core/constant/seanceScope';
 import { initAndStartEmailSync } from '@core/email-link';
 import { isNativeMobilePlatform } from '@core/mobile/isNativeMobilePlatform';
 import { fireAndForget } from '@core/util/fireAndForget';
@@ -65,7 +66,7 @@ export function useFirstRunSetup() {
       navigate('/agent-setup', { replace: true });
       return;
     }
-    if (emailInitForUserId !== data.id) {
+    if (hasFeature('email') && emailInitForUserId !== data.id) {
       emailInitForUserId = data.id;
       startFirstRunEmailSync();
     }

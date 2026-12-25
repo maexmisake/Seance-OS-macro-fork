@@ -25,6 +25,7 @@ import { buildConfig } from '@core/component/LexicalMarkdown/builder/MarkdownCon
 import { MarkdownShell } from '@core/component/LexicalMarkdown/builder/MarkdownShell';
 import type { EditorControls } from '@core/component/LexicalMarkdown/builder/types';
 import { IS_MAC } from '@core/constant/isMac';
+import { hasFeature } from '@core/constant/seanceScope';
 import { registerHotkey, useHotkeyDOMScope } from '@core/hotkey/hotkeys';
 import { TOKENS } from '@core/hotkey/tokens';
 import type { ValidHotkey } from '@core/hotkey/types';
@@ -516,12 +517,6 @@ export function SearchbarInput(
   const editor = buildConfig('chat')
     .namespace('soup-search-bar')
     .singleLine()
-    .withMentions({
-      sources: ['users'],
-      disableMentionTracking: true,
-      // `@example.com` searches for the address instead of naming someone.
-      keepsAsText: typesAnAddress,
-    })
     // A search offers people, not snippets: `;` types a semicolon.
     .withoutSnippets()
     .withHistory({ timeGap: 400 })
@@ -678,6 +673,15 @@ export function SearchbarInput(
         COMMAND_PRIORITY_HIGH
       )
     );
+  // Naming someone searches for their address, which only mail and messages have.
+  if (hasFeature('email') || hasFeature('channels')) {
+    editor.withMentions({
+      sources: ['users'],
+      disableMentionTracking: true,
+      // `@example.com` searches for the address instead of naming someone.
+      keepsAsText: typesAnAddress,
+    });
+  }
   const pickOperator = (row: SearchOperatorCompletion) => {
     if (row.kind === 'channel' && row.channel.detail) {
       props.onBind?.({ token: row.insert, channelIds: [row.channel.id] });

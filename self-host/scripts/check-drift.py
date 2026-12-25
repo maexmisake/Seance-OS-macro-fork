@@ -19,6 +19,7 @@ LOCAL = ROOT / "tooling/xtask/crates/xtask_local/src/local"
 # Left out on purpose.
 SKIPPED_ROUTES = {
     "/i": "sends usage tracking to outside companies",
+    "/lexical": "the services ask lexical-service directly, and the app never does",
 }
 SKIPPED_SETTINGS = {
     "RUST_MIN_STACK": "only unoptimized builds need it",
@@ -28,6 +29,8 @@ SKIPPED_SETTINGS = {
     "OVERRIDE_TELEMETRY_INTAKE_URL": "no tracing here",
     "SYNC_SERVICE_OTEL_EXPORTER_OTLP_ENDPOINT": "no tracing here",
 }
+# Added on purpose, as in Macro's cloud.
+OWN_QUEUES = {"notification-dlq": "takes a message that failed five times"}
 
 problems = []
 
@@ -78,7 +81,7 @@ for route in routes:
 
 # Queues, buckets, tables and keys: made by init/provision.py, and named in the
 # settings the way the services expect.
-expected = {"queues": set(), "buckets": set(), "tables": set()}
+expected = {"queues": set(OWN_QUEUES), "buckets": set(), "tables": set()}
 wanted = {}
 lists = resources[resources.index("pub const QUEUES"):]
 # Macro's list leaves out the OVERRIDE_ that this setting is only read with.

@@ -1,5 +1,6 @@
 import { t } from '@app/lib/i18n';
 import { toast } from '@core/component/Toast/Toast';
+import { hasFeature } from '@core/constant/seanceScope';
 import { registerHotkey, useHotkeyDOMScope } from '@core/hotkey/hotkeys';
 import { isTouchDevice } from '@core/mobile/isTouchDevice';
 import { createControlledOpenSignal } from '@core/util/createControlledOpenSignal';
@@ -80,6 +81,7 @@ import {
 } from 'solid-js';
 import { PickerRowsSkeleton } from '../editors/picker-skeleton';
 import { outsideTeamEntity } from '../editors/selectors/outside-assignees';
+import { isPropertyOffered } from '../utils/pickable-property';
 import {
   propertyDisplayName,
   propertyNameInSentence,
@@ -743,8 +745,9 @@ function PropertyList(props: {
     if (!name) return false;
     return properties().some(
       (property) =>
-        property.displayName.trim().toLowerCase() === name ||
-        propertyDisplayName(property).trim().toLowerCase() === name
+        isPropertyOffered(property) &&
+        (property.displayName.trim().toLowerCase() === name ||
+          propertyDisplayName(property).trim().toLowerCase() === name)
     );
   };
   const showCreatePropertyOption = () =>
@@ -1226,7 +1229,8 @@ function TagAssignmentEditor(props: {
 
     setTagEditorMode({
       type: 'create',
-      initialScope: currentTeamQuery.data?.team ? 'team' : 'user',
+      initialScope:
+        hasFeature('sharing') && currentTeamQuery.data?.team ? 'team' : 'user',
       initialLabel: label,
     });
     setTagEditorOpen(true, false);

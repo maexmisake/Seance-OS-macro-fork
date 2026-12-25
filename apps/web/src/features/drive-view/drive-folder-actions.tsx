@@ -17,6 +17,7 @@ import {
   MenuSeparator,
 } from '@core/component/ContextMenu';
 import { toast } from '@core/component/Toast/Toast';
+import { hasFeature } from '@core/constant/seanceScope';
 import { useUserId } from '@core/context/user';
 import { fireAndForget } from '@core/util/fireAndForget';
 import type { ProjectEntity } from '@entity';
@@ -174,17 +175,19 @@ export function DriveFolderActions(props: { folder: DriveFolderMetadata }) {
         icon={CopyIcon}
         onCopy={() => copyEntityId.executeById(entity().id)}
       />
-      <MenuItem
-        text={t('entityActions.share')}
-        icon={ShareIcon}
-        onClick={() => {
-          if (redesign && initiativeId()) {
-            redesign.host.shareEntities([entity()]);
-            return;
-          }
-          fireAndForget(share.execute([entity()]), 'drive-view');
-        }}
-      />
+      <Show when={hasFeature('sharing')}>
+        <MenuItem
+          text={t('entityActions.share')}
+          icon={ShareIcon}
+          onClick={() => {
+            if (redesign && initiativeId()) {
+              redesign.host.shareEntities([entity()]);
+              return;
+            }
+            fireAndForget(share.execute([entity()]), 'drive-view');
+          }}
+        />
+      </Show>
       <Show
         when={
           initiativeId()

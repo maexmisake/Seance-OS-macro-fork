@@ -665,6 +665,9 @@ fn spawn_update_idp_name(
 /// Joins the new user to the team whose auto-join domain is their email
 /// domain, in the background.
 fn spawn_domain_team_join(ctx: &ApiContext, user_id: &str) {
+    if macro_env::self_hosted() {
+        return;
+    }
     tokio::spawn({
         let teams_service = ctx.teams_service.clone();
         let user_id = user_id.to_owned();
@@ -695,6 +698,11 @@ fn spawn_domain_team_join(ctx: &ApiContext, user_id: &str) {
 /// Marketing and sample content for a person's new account. Fire-and-forget:
 /// none of it may block signing in.
 fn spawn_human_signup_content(ctx: &ApiContext, user_id: &str, email: &str) {
+    // All of it belongs to Macro the company: its mailing list, how-to guide and support team.
+    if macro_env::self_hosted() {
+        return;
+    }
+
     let support_channel_name = match Email::parse_from_str(email) {
         Ok(email) => support_channel_name(&email),
         Err(e) => {

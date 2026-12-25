@@ -4,6 +4,7 @@ import {
 } from '@app/features/next-soup/filters/filter-store';
 import { TaskListEntity } from '@app/features/next-soup/soup-view/views/tasks/TaskListEntity';
 import { t } from '@app/lib/i18n';
+import { hasFeature } from '@core/constant/seanceScope';
 import { ListLayoutProvider } from '@entity';
 import CaretRightIcon from '@icon/system/regular/caret-right.svg';
 import CopyIcon from '@icon/system/regular/copy.svg';
@@ -160,6 +161,9 @@ export function SimilarTasksSection(props: {
   content: Accessor<string>;
   onOpenTask: (taskId: string) => void;
 }) {
+  // The server compares tasks by sending their text to an AI service.
+  if (!hasFeature('agents')) return null;
+
   const [debounced, setDebounced] = createSignal<DebouncedInput>({
     title: props.title(),
     markdown: props.content(),

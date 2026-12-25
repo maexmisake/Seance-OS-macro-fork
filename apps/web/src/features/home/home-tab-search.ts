@@ -1,10 +1,14 @@
 import { createSearchParamsCodec } from '@app/lib/split-router';
+import { hasFeature } from '@core/constant/seanceScope';
 import { z } from 'zod';
 import type { HomeTab } from './types';
 
 export const homeTabSearch = {
   namespace: 'home',
-  schema: z.object({ tab: z.enum(['signal', 'noise']) }),
+  // Noise lists emails only.
+  schema: z.object({
+    tab: z.enum(hasFeature('email') ? ['signal', 'noise'] : ['signal']),
+  }),
   defaults: { tab: 'signal' as HomeTab },
 };
 

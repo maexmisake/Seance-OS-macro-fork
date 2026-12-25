@@ -8,6 +8,7 @@
  */
 import { useFeatureFlag, useOptionalPosthog } from '@app/lib/analytics/posthog';
 import { enableMessageTranslation } from '@core/constant/featureFlags';
+import { hasFeature } from '@core/constant/seanceScope';
 import { fireAndForget } from '@core/util/fireAndForget';
 import { fromPromise } from 'neverthrow';
 import {
@@ -83,7 +84,7 @@ export function TranslationProvider(props: {
   children: JSX.Element;
 }) {
   const source = createMemo(props.source, undefined, { equals: sameSource });
-  const eligible = createMemo(() => !!source());
+  const eligible = createMemo(() => hasFeature('agents') && !!source());
   // The flag is read only for a translatable source, and the feature only
   // runs while it is on: no detection, no request, no feature code loaded.
   const active = createMemo(() => {

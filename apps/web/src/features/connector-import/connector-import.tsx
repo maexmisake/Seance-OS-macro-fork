@@ -3,6 +3,7 @@ import {
   SidebarPromotion,
   type Verdict,
 } from '@app/features/sidebar-promotion/sidebar-promotion';
+import { hasFeature } from '@core/constant/seanceScope';
 import { fireAndForget } from '@core/util/fireAndForget';
 import { lazyNamed } from '@core/util/lazyNamed';
 import { createSignal, type JSX, Show, Suspense } from 'solid-js';
@@ -33,7 +34,9 @@ export function ConnectorImportSidebar(props: {
   class?: string;
 }): JSX.Element {
   return (
-    <ConnectorImportPromotion {...props} applies={props.applies ?? true} />
+    <Show when={hasFeature('integrations')}>
+      <ConnectorImportPromotion {...props} applies={props.applies ?? true} />
+    </Show>
   );
 }
 

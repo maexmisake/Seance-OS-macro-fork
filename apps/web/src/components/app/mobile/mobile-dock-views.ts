@@ -7,6 +7,7 @@ import {
   enableTasksReviews,
   enableWhatsappLinked,
 } from '@core/constant/featureFlags';
+import { hasFeatureFor } from '@core/constant/seanceScope';
 import BellFillIcon from '@icon/system/fill/bell-fill.svg';
 import BuildingsFillIcon from '@icon/system/fill/buildings-fill.svg';
 import CalendarBlankFillIcon from '@icon/system/fill/calendar-blank-fill.svg';
@@ -161,7 +162,8 @@ export function useMobileDockViews() {
   const customers = useCustomersEntry();
   return createMemo(() =>
     MOBILE_DOCK_VIEWS.filter(
-      (view) => view.id !== 'reviews' || reviews().enabled
+      (view) =>
+        hasFeatureFor(view.id) && (view.id !== 'reviews' || reviews().enabled)
     )
       .filter((view) => view.id !== 'companies' || customers())
       .filter((view) => view.id !== 'passwords' || passwordsAvailable())

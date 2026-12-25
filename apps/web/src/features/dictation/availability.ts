@@ -1,3 +1,4 @@
+import { hasFeature } from '@core/constant/seanceScope';
 import { isTouchDevice } from '@core/mobile/isTouchDevice';
 
 /**
@@ -6,5 +7,5 @@ import { isTouchDevice } from '@core/mobile/isTouchDevice';
  * controller reports `unavailable`, so nothing can start a session either.
  */
 export function isDictationAvailable(): boolean {
-  return !isTouchDevice();
+  return hasFeature('agents') && !isTouchDevice();
 }

@@ -438,7 +438,7 @@ describe('workbook import and export actions', () => {
       blob: new Blob([new Uint8Array([1, 2, 3])], { type: 'image/png' }),
       revoke,
     }));
-    const onExportOffice = vi.fn(async () => {});
+    const onExportOffice = vi.fn(async () => false);
 
     const { store, actions, dispose } = createRoot((dispose) => {
       cleanups.unshift(dispose);
@@ -496,6 +496,11 @@ describe('workbook import and export actions', () => {
     await actions.exportExcel();
     expect(onExportOffice).toHaveBeenCalledOnce();
     expect(exportWorkbookFile).not.toHaveBeenCalled();
+    // It only says so once the file was handed over.
+    expect(actions.notice()).toBe('');
+    onExportOffice.mockResolvedValueOnce(true);
+    await actions.exportExcel();
+    expect(actions.notice()).toBe('Excel workbook downloaded');
 
     dispose();
     expect(revoke).toHaveBeenCalledOnce();

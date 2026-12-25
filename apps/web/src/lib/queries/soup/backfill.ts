@@ -4,6 +4,7 @@ import {
   enableGraphqlCalendar,
   enableStreamedCacheSync,
 } from '@core/constant/featureFlags';
+import { hasFeature } from '@core/constant/seanceScope';
 import { createTabLeaderSignal } from '@core/cross-tab/tab-leader';
 import { fireAndForget } from '@core/util/fireAndForget';
 import type { CacheHost } from '@graphql-cache/host/types';
@@ -1337,7 +1338,9 @@ export function useSoupBackfills(
   // Only `enabled` picks the sync, so a refresh that changes nothing else
   // restarts nothing.
   const streamedSync = createMemo(() => streamedSyncFlag().enabled);
-  const calendar = createMemo(() => calendarFlag().enabled);
+  const calendar = createMemo(
+    () => hasFeature('calendar') && calendarFlag().enabled
+  );
   const isLeader = createTabLeaderSignal(
     soupBackfillCoordinatorKey(DEFAULT_SOUP_BACKFILL_LANES)
   );

@@ -10,15 +10,71 @@
 {
 	auto_https off
 	admin off
+	# Lets the refusals at the top of the site run before everything else.
+	order error first
 }
 
-:80 {
+# Answers under these names only, or a website could point its own name at this
+# computer.
+http://localhost, http://127.0.0.1 {
+	# Nobody signs in to the file store, the mailbox and the switches, so only
+	# Seance's own pages may ask. A browser names the page that asks in `Origin`: a
+	# website in another tab, or an HTML file opened in Seance, which counts as "null".
+	@other_page {
+		header Origin *
+		not header Origin http://{hostport}
+		not header Origin http://localhost:{port}
+		not header Origin http://127.0.0.1:{port}
+	}
+	error @other_page 403
+	# Two orders fit into the address of a picture, and a picture does not name its
+	# page: one makes the mailbox fetch any address, the other is for the queues. That
+	# one is looked for in the address as written, with its letters spelled out or as
+	# %41, because `query` lets a malformed address pass and the queues don't mind.
+	@order `path('/mailpit/proxy*') || (path('/local-storage/*', '/static-file/*') && {query}.matches('Action=|%([46][1-9A-Fa-f]|[57][0-9Aa])'))`
+	error @order 403
+	# Macro's page for trying out this route loads its program from the internet.
+	@tryout {
+		method GET
+		path */soup/graphql
+	}
+	error @tryout 404
+
+	# No website may show Seance inside a page of its own and have you click on it
+	# without knowing.
+	header >X-Frame-Options SAMEORIGIN
+
+	# A stored file can hold a script, even a picture (SVG). Opened in a tab of its own
+	# it would run with the rights of Seance, so there every script is off. The types
+	# named here hold none that could reach Seance, and videos would not play under that
+	# rule. Macro's cloud has the same list: infra/packages/shared/src/file_host_response.ts.
+	@stored path /local-storage/* /static-file/*
+	map {http.response.header.Content-Type} {stored_file_rule} {
+		"~^(application/pdf|(audio|video)/[\w.+-]+|image/(avif|bmp|gif|hei[cf]|jpe?g|png|tiff|vnd\.microsoft\.icon|webp|x-icon))$" "frame-ancestors 'self'"
+		default "default-src 'none'; style-src 'unsafe-inline'; sandbox"
+	}
+	header @stored {
+		>X-Content-Type-Options nosniff
+		>Content-Security-Policy {stored_file_rule}
+		# Opened as 127.0.0.1, Seance reads its files from localhost. The browser must not
+		# use a copy for that which it only got to show.
+		>Vary Origin
+		# "Unchanged" (304) names no type, and would lock the copy the browser keeps.
+		match status 2xx 4xx 5xx
+	}
+
 	redir / "/app/?{query}" 302
 	redir /app /app/ 308
 	handle_path /app/* {
 		root * /srv/frontend
-		try_files {path} /index.html
-		file_server
+		route {
+			try_files {path} /index.html
+			# Without this the browser may open its copy of the old app for days after an
+			# update. The program files have a new name when their content is new.
+			@page path *.html
+			header @page Cache-Control no-cache
+			file_server
+		}
 	}
 
 	handle_path /auth/* {
@@ -58,9 +114,6 @@
 	@harness path /preview /preview/* /scheduled-action /scheduled-action/* /cognition /cognition/* /mcp /mcp/*
 	handle @harness {
 		reverse_proxy agent-harness-service:8080
-	}
-	handle_path /lexical/* {
-		reverse_proxy lexical-service:8096
 	}
 	handle_path /ai-editing/* {
 		reverse_proxy ai-editing-worker:8933

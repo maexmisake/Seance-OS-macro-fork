@@ -1,5 +1,6 @@
 import { t } from '@app/lib/i18n';
 import { toast } from '@core/component/Toast/Toast';
+import { hasFeature } from '@core/constant/seanceScope';
 import { useTutorialCompleted } from '@core/context/user';
 import { isMobile } from '@core/mobile/isMobile';
 import { isPlatform } from '@core/util/platform';
@@ -51,11 +52,14 @@ export function NotificationToastTrigger(props: {
         },
         icon: Bell,
         color: 'var(--color-accent)',
-        content: () => (
-          <div class="text-xs text-ink-extra-muted">
-            {t('notificationsInbox.promptContent')}
-          </div>
-        ),
+        // The sentence names messages and emails.
+        content: hasFeature('email')
+          ? () => (
+              <div class="text-xs text-ink-extra-muted">
+                {t('notificationsInbox.promptContent')}
+              </div>
+            )
+          : undefined,
         actions: [
           {
             get label() {

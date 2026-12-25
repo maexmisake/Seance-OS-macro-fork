@@ -1,3 +1,4 @@
+import { hasFeatureFor } from '@core/constant/seanceScope';
 import type { HomeTypeFilter } from '../types';
 import type {
   WorkFeedItemType,
@@ -33,6 +34,16 @@ const ALL_ITEM_TYPES: WorkFeedItemType[] = [
   'runtime',
 ];
 
+/** Item kinds the app knows by another name. */
+const KIND_NAMES: Partial<Record<WorkFeedItemType, string>> = {
+  pull_request: 'pr',
+  runtime: 'harness',
+};
+
+const OFFERED_ITEM_TYPES = ALL_ITEM_TYPES.filter((type) =>
+  hasFeatureFor(KIND_NAMES[type] ?? type)
+);
+
 const isHomeTypeFilter = (value: string): value is HomeTypeFilter =>
   value in ITEM_TYPES;
 
@@ -48,7 +59,7 @@ export function homeWorkFeedScope(
   if ((typeFilters?.length ?? 0) > 0 && selected.length === 0) return undefined;
   const requested =
     selected.length === 0
-      ? ALL_ITEM_TYPES
+      ? OFFERED_ITEM_TYPES
       : selected.flatMap((t) => ITEM_TYPES[t]);
   const types = [...new Set(requested)];
   return {

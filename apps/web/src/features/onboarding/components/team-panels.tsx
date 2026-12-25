@@ -1,3 +1,4 @@
+import { hasFeature } from '@core/constant/seanceScope';
 import CheckIcon from '@icon/system/regular/check.svg';
 import LinkIcon from '@icon/system/regular/link.svg';
 import { Button } from '@ui';
@@ -30,10 +31,12 @@ export function OnTeamPanel(props: {
         <Show
           when={(props.invited ?? 0) > 0}
           fallback={
-            <p class="max-w-xs text-xs text-ink-muted leading-snug">
-              Your team is set up — everything your teammates bring into Macro
-              is shared with you.
-            </p>
+            <Show when={hasFeature('teams')}>
+              <p class="max-w-xs text-xs text-ink-muted leading-snug">
+                Your team is set up — everything your teammates bring into Macro
+                is shared with you.
+              </p>
+            </Show>
           }
         >
           <p class="max-w-xs text-xs text-ink-muted leading-snug">
@@ -48,13 +51,15 @@ export function OnTeamPanel(props: {
         disabled={props.finishing}
         onClick={props.onContinue}
         secondary={
-          <SecondaryButton
-            label="Copy invite link"
-            icon={<LinkIcon class="size-5 shrink-0" aria-hidden="true" />}
-            copied={props.copiedLink ?? false}
-            disabled={props.copyingLink || props.finishing}
-            onClick={props.onCopyLink}
-          />
+          hasFeature('teams') ? (
+            <SecondaryButton
+              label="Copy invite link"
+              icon={<LinkIcon class="size-5 shrink-0" aria-hidden="true" />}
+              copied={props.copiedLink ?? false}
+              disabled={props.copyingLink || props.finishing}
+              onClick={props.onCopyLink}
+            />
+          ) : undefined
         }
       />
     </div>
@@ -113,7 +118,7 @@ export function TeamStatus(props: { message: string }) {
 export function TeamLoadError(props: { onRetry: () => void }) {
   return (
     <p role="alert" class="text-center text-sm text-ink-muted">
-      Couldn't load your team.{' '}
+      Couldn't load your {hasFeature('teams') ? 'team' : 'workspace'}.{' '}
       <button type="button" class="underline" onClick={props.onRetry}>
         Try again
       </button>

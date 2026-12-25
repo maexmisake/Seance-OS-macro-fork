@@ -1,5 +1,6 @@
 import { useFeatureFlag } from '@app/lib/analytics/posthog';
 import { enableMicrosoftSignup } from '@core/constant/featureFlags';
+import { hasFeature } from '@core/constant/seanceScope';
 import { useOutlookAvailable } from '@queries/auth/outlook-link';
 import type { Accessor } from 'solid-js';
 
@@ -10,6 +11,8 @@ import type { Accessor } from 'solid-js';
  */
 export function createAppOutlookAvailability(): Accessor<boolean> {
   const microsoft = useFeatureFlag(enableMicrosoftSignup);
-  const outlook = useOutlookAvailable(() => microsoft().enabled);
+  const outlook = useOutlookAvailable(
+    () => hasFeature('email') && microsoft().enabled
+  );
   return () => microsoft().enabled && outlook();
 }

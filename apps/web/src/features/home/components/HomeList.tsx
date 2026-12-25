@@ -39,6 +39,7 @@ import {
   useSplitPanelOrThrow,
   withSplitPanelOwner,
 } from '@components/app/split-layout/layoutUtils';
+import { hasFeature } from '@core/constant/seanceScope';
 import { loadedChannel, useChannelDirectory } from '@core/context/channels';
 import { useAddInboxFlow } from '@core/email-link';
 import { isTouchDevice } from '@core/mobile/isTouchDevice';
@@ -153,7 +154,7 @@ function HomeTutorial() {
 /** Compact notification list used by the Notifications workspace. */
 export function HomeList(props: HomeListProps) {
   // A list reload may replace the empty state while its connect dialog is open.
-  const connectInbox = useAddInboxFlow();
+  const connectInbox = hasFeature('email') ? useAddInboxFlow() : async () => {};
   const inlinePreviewLayout = useInlinePreviewLayout();
   const directory = useChannelDirectory();
   const channelName = (entity: WithNotification<EntityData>) => {

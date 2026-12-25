@@ -3,6 +3,7 @@ import { readEntityAppearance } from '@app/features/entity-appearance/core/appea
 import { useFeatureFlag } from '@app/lib/analytics/posthog';
 import { t } from '@app/lib/i18n';
 import { enableEntityAppearance } from '@core/constant/featureFlags';
+import { hasFeature } from '@core/constant/seanceScope';
 import { fireAndForget } from '@core/util/fireAndForget';
 import CaretRightIcon from '@icon/system/regular/caret-right.svg';
 import DuplicateIcon from '@icon/system/regular/copy.svg';
@@ -160,13 +161,15 @@ export function DatabasePageActions(props: {
                 <UploadIcon class="size-4 shrink-0" />
                 Import CSV
               </Dropdown.Item>
-              <Dropdown.Item
-                disabled={!props.table}
-                onSelect={transfers.openWebhooks}
-              >
-                <WebhookIcon class="size-4 shrink-0" />
-                Webhooks
-              </Dropdown.Item>
+              <Show when={hasFeature('integrations')}>
+                <Dropdown.Item
+                  disabled={!props.table}
+                  onSelect={transfers.openWebhooks}
+                >
+                  <WebhookIcon class="size-4 shrink-0" />
+                  Webhooks
+                </Dropdown.Item>
+              </Show>
             </Show>
             <Dropdown.Sub>
               <Dropdown.SubTrigger disabled={transfers.exporting()}>

@@ -1,4 +1,5 @@
 import { LOCAL_ONLY } from '@core/constant/featureFlags';
+import { hasFeature } from '@core/constant/seanceScope';
 import { fireAndForget } from '@core/util/fireAndForget';
 import {
   createEffect,
@@ -201,7 +202,8 @@ export function OnboardingFlowView(props: {
       }
       // Only a team's owner buys a plan, for the whole team: a member of
       // someone else's free team starts on Free, with no plan to choose.
-      if (onSomeoneElsesTeam(viewer.viewer.id)) {
+      // So does everyone in a build without plans.
+      if (!hasFeature('billing') || onSomeoneElsesTeam(viewer.viewer.id)) {
         choosePlan(() => finish.finishFree());
         return;
       }
@@ -246,7 +248,9 @@ export function OnboardingFlowView(props: {
     // The plan is settled (and maybe paid for) once routines show.
     if (current === 'routines') return undefined;
     const previous = current && previousOnboardingStep(current);
-    const target = passesTeam(previous) ? 'tools' : previous;
+    const target = passesTeam(previous)
+      ? previousOnboardingStep('team')
+      : previous;
     return target && !finish.finishing() ? () => goTo(target) : undefined;
   };
 

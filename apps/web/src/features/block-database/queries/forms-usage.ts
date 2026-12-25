@@ -1,4 +1,5 @@
 /** Which forms write to the database's tables and ask its columns (RFC 02 §7). */
+import { hasFeature } from '@core/constant/seanceScope';
 import {
   formDetailQueryOptions,
   useFormsForDatabaseQuery,
@@ -20,16 +21,23 @@ function rulesName(rules: FilterGroup, columnId: string): boolean {
 
 /** The list's state as usage, while it has no answer. */
 function listUsage(forms: ListRead): FormsUsage | undefined {
+  if (!hasFeature('forms')) return { kind: 'known', names: [], gated: [] };
   if (forms.isSuccess) return undefined;
   if (forms.isError) return { kind: 'unknown' };
   return { kind: 'checking' };
 }
 
+/** The database's forms; none are read in a build without them. */
+const useDatabaseForms = (databaseId: Accessor<string>) =>
+  useFormsForDatabaseQuery(() =>
+    hasFeature('forms') ? databaseId() : undefined
+  );
+
 /** The forms writing to each table, for the delete-table confirmation. */
 export function useFormsOverTables(
   databaseId: Accessor<string>
 ): (tableId: string) => FormsUsage {
-  const forms = useFormsForDatabaseQuery(databaseId);
+  const forms = useDatabaseForms(databaseId);
   return (tableId) =>
     listUsage(forms) ?? {
       kind: 'known',
@@ -49,7 +57,7 @@ export function useFormsOverTables(
 export function useFormsAskingColumns(
   databaseId: Accessor<string>
 ): ColumnUsage {
-  const forms = useFormsForDatabaseQuery(databaseId);
+  const forms = useDatabaseForms(databaseId);
   const [wanted, setWanted] = createSignal(false);
   const details = useQueries(() => ({
     queries: (forms.isSuccess && wanted() ? forms.data : []).map((form) => ({

@@ -1,3 +1,4 @@
+import { hasFeatureFor } from '@core/constant/seanceScope';
 import {
   currentQueryAccount,
   isCurrentQueryAccount,
@@ -90,7 +91,8 @@ export function createDriveTrashSource(
     for (const page of query.data?.pages ?? []) {
       for (const raw of page.items) {
         const mapped = toDriveTrashItem(raw);
-        if (!mapped) continue;
+        if (!mapped || !hasFeatureFor(mapped.subType ?? mapped.itemType))
+          continue;
         const key = `${mapped.itemType}:${mapped.id}`;
         if (seen.has(key)) continue;
         seen.add(key);

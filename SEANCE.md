@@ -22,9 +22,9 @@ system.
 Only the current milestone is work. The others are context.
 
 1. Establish the fork (done)
-2. **Run it in Docker Desktop on Windows** (current). How to start, stop and
-   rebuild it is in [self-host/README.md](self-host/README.md)
-3. Cut the app down to V1 scope
+2. Run it in Docker Desktop on Windows (done). How to start, stop and rebuild it is
+   in [self-host/README.md](self-host/README.md)
+3. **Cut the app down to V1 scope** (current)
 4. Consolidate containers and services
 5. Stabilize and brand Seance OS V1
 6. Deploy to Unraid
@@ -37,16 +37,39 @@ What we noticed and left for a later milestone is in
 
 ### V1 scope
 
-- **Keep:** documents, databases, tasks, projects, canvases, spreadsheets, Drive,
-  search, snippets, code files, notifications, and the entities, mentions,
-  relationships, properties and events that connect them.
-- **Defer:** agents, external integrations, email, calendar, calls, forms,
-  automations, CRM, collaborative editing.
-- **Evaluate when agents are introduced (milestone 7):** channels.
-- **Remove:** billing, account managers.
-- **Not decided, settle in milestone 3:** passwords, the desktop and mobile apps.
+- **Keep:** Home, Search, Drive, documents, databases, tasks, projects, canvas,
+  spreadsheets, snippets, code files, notifications and settings; and what connects
+  them: entities, @mentions, backlinks, properties, tags, events, one search, version
+  history, split panes and the command palette. Of the settings: Account, Appearance,
+  Notifications, Keyboard shortcuts, Tasks and Tags.
+- **Defer:** calendar, forms, GitHub reviews, automations, skills, channels (looked at
+  again in milestone 7), agents, email, calls, CRM, scheduling and WhatsApp;
+  collaborative editing, advanced sharing, automatic tagging and AI memory. Of the
+  settings: usage limits, downloads, teams, external integrations, machines, MCP
+  server, API keys and bots.
+- **Remove:** billing, account managers and the limits of Macro's paid plans.
+- **Not decided:** passwords, the desktop and mobile apps. They stay as they are.
 
-The first four lines are settled. Don't reopen them.
+The first three lines are settled. Don't reopen them.
+
+Left out along the way, because they need something that is deferred, missing or not
+ready: making slides, Photoshop, Figma and Illustrator files (uploaded ones open),
+changing an uploaded Excel file itself (it opens, and a spreadsheet can be made from it),
+task statuses of your own besides Macro's seven, GIF search, uploading a whole folder at
+once, and webhooks (addresses through which another app adds rows to a database).
+
+Deferred means out of sight, not deleted. Three switches do it. Turning one back shows
+the feature again;
+[later.md](docs/seance/later.md#when-a-hidden-feature-comes-back) says what some of
+them need besides.
+
+| Switch | What it does |
+| --- | --- |
+| `VITE_SEANCE_OFF` in [Dockerfile.web](self-host/images/Dockerfile.web) | Leaves features out of the app. Take a name out and rebuild. [seanceScope.ts](apps/web/src/lib/core/constant/seanceScope.ts) lists the names; new code asks it with `hasFeature` |
+| `SELF_HOSTED` in [services.env](self-host/services.env) | Services: no plan limits, no Macro support channel, no sample documents, new teams are private |
+| `FLAGPIG_OFF` in [docker-compose.yml](self-host/docker-compose.yml) | Macro's own switches. Needs no rebuild |
+
+Without them nothing is hidden. Macro's own tests run that way.
 
 Deferring collaborative editing means hiding multi-user editing. It does not mean
 deleting `services/sync_service`: documents are stored through it.
@@ -103,7 +126,25 @@ Update between milestones, or when we want a specific fix. Not on a schedule.
 
 3. Resolve conflicts. In `CLAUDE.md`, `README.md` and `.gitattributes`, take Macro's
    new version and put our edits back. Keep our version of `.mcp.json`,
-   `.cursor/mcp.json` and `opencode.json`. Files we deleted stay deleted.
+   `.cursor/mcp.json` and `opencode.json`. Files we deleted stay deleted. For
+   `.github/workflows`, run the command in
+   [github-actions.md](docs/seance/github-actions.md#after-every-update-from-macro),
+   conflict or not.
+
+   In all other code, take Macro's version and put our changes back.
+   `git diff <pinned commit> origin/main -- <file>` shows them: mostly the check for
+   hidden features, sometimes a fix. Hardly any test notices a lost check: the feature
+   just shows again. So compare our changes before and after, in Git Bash, and look at
+   every file this names:
+
+   ```sh
+   ours="apps crates infra packages services"
+   diff <(git diff --numstat <pinned commit> origin/main -- $ours) \
+     <(git diff --numstat upstream/main -- $ours)
+   ```
+
+   Macro may also have added a feature we defer: give it a name in `seanceScope.ts`, or
+   hide it under one that is there.
 4. Check that `LICENSE.txt` is unchanged, GitHub Actions is still off and the app
    still starts. Then update the pinned commit above and commit.
 5. Open a pull request and merge it with **Create a merge commit**. Squash or
@@ -111,13 +152,15 @@ Update between milestones, or when we want a specific fix. Not on a schedule.
 
 Never use **Discard commits** in GitHub's "Sync fork" menu: it deletes our work.
 
-Rehearsed on 23 December 2026 with the 1,048-commit batch and the fork's first
-edits: one file conflicted, `CLAUDE.md`, in two places.
+Rehearsed in December 2026 with the 1,048-commit batch. With the fork's first edits,
+one file conflicted: `CLAUDE.md`. With milestone 3 it is about 65 files besides the
+workflow files, most of them in `apps/web/src`.
 
 ## GitHub Actions
 
-Off for the whole repository, on purpose. Leave it off until the plan in
-[docs/seance/github-actions.md](docs/seance/github-actions.md) says otherwise.
+One small workflow of our own is ready. Actions itself stays off for the whole
+repository until the owner says yes:
+[docs/seance/github-actions.md](docs/seance/github-actions.md).
 
 ## Working rules
 
@@ -142,7 +185,8 @@ For every agent working here. They come from what slowed V2 down.
 9. Write "Seance" without an accent, for a reader who is not a developer.
 
 These parts of Macro's guide don't apply here: the `run-ci` label and `CI gate`,
-the contributor licence agreement, PostHog, and a postmortem for every fix.
+the contributor licence agreement, PostHog, a postmortem for every fix, and
+`just x workflows`, which would write Macro's workflow files again.
 Macro's tool servers (its hosted MCP server, PostHog, GoAlert, Datadog and a local
 Grafana) are removed from `.mcp.json`, `.cursor/mcp.json` and `opencode.json`. Only
 the local Chrome debugger is left.

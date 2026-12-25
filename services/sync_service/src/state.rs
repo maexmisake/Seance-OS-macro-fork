@@ -23,6 +23,8 @@ const COMMENT_NODE_TYPE: &str = "comment";
 pub struct ImportedUpdate {
     /// Whether the operation log gained new operations.
     pub changed: bool,
+    /// Whether part of the update waits for operations this document lacks.
+    pub incomplete: bool,
     /// Lexical node IDs the update edited, for blame tracking. Empty when the
     /// update only adds or removes a comment mark.
     pub touched_nodes: Vec<String>,
@@ -112,7 +114,8 @@ impl DocumentState {
     /// the deduplicated Lexical node IDs used by blame tracking.
     pub fn import(&self, update: &[u8]) -> Result<ImportedUpdate> {
         let before = self.loro_doc.oplog_vv();
-        self.loro_doc
+        let status = self
+            .loro_doc
             .import_with(update, FROM_CLIENT_TAG)
             .context("failed to import update")?;
         let after = self.loro_doc.oplog_vv();
@@ -124,6 +127,7 @@ impl DocumentState {
 
         Ok(ImportedUpdate {
             changed: before != after,
+            incomplete: status.pending.is_some(),
             touched_nodes: self.touched_lexical_ids(&before, &after),
         })
     }

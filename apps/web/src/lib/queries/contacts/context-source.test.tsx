@@ -19,6 +19,12 @@ vi.mock('@queries/client', async () => {
   };
 });
 
+const leftOut = vi.hoisted(() => ({ feature: '' }));
+vi.mock('@core/constant/seanceScope', async (original) => ({
+  ...(await original<typeof import('@core/constant/seanceScope')>()),
+  hasFeature: (feature: string) => feature !== leftOut.feature,
+}));
+
 const VIEWER = 'macro|viewer@example.com';
 const PEER = 'macro|peer@example.com';
 const DM_ID = '018f0000-0000-7000-8000-000000000001';
@@ -68,6 +74,7 @@ beforeEach(() => {
   queryClient.setQueryData(emailKeys.recipientScores(VIEWER).queryKey, []);
 });
 afterEach(() => {
+  leftOut.feature = '';
   cleanup();
   queryClient.clear();
   vi.restoreAllMocks();
@@ -84,6 +91,13 @@ it('publishes nothing until the directory is complete', () => {
   expect(facts()?.get(PEER)?.directMessage?.timestampMs).toBe(
     Date.parse('2026-01-03T00:00:00.000Z')
   );
+});
+
+it('waits for no inboxes in a build without email', () => {
+  leftOut.feature = 'email';
+  queryClient.removeQueries({ queryKey: emailKeys.links(VIEWER).queryKey });
+  const facts = mountSource(() => [directMessage('2026-01-03T00:00:00.000Z')]);
+  expect(facts()?.get(PEER)).toBeDefined();
 });
 
 it('follows the directory as a DM is viewed', () => {

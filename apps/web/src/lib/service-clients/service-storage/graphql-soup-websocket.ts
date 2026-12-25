@@ -1,3 +1,4 @@
+import { hasFeature } from '@core/constant/seanceScope';
 import { subscribeNativeNetworkStatus } from '@core/mobile/native-network-status';
 import { fireAndForget } from '@core/util/fireAndForget';
 import { normalizedCacheResultMetadata } from '@graphql-cache/exchange/normalized-cache-exchange';
@@ -377,11 +378,15 @@ const LIVE_UPDATE_SUBSCRIPTIONS: readonly {
     document: NotificationUpdatesDocument,
     errorMessage: 'GraphQL notification updates subscription error',
   },
-  {
-    document: AiUsageUpdatesDocument,
-    errorMessage: 'GraphQL AI usage updates subscription error',
-  },
-] as const;
+  ...(hasFeature('usage')
+    ? [
+        {
+          document: AiUsageUpdatesDocument,
+          errorMessage: 'GraphQL AI usage updates subscription error',
+        },
+      ]
+    : []),
+];
 
 /** The AI usage meter's summary, in this page's query cache. */
 const AI_USAGE_SUMMARY: AiUsageSummaryCache = {

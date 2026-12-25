@@ -9,7 +9,7 @@ use opc_core::{
     Relationships, Sha256Hex,
 };
 
-use super::{OfficeAssetOrchestrator, is_binary_part};
+use super::{OfficeAssetOrchestrator, extract_package_binaries, is_binary_part};
 use crate::error::OfficeAssetError;
 use crate::policy::AssetPolicy;
 use crate::ports::{AssetDocumentScope, AsyncAssetBlobStore, StoredAssetBlob};
@@ -170,6 +170,30 @@ fn build_package_with_duplicate_media() -> Vec<u8> {
     .expect("write");
 
     pkg.save().expect("save package")
+}
+
+#[test]
+fn entries_without_a_content_type_are_kept_as_plain_bytes() {
+    let mut pkg = OpcPackage::open(&build_package_with_duplicate_media()).expect("open");
+    for stray in ["/[trash]/0000.dat", "/.DS_Store"] {
+        pkg.write_part(PartPath::parse(stray).expect("valid"), vec![1, 2, 3], None)
+            .expect("write");
+    }
+
+    let items = extract_package_binaries(&pkg.save().expect("save"), AssetPolicy::default())
+        .expect("a healthy file");
+    let strays: Vec<_> = items
+        .iter()
+        .filter(|(_, _, bytes)| bytes == &[1, 2, 3])
+        .map(|(path, ct, _)| (path.as_deref(), ct.as_str()))
+        .collect();
+    assert_eq!(
+        strays,
+        [
+            (Some("/[trash]/0000.dat"), "application/octet-stream"),
+            (Some("/.DS_Store"), "application/octet-stream"),
+        ]
+    );
 }
 
 #[test]

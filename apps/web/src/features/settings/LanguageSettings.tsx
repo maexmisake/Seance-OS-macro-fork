@@ -7,6 +7,7 @@ import {
   nativeLanguageName,
   t,
 } from '@app/lib/i18n';
+import { hasFeature } from '@core/constant/seanceScope';
 import {
   useSetUserLanguageMutation,
   useUserLanguageQuery,
@@ -91,7 +92,7 @@ export function LanguageSettings() {
       target="Language"
     >
       <SettingsCard>
-        <Show when={team()}>
+        <Show when={hasFeature('teams') && team()}>
           {(currentTeam) => (
             <SettingsRow
               stackOnNarrow
@@ -125,7 +126,7 @@ export function LanguageSettings() {
           stackOnNarrow
           label={t('settingsLanguage.yourLanguage')}
           description={
-            team()
+            hasFeature('teams') && team()
               ? t('settingsLanguage.yourLanguageDescription')
               : t('settingsLanguage.yourLanguageNoTeamDescription')
           }

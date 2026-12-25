@@ -13,6 +13,7 @@ import {
   enableRoutineSuggestions,
   enableSuggestions,
 } from '@core/constant/featureFlags';
+import { hasFeature } from '@core/constant/seanceScope';
 import { SERVER_HOSTS } from '@core/constant/servers';
 import { useUserId } from '@core/context/user';
 import { fetchWithToken } from '@core/util/fetchWithToken';
@@ -51,7 +52,10 @@ type DraftedSuggestion = Extract<RoutineSuggestion, { kind: 'routine' }>;
 export function useRoutineSuggestionsEnabled(): () => boolean {
   const userId = useUserId();
   const suggestions = useFeatureFlag(enableRoutineSuggestions);
-  return () => userId() !== undefined && suggestions().enabled;
+  return () =>
+    hasFeature('automations') &&
+    userId() !== undefined &&
+    suggestions().enabled;
 }
 
 /**

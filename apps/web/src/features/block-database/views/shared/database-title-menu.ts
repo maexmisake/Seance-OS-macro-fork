@@ -1,3 +1,5 @@
+import { hasFeature } from '@core/constant/seanceScope';
+
 /** A row of the touch title menu that the database page adds or orders itself. */
 export type DatabaseTitleMenuRow =
   | 'rename'
@@ -23,7 +25,8 @@ export function databaseTitleMenuRows(viewer: {
   if (viewer.canEdit) rows.push('rename');
   rows.push('duplicate', 'move-to-folder');
   if (viewer.canEdit) rows.push('import-csv');
-  if (viewer.canEdit && viewer.hasTable) rows.push('webhooks');
+  if (viewer.canEdit && viewer.hasTable && hasFeature('integrations'))
+    rows.push('webhooks');
   if (viewer.hasTable) rows.push('download-csv');
   rows.push('delete');
 

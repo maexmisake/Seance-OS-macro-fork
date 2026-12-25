@@ -23,6 +23,7 @@ import {
 } from '../../editors/selectors/address-lookup';
 import { createDatabaseRowSearchRows } from '../../editors/selectors/database-row-search-rows';
 import {
+  allowsEntityType,
   type CombinedEntity,
   createEntitySearchConfig,
   createRosterSearch,
@@ -93,7 +94,7 @@ export function useEntitiesForProperty(
 
   // Email queries for THREAD type or generic ENTITY (no specific type)
   const needsEmailSearch = () =>
-    specificEntityType() === 'THREAD' || !specificEntityType();
+    allowsEntityType(specificEntityType(), 'THREAD');
 
   const emailsQuery = createEmailsInfiniteQuery(() => ({ view: 'all' }), {
     disabled: () => !needsEmailSearch(),

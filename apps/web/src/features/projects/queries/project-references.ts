@@ -1,3 +1,4 @@
+import { hasFeature } from '@core/constant/seanceScope';
 import { fireAndForget } from '@core/util/fireAndForget';
 import { createLiveQuery } from '@graphql-cache/solid/create-live-query';
 import {
@@ -54,7 +55,7 @@ function toReferences(project: ReferencedProject): ProjectReference[] {
       title: row.title ?? undefined,
     })
   );
-  return [...pipelineRows, ...databaseRows];
+  return hasFeature('crm') ? [...pipelineRows, ...databaseRows] : databaseRows;
 }
 
 /**

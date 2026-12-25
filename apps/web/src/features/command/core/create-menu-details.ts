@@ -1,4 +1,5 @@
 import { type TranslationKey, t } from '@app/lib/i18n';
+import { hasFeature, type SeanceFeature } from '@core/constant/seanceScope';
 import type { CreatableBlock } from '../types';
 import { creatableDescription, creatableId } from './creatable';
 
@@ -60,6 +61,13 @@ export type CreateMenuDetails = {
   examples: readonly string[];
 };
 
+/** The feature that the second line of a description promises. */
+const SECOND_LINE_FEATURE: Partial<Record<TranslationKey, SeanceFeature>> = {
+  'create.documentDetails': 'agents',
+  'create.spreadsheetDetails': 'agents',
+  'create.folderDetails': 'sharing',
+};
+
 /** Catalog entry whose display text is translated each time it is read. */
 function details(
   groupId: CreateMenuGroupId,
@@ -73,7 +81,9 @@ function details(
       return t(tagline);
     },
     get details() {
-      return t(description);
+      const text = t(description);
+      const feature = SECOND_LINE_FEATURE[description];
+      return !feature || hasFeature(feature) ? text : text.split('\n')[0];
     },
     get examples() {
       return examples.map((key) => t(key));

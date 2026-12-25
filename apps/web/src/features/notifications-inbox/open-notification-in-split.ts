@@ -3,6 +3,7 @@ import { globalSplitManager } from '@app/signal/splitLayout';
 import type { SplitHandle } from '@components/app/split-layout/layoutManager';
 import { openInNewTab } from '@components/app/tab-layout/open-in-new-tab';
 import { fireAndForget } from '@core/util/fireAndForget';
+import { isOfferedEntity } from '@entity/types/entity';
 import { openNotification } from '@notifications';
 import { joinedTeamId } from '@notifications/team-member-joined';
 import type { UnifiedNotification } from '@notifications/types';
@@ -66,13 +67,14 @@ const isEmailSharingRow = (row: NotificationInboxRow) =>
 /**
  * Team groups only present requests for the currently available vault, and
  * notices about membership or the viewer's own CRM email sharing. Server ACLs remain
- * authoritative.
+ * authoritative. A mention can sit on an item of a kind this build leaves out.
  */
 export function isVisibleInboxRow(
   row: NotificationInboxRow,
   passwords: PasswordsVisibility | undefined
 ) {
-  if (row.content.entity.type !== 'team') return true;
+  if (row.content.entity.type !== 'team')
+    return isOfferedEntity(row.content.entity);
   if (isEmailSharingRow(row)) return true;
   if (row.type === 'team_member_joined') {
     return (

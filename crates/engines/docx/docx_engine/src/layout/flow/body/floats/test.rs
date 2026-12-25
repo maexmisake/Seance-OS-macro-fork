@@ -99,6 +99,28 @@ fn text_continues_below_a_band_further_down() {
 }
 
 #[test]
+fn text_continues_below_a_flat_line() {
+    // A drawn line has no height. The second number is Word's way to store -1.
+    for dist in ["0", "4294967295"] {
+        let line = anchored_picture("<wp:wrapTopAndBottom/>", 12)
+            .replace(r#"cy="914400""#, r#"cy="0""#)
+            .replace(
+                r#"distT="0" distB="0""#,
+                &format!(r#"distT="{dist}" distB="{dist}""#),
+            );
+        let body = format!(
+            "<w:p>{line}<w:r><w:t>Above</w:t></w:r></w:p>{}",
+            para("Below")
+        );
+        let l = layout(&body);
+        assert_eq!(l.pages.len(), 1);
+        let (above, below) = (find(&l, "Above").y, find(&l, "Below").y);
+        assert!((above - 72.0).abs() < 0.01, "{dist}: {above}");
+        assert!((below - (72.0 + 12.0)).abs() < 0.01, "{dist}: {below}");
+    }
+}
+
+#[test]
 fn drawings_that_move_their_paragraph_to_the_next_column_go_with_it() {
     // The picture's paragraph comes less than an inch above the bottom of
     // the first column: picture and paragraph go to the top of the second,

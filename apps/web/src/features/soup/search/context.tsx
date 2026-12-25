@@ -39,8 +39,9 @@ export interface SearchContextValue {
    */
   entityPool: (searching: Accessor<boolean>) => Accessor<SoupSearchPoolEntry[]>;
   /**
-   * Routines, kept out of `entityPool`: that pool also feeds the Home, Drive,
-   * and Tasks searches, which never list routines. Workspace Search adds them.
+   * Routines and databases, kept out of `entityPool`: that pool also feeds the
+   * Home, Drive, and Tasks searches, which never list routines, and Drive
+   * lists databases of its own. Workspace Search adds them.
    */
   routinePool: Accessor<SoupSearchPoolEntry[]>;
 }
@@ -74,7 +75,7 @@ export const SearchProvider: FlowComponent = (props) => {
     undefined,
     anySearching
   );
-  const routines = useQuickAccess().useList('routine').items;
+  const routines = useQuickAccess().useList('routine', 'database').items;
   const entityPool = (searching: Accessor<boolean>) => {
     const hold = { searching };
     setHolds((list) => [...list, hold]);

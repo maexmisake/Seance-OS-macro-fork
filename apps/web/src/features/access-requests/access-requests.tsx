@@ -1,6 +1,7 @@
 import { useIsAuthenticated } from '@core/auth';
 import NotFound from '@core/component/AccessErrorViews/NotFound';
 import Unauthorized from '@core/component/AccessErrorViews/Unauthorized';
+import { hasFeature } from '@core/constant/seanceScope';
 import { fireAndForget } from '@core/util/fireAndForget';
 import { Button } from '@ui';
 import { Skeleton } from '@ui/components/Skeleton';
@@ -71,7 +72,7 @@ export function AccessDenied(props: {
   return (
     <Show when={!props.source.notFound()} fallback={<NotFound />}>
       <Unauthorized noun={props.noun}>
-        <Show when={authenticated()}>
+        <Show when={hasFeature('sharing') && authenticated()}>
           <div class="mt-6 flex w-full flex-col gap-3 text-sm">
             <Show
               when={!props.source.loading()}

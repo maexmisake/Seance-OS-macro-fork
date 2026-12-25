@@ -1,3 +1,4 @@
+import { isKindOffered } from '@app/features/command/core/offered-kinds';
 import type { MobileSearchSession } from '@app/features/command/mobile/mobileSearchState';
 import type { EntitySearchCategory } from '@app/features/command/queries/entity-search';
 import { type TranslationKey, t } from '@app/lib/i18n';
@@ -35,7 +36,7 @@ export function MobileViewsRow(props: { session: MobileSearchSession }) {
       <PillTabs
         scrollable
         contentClass="px-(--mobile-chrome-gutter)"
-        items={CATEGORIES}
+        items={CATEGORIES.filter(({ value }) => isKindOffered(value))}
         value={category()}
         onChange={(value) => props.session.setCategory(value)}
       />

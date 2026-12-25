@@ -1,5 +1,6 @@
 import { t } from '@app/lib/i18n';
 import { ScrollIndicators } from '@core/component/VerticalScrollIndicators';
+import { hasFeature } from '@core/constant/seanceScope';
 import { Popover } from '@kobalte/core/popover';
 import InfoIcon from '@phosphor/info.svg';
 import {
@@ -214,7 +215,14 @@ export function DeleteSavedViewConfirmation(
       }
       body={
         <>
-          <p>{props.description ?? t('savedViews.deleteDescription')}</p>
+          <Show
+            when={
+              props.description ??
+              (hasFeature('sharing') && t('savedViews.deleteDescription'))
+            }
+          >
+            {(text) => <p>{text()}</p>}
+          </Show>
           <Show when={props.error}>
             <p role="alert">{props.error}</p>
           </Show>

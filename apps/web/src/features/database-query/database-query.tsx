@@ -1,6 +1,7 @@
 import { useHasPaidAccess } from '@core/auth';
 import { databaseModelForPlan } from '@core/component/AI/constant';
 import { isFeatureEnabled, showDatabaseSql } from '@core/constant/featureFlags';
+import { hasFeature } from '@core/constant/seanceScope';
 import { fireAndForget } from '@core/util/fireAndForget';
 import { refreshInBackground } from '@queries/database-sql/create-database-sql-query';
 import { useDatabaseQueryDefinition } from '@queries/storage/database-queries';
@@ -273,7 +274,7 @@ export function DatabaseLiveQuestion(props: {
         sql={() => <SavedQuestionSql queryId={props.source.queryId} />}
         onDiscard={props.onDiscard}
         editor={
-          props.onSave
+          hasFeature('agents') && props.onSave
             ? (onClose) => (
                 <Show
                   when={props.source.queryId}

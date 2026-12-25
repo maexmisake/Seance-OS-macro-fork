@@ -54,6 +54,7 @@ import {
 } from '@components/app/tab-layout/open-in-new-tab';
 import { itemToBlockName } from '@core/constant/allBlocks';
 import { enableEntityAppearance } from '@core/constant/featureFlags';
+import { hasFeature } from '@core/constant/seanceScope';
 import { useUserId } from '@core/context/user';
 import { type HotkeyToken, TOKENS } from '@core/hotkey/tokens';
 import { isMobile } from '@core/mobile/isMobile';
@@ -775,7 +776,7 @@ export function createSoupEntityActions(
         onClick: async () =>
           refocusListAfter(await shareAction.executeWithSoup(entities, soup)),
       });
-    } else if (singleProject) {
+    } else if (singleProject && hasFeature('sharing')) {
       middleItems.push({
         id: 'share',
         icon: ShareIcon,

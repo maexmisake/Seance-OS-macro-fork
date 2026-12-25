@@ -7,6 +7,7 @@ import {
 import { t } from '@app/lib/i18n';
 import { HeaderActionGroup } from '@components/app/HeaderActionGroup';
 import { useSplitPanelOrThrow } from '@components/app/split-layout/layoutUtils';
+import { hasFeature } from '@core/constant/seanceScope';
 import { isTouchDevice } from '@core/mobile/isTouchDevice';
 import GanttIcon from '@icon/system/regular/chart-gantt.svg';
 import BoardIcon from '@icon/system/regular/kanban.svg';
@@ -136,10 +137,14 @@ function DesktopTasksControls(
             selectedIds={filters.selectedIds}
             onSelectionChange={filters.setSelected}
             onClear={filters.clear}
-            aiFilter={{
-              placeholder: t('tasksView.filterWithAi'),
-              onSubmit: filters.applyDescription,
-            }}
+            aiFilter={
+              hasFeature('agents')
+                ? {
+                    placeholder: t('tasksView.filterWithAi'),
+                    onSubmit: filters.applyDescription,
+                  }
+                : undefined
+            }
           />
         </div>
       </HeaderActionGroup>

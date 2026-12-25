@@ -2,6 +2,7 @@ import {
   defineQueryFilters,
   soupInputFromQuery,
 } from '@app/features/next-soup/filters/filter-store';
+import { hasFeature } from '@core/constant/seanceScope';
 import { isSkillEntity, type SkillEntity } from '@entity';
 import { queryReadyGate } from '@queries/gate';
 import {
@@ -31,7 +32,11 @@ export const QUICK_ACCESS_SKILLS_INPUT: SoupInitialInput = soupInputFromQuery(
 export function useQuickAccessSkillsQuery() {
   const query = useSoupItemsQuery(
     () => QUICK_ACCESS_SKILLS_INPUT,
-    () => ({ ...QUICK_ACCESS_FEED_OPTIONS, staleTime: STALE_TIME })
+    () => ({
+      ...QUICK_ACCESS_FEED_OPTIONS,
+      staleTime: STALE_TIME,
+      enabled: hasFeature('skills'),
+    })
   );
 
   const skills = createMemo<SkillEntity[]>(() =>

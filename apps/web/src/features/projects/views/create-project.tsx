@@ -1,6 +1,7 @@
 import { t } from '@app/lib/i18n';
 import type { EditorControls } from '@core/component/LexicalMarkdown/builder/types';
 import { setEditorStateFromMarkdown } from '@core/component/LexicalMarkdown/utils';
+import { hasFeature } from '@core/constant/seanceScope';
 import { fireAndForget } from '@core/util/fireAndForget';
 import { buildStartDateDefaultProperty } from '@entity/extractors-property';
 import { PropertyValuePill } from '@property/component/PropertyValuePill';
@@ -410,7 +411,10 @@ export function CreateProject(props: {
           </p>
         </Show>
         <EntityComposer.Footer class="items-center flex-wrap">
-          <Show when={props.templateEditor} fallback={<SharingToggle />}>
+          <Show
+            when={props.templateEditor}
+            fallback={hasFeature('sharing') && <SharingToggle />}
+          >
             {(editor) => (
               <TemplateOwnershipToggle
                 mode={editor().mode}

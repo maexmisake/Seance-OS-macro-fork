@@ -5,6 +5,7 @@ import {
   type FacetOption,
   NIL_UUID,
 } from '@app/features/soup/filters';
+import { hasFeatureFor } from '@core/constant/seanceScope';
 import {
   type EntityData,
   isGithubPrEntity,
@@ -144,6 +145,10 @@ const typeOptions: Record<HomeTypeFilter, HomeFacetOption> = {
   },
 };
 
+/** Whether this build has the items a type lists. GitHub's are pull requests. */
+export const offersHomeType = (id: string): boolean =>
+  hasFeatureFor(id === 'github' ? 'pr' : id);
+
 type HomeFilterGroup = {
   id: string;
   label: string;
@@ -154,7 +159,7 @@ export const HOME_TYPE_FILTER_GROUPS: HomeFilterGroup[] = [
   {
     id: 'type',
     label: 'Entity types',
-    options: Object.values(typeOptions),
+    options: Object.values(typeOptions).filter(({ id }) => offersHomeType(id)),
   },
 ];
 

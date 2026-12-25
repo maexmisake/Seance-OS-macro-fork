@@ -38,6 +38,7 @@ import { isTaskClosed } from '@entity/utils/task-properties';
 import { EntityType } from '@service-properties/generated/schemas/entityType';
 import { type Accessor, createMemo, untrack } from 'solid-js';
 import { match, P } from 'ts-pattern';
+import { isEntityTypeOffered } from '../../utils/pickable-property';
 
 export type DatabaseRowEntity = {
   id: string;
@@ -106,6 +107,7 @@ export function allowsEntityType(
   allowed: EntityType | EntityType[] | null | undefined,
   type: EntityType
 ): boolean {
+  if (!isEntityTypeOffered(type)) return false;
   if (!allowed) return true;
   return Array.isArray(allowed) ? allowed.includes(type) : allowed === type;
 }

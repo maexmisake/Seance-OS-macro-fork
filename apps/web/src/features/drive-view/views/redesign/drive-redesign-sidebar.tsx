@@ -13,6 +13,7 @@ import { TutorialSidebarItem } from '@app/features/video-tutorials';
 import { t } from '@app/lib/i18n';
 import { useFavoriteDisplayName } from '@app/util/favorites';
 import { useSplitPanel } from '@components/app/split-layout/layoutUtils';
+import { hasFeature } from '@core/constant/seanceScope';
 import { fireAndForget } from '@core/util/fireAndForget';
 import EmptyStateNoSearchMatchGraphic from '@design/empty-state-no-search-match.svg';
 import { isEntityDragData } from '@entity';
@@ -346,17 +347,19 @@ function DriveRedesignSidebarContent(props: {
             </ViewSidebar.Item>
           </DriveLocationMenu>
 
-          <DriveLocationMenu location={{ kind: 'tab', tab: 'shared' }}>
-            <ViewSidebar.Item
-              active={isTabActive('shared')}
-              onClick={() => navigateTab('shared')}
-            >
-              <ViewSidebar.Icon>
-                <UsersIcon class="size-4 shrink-0" aria-hidden="true" />
-              </ViewSidebar.Icon>
-              <span class="truncate">{t('drive.sharedWithMe')}</span>
-            </ViewSidebar.Item>
-          </DriveLocationMenu>
+          <Show when={hasFeature('sharing')}>
+            <DriveLocationMenu location={{ kind: 'tab', tab: 'shared' }}>
+              <ViewSidebar.Item
+                active={isTabActive('shared')}
+                onClick={() => navigateTab('shared')}
+              >
+                <ViewSidebar.Icon>
+                  <UsersIcon class="size-4 shrink-0" aria-hidden="true" />
+                </ViewSidebar.Icon>
+                <span class="truncate">{t('drive.sharedWithMe')}</span>
+              </ViewSidebar.Item>
+            </DriveLocationMenu>
+          </Show>
 
           <DriveLocationMenu location={{ kind: 'tab', tab: 'starred' }}>
             <ViewSidebar.Item
@@ -875,7 +878,8 @@ function DriveFolderSearchResults(props: {
                     ? t('drive.folderSearchEmptyDescription', {
                         query: props.query.trim(),
                       })
-                    : t('drive.folderSearchNoFoldersDescription')}
+                    : hasFeature('sharing') &&
+                      t('drive.folderSearchNoFoldersDescription')}
                 </span>
               }
               primaryAction={

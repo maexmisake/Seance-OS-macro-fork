@@ -1,5 +1,6 @@
 import { type PortalScope, ScopedPortal } from '@core/component/ScopedPortal';
 import { MenuScrollArea } from '@core/component/ScrollArea';
+import { hasFeature } from '@core/constant/seanceScope';
 import clickOutside from '@core/directive/clickOutside';
 import { fireAndForget } from '@core/util/fireAndForget';
 import PlusIcon from '@icon/system/regular/plus.svg';
@@ -171,7 +172,9 @@ export function TagsMenu(props: {
       currentTeamQuery.data?.team.name?.trim()) ||
     'Team';
   const scopeOptions = createMemo<{ scope: TagScope; label: string }[]>(() => [
-    { scope: 'team', label: `Shared with ${teamName()}` },
+    ...(hasFeature('sharing')
+      ? [{ scope: 'team' as const, label: `Shared with ${teamName()}` }]
+      : []),
     { scope: 'user', label: 'Personal' },
   ]);
   const createStepCount = () =>
@@ -332,9 +335,15 @@ export function TagsMenu(props: {
     }
   };
 
+  /** The new tag's color is chosen: ask whom it is for, or keep it personal. */
+  const confirmColor = () => {
+    setCreateStep('scope');
+    if (!hasFeature('sharing')) fireAndForget(createTag('user'), 'tags-menu');
+  };
+
   const selectCreateStep = () => {
     if (createStep() === 'color') {
-      setCreateStep('scope');
+      confirmColor();
       return;
     }
     const scope = scopeOptions()[selectedScopeIndex()]?.scope;
@@ -471,7 +480,7 @@ export function TagsMenu(props: {
                     onColorMouseEnter={setSelectedColorIndex}
                     onColorSelect={(index) => {
                       setSelectedColorIndex(index);
-                      setCreateStep('scope');
+                      confirmColor();
                     }}
                     onScopeMouseEnter={setSelectedScopeIndex}
                     onScopeSelect={(scope) =>

@@ -16,6 +16,7 @@ import {
   enableWhatsappLinked,
   isFeatureEnabled,
 } from '@core/constant/featureFlags';
+import { hasFeature } from '@core/constant/seanceScope';
 import {
   type EntityBucket,
   type EntityItem,
@@ -87,6 +88,7 @@ import { useMentionsMenuController } from './MentionsMenuController';
 import { rankMentions } from './utils/mention-ranking';
 import { createItemHandler } from './utils/mentionHandlers';
 import { sortMobileMentions } from './utils/mobileSort';
+import { offeredSources } from './utils/offered-sources';
 
 const TARGET_ITEMS = 8;
 const VIRTUAL_ITEM_HEIGHT = 36;
@@ -159,7 +161,7 @@ type MentionsMenuProps = {
 export function MentionsMenu(props: MentionsMenuProps) {
   return (
     <Suspense fallback={null}>
-      <MentionsMenuInner {...props} />
+      <MentionsMenuInner {...props} sources={offeredSources(props.sources)} />
     </Suspense>
   );
 }
@@ -624,7 +626,9 @@ function MentionsMenuInner(props: MentionsMenuProps) {
       },
       {
         id: 'documents',
-        label: 'Documents, Agents, & Tasks',
+        label: hasFeature('agents')
+          ? 'Documents, Agents, & Tasks'
+          : 'Documents & Tasks',
         getData: () => docs() ?? [],
         getFullCount: docsMention.totalCount,
         hasMore: docsMention.hasMore,

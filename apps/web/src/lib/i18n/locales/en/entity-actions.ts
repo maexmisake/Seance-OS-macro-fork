@@ -312,7 +312,7 @@ export default {
   },
   toastDuplicateFolderFailed: 'Unable to duplicate folder',
   folderDuplicateLimitHint:
-    'Folders with more than 100 files, chats, and subfolders can’t be duplicated.',
+    'Folders with more than 100 items can’t be duplicated.',
   toastGithubLinkCopied: 'GitHub link copied to clipboard',
   toastGithubLinkCopyFailed: 'Could not copy GitHub link',
   toastBranchNameCopied: 'Branch name copied to clipboard',

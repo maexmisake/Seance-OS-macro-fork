@@ -4,6 +4,7 @@ import {
   SettingsRow,
   SettingsSection,
 } from '@app/features/settings/primitives';
+import { hasFeature } from '@core/constant/seanceScope';
 import PlayIcon from '@icon/system/regular/play.svg';
 import { Button, Slider, ToggleSwitch } from '@ui';
 import { For, Show } from 'solid-js';
@@ -44,12 +45,12 @@ export function NotificationSoundSection(props: {
   return (
     <SettingsSection
       title="Sounds"
-      description="Sounds for notifications and browser calls. Saved on this device."
+      description={`Sounds for notifications${hasFeature('calls') ? ' and browser calls' : ''}. Saved on this device.`}
     >
       <SettingsCard>
         <SettingsRow
           label="Notification sounds"
-          description="Off by default. Incoming calls always ring."
+          description={`Off by default.${hasFeature('calls') ? ' Incoming calls always ring.' : ''}`}
         >
           <ToggleSwitch
             size="md"
@@ -59,36 +60,43 @@ export function NotificationSoundSection(props: {
             onChange={props.onEnabledChange}
           />
         </SettingsRow>
-        <SettingsRow
-          stackOnNarrow
-          label="Call sounds"
-          description="Play a sound when someone joins or leaves a browser call."
-        >
-          <Button
-            type="button"
-            variant="secondary"
-            size="sm"
-            onClick={() => props.onPreview('call-join')}
-          >
-            Preview join
-          </Button>
-          <Button
-            type="button"
-            variant="secondary"
-            size="sm"
-            onClick={() => props.onPreview('call-leave')}
-          >
-            Preview leave
-          </Button>
-          <ToggleSwitch
-            size="md"
+        <Show when={hasFeature('calls')}>
+          <SettingsRow
+            stackOnNarrow
             label="Call sounds"
-            labelClass="sr-only"
-            checked={props.settings.callSoundsEnabled}
-            onChange={props.onCallSoundsEnabledChange}
-          />
-        </SettingsRow>
-        <Show when={props.settings.enabled || props.settings.callSoundsEnabled}>
+            description="Play a sound when someone joins or leaves a browser call."
+          >
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              onClick={() => props.onPreview('call-join')}
+            >
+              Preview join
+            </Button>
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              onClick={() => props.onPreview('call-leave')}
+            >
+              Preview leave
+            </Button>
+            <ToggleSwitch
+              size="md"
+              label="Call sounds"
+              labelClass="sr-only"
+              checked={props.settings.callSoundsEnabled}
+              onChange={props.onCallSoundsEnabledChange}
+            />
+          </SettingsRow>
+        </Show>
+        <Show
+          when={
+            props.settings.enabled ||
+            (hasFeature('calls') && props.settings.callSoundsEnabled)
+          }
+        >
           <SettingsRow stackOnNarrow label="Volume">
             <Slider
               aria-label="Volume"
@@ -119,7 +127,11 @@ export function NotificationSoundSection(props: {
           </SettingsRow>
         </Show>
         <Show when={props.settings.enabled}>
-          <For each={NOTIFICATION_SOUND_CATEGORIES}>
+          <For
+            each={NOTIFICATION_SOUND_CATEGORIES.filter(
+              ({ feature }) => !feature || hasFeature(feature)
+            )}
+          >
             {(category) => {
               const current = () => props.settings.categories[category.id];
               return (

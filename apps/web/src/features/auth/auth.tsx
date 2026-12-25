@@ -7,6 +7,7 @@ import {
 } from '@app/features/onboarding/onboarding';
 import { useFeatureFlag } from '@app/lib/analytics/posthog';
 import { enableMicrosoftSignup } from '@core/constant/featureFlags';
+import { SELF_HOSTED } from '@core/constant/seanceScope';
 import { isNativeMobilePlatform } from '@core/mobile/isNativeMobilePlatform';
 import { virtualKeyboardVisible } from '@core/mobile/virtualKeyboard';
 import { deepEqual } from '@core/util/compareUtils';
@@ -35,8 +36,9 @@ export function Login(props: { signupMode?: boolean }) {
   const navigate = useNavigate();
   const email = typeof params.email === 'string' ? params.email : undefined;
   const microsoftSignup = useFeatureFlag(enableMicrosoftSignup);
+  // A self-hosted sign-up has no opening slides: they present Macro's service.
   const webSignup = () =>
-    props.signupMode === true && !isNativeMobilePlatform();
+    props.signupMode === true && !isNativeMobilePlatform() && !SELF_HOSTED;
   return (
     <AuthProvider value={createAppAuthContext()}>
       <AuthView
@@ -46,7 +48,7 @@ export function Login(props: { signupMode?: boolean }) {
         compact={virtualKeyboardVisible()}
         initialEmail={email}
         // Dev persona links (`?email=`) sign straight in against a local backend.
-        autoStart={import.meta.env.DEV && email !== undefined}
+        autoStart={import.meta.env.DEV && !SELF_HOSTED && email !== undefined}
         token={sessionTokenParam(params.token)}
         ssoFallbackNotice={ssoFallbackNotice(
           typeof params.sso_error === 'string' ? params.sso_error : undefined

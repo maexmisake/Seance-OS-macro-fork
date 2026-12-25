@@ -1,4 +1,5 @@
 import { InviteOfferPanel } from '@app/features/gtm-invite/InviteOfferPanel';
+import { SELF_HOSTED } from '@core/constant/seanceScope';
 import { isMobile } from '@core/mobile/isMobile';
 import { isNativeMobilePlatform } from '@core/mobile/isNativeMobilePlatform';
 import { storeListingUrl } from '@core/mobile/native-update-link';
@@ -41,11 +42,13 @@ export function Onboarding(props: { next?: string }) {
   // Phone browsers end on "Macro is better on desktop" before entering the
   // app; computers and the native apps go straight in. Decided as onboarding
   // finishes, so a rotation mid-flow counts. A phone held sideways is wider
-  // than `isMobile()`'s 640px and goes straight in, like a tablet.
+  // than `isMobile()`'s 640px and goes straight in, like a tablet. So does
+  // every phone on a self-hosted build, which Macro's apps cannot sign in to.
   const storePlatform = phoneStorePlatform(navigator.userAgent);
   const [handoffTarget, setHandoffTarget] = createSignal<string>();
   const finished = (target: string) => {
-    if (isMobile() && !isNativeMobilePlatform()) setHandoffTarget(target);
+    if (isMobile() && !isNativeMobilePlatform() && !SELF_HOSTED)
+      setHandoffTarget(target);
     else navigate(target, { replace: true });
   };
   const flow = () => (

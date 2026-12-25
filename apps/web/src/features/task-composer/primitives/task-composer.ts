@@ -30,6 +30,7 @@ import {
 } from '@core/component/LexicalMarkdown/utils';
 import type { PortalScope } from '@core/component/ScopedPortal';
 import { toast } from '@core/component/Toast/Toast';
+import { hasFeature } from '@core/constant/seanceScope';
 import { registerHotkey, useHotkeyDOMScope } from '@core/hotkey/hotkeys';
 import { isTouchDevice } from '@core/mobile/isTouchDevice';
 import { fireAndForget } from '@core/util/fireAndForget';
@@ -240,7 +241,9 @@ export function createTaskComposer(
   const team = () =>
     queryReadyGate(userTeams) ? userTeams.data.at(0) : undefined;
   // Without a team there is nobody to share with, whatever was last toggled.
-  const sharesWithTeam = () => (team() ? shareWithTeam() : false);
+  // Without the toggle, an earlier choice must not keep a task out of the team.
+  const sharesWithTeam = () =>
+    team() ? !hasFeature('sharing') || shareWithTeam() : false;
   const sharingHint = () =>
     shareWithTeam()
       ? t('tasksView.visibleToTeam')

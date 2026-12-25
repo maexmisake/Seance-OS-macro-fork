@@ -8,6 +8,7 @@ import {
   fileTypeToBlockName,
   resolveBlockAlias,
 } from '@core/constant/allBlocks';
+import { hasFeature } from '@core/constant/seanceScope';
 import { SERVER_HOSTS, staticFileIdEndpoint } from '@core/constant/servers';
 import { useHotkeyDOMScope } from '@core/hotkey/hotkeys';
 import { isTouchDevice } from '@core/mobile/isTouchDevice';
@@ -167,7 +168,7 @@ export function CanvasNextEditor(props: {
     : createGraphicsEditor(props.initial.document, options);
   onCleanup(editor.dispose);
   const presence =
-    backend && props.session
+    hasFeature('collaboration') && backend && props.session
       ? createCanvasPresence(
           editor,
           props.session,

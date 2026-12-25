@@ -1,6 +1,7 @@
 import { DOCS_BASE } from '@app/constants/docs-links';
 import { EMAIL_TAB_LABELS } from '@app/features/email-view/constants';
 import { t } from '@app/lib/i18n';
+import { hasFeature } from '@core/constant/seanceScope';
 import EmptyStateNoSearchMatchGraphic from '@design/empty-state-no-search-match.svg';
 import { EmptyStatePanel, PillButton } from '@ui';
 import { Show } from 'solid-js';
@@ -34,7 +35,13 @@ export function SearchEmptyState() {
     if (operator) return unmatchedSearchMessage(operator);
     const operators = apart();
     if (operators) return apartSearchMessage(operators);
-    if (!soup.searchAwaitingInput()) return t('searchResults.noResultsHint');
+    if (!soup.searchAwaitingInput()) {
+      return t(
+        hasFeature('channels') || hasFeature('email')
+          ? 'searchResults.noResultsHint'
+          : 'drive.emptySearchDescription'
+      );
+    }
     return searchWaitMessage(
       searchWaitReason(
         soup.searchText(),

@@ -94,6 +94,28 @@ async fn maps_every_office_runtime_error_to_expected_http_status_and_headers() {
             false,
         ),
         (
+            OfficeRuntimeError::Asset(OfficeAssetError::Opc(OpcError::Unsupported(
+                "password-protected".to_owned(),
+            ))),
+            StatusCode::BAD_REQUEST,
+            false,
+        ),
+        (
+            OfficeRuntimeError::Asset(OfficeAssetError::Opc(OpcError::MissingContentType(
+                PartPath::parse("/.DS_Store").expect("part"),
+            ))),
+            StatusCode::BAD_REQUEST,
+            false,
+        ),
+        (
+            OfficeRuntimeError::Word(WordError::Xml {
+                part: "/word/document.xml".to_owned(),
+                message: "unexpected end".to_owned(),
+            }),
+            StatusCode::BAD_REQUEST,
+            false,
+        ),
+        (
             OfficeRuntimeError::InvalidAsset("bad sha".to_owned()),
             StatusCode::BAD_REQUEST,
             false,
@@ -155,7 +177,19 @@ async fn maps_every_office_runtime_error_to_expected_http_status_and_headers() {
             false,
         ),
         (
+            OfficeRuntimeError::Asset(OfficeAssetError::Opc(OpcError::LimitExceeded(
+                "part of 300 MB".to_owned(),
+            ))),
+            StatusCode::PAYLOAD_TOO_LARGE,
+            false,
+        ),
+        (
             OfficeRuntimeError::InvalidRoomState("corrupt".to_owned()),
+            StatusCode::INTERNAL_SERVER_ERROR,
+            false,
+        ),
+        (
+            OfficeRuntimeError::Asset(OfficeAssetError::Backend("s3 down".to_owned())),
             StatusCode::INTERNAL_SERVER_ERROR,
             false,
         ),

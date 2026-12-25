@@ -1,4 +1,5 @@
 import type { BlockAlias, BlockName } from '@core/block';
+import { hasFeature } from '@core/constant/seanceScope';
 import { fireAndForget } from '@core/util/fireAndForget';
 import { queryReadyGate } from '@queries/gate';
 import {
@@ -90,6 +91,7 @@ export function useShareModal(
   });
 
   return () => {
+    if (!hasFeature('sharing')) return;
     const initial = props();
     if (initial) openWith(initial);
     else setPending(true);

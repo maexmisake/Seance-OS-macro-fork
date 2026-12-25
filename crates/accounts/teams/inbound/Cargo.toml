@@ -17,6 +17,7 @@ ai_toolset = { workspace = true, optional = true }
 anyhow = { workspace = true }
 async-trait = { workspace = true, optional = true }
 axum = {workspace = true}
+macro_env = { workspace = true }
 macro_user_id = { workspace = true }
 model_error_response = {workspace = true}
 non_empty = { workspace = true }

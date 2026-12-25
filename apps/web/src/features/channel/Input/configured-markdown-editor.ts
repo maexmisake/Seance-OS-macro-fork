@@ -3,6 +3,7 @@ import {
   FORM_ACTION,
 } from '@app/features/block-form/composer-actions';
 import type { Action } from '@core/component/LexicalMarkdown/plugins/actions/types';
+import { hasFeature } from '@core/constant/seanceScope';
 import {
   createConfiguredMessageEditor,
   type MessageEditorOptions,
@@ -13,6 +14,7 @@ import {
  * (`sendMessage`) also offers `/poll`, which posts the poll at once.
  */
 export function channelComposerActions(sendMessage?: () => void): Action[] {
+  if (!hasFeature('forms')) return [];
   return sendMessage
     ? [createPollAction(sendMessage), FORM_ACTION]
     : [FORM_ACTION];

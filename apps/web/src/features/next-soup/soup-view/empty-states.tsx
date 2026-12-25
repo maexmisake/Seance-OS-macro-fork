@@ -6,6 +6,7 @@ import {
   useCreateAction,
 } from '@app/features/command/Launcher';
 import { openNewChannelModal } from '@channel/CreateChannelModal';
+import { hasFeature } from '@core/constant/seanceScope';
 import { useAddInboxFlow, useEmailLinksStatus } from '@core/email-link';
 import { TOKENS } from '@core/hotkey/tokens';
 import { fireAndForget } from '@core/util/fireAndForget';
@@ -112,7 +113,11 @@ export function EmptyState(props: {
               ? `No results for "${soup.searchText()}"`
               : 'No results'
           }
-          description="Search across messages, documents, tasks, and more. Try a different query or broaden your filters."
+          description={
+            hasFeature('channels')
+              ? 'Search across messages, documents, tasks, and more. Try a different query or broaden your filters.'
+              : 'Try a different query or broaden your filters.'
+          }
           documentationUrl={`${DOCS_BASE}/product/search`}
         />
       </Match>
@@ -287,7 +292,11 @@ export function EmptyState(props: {
         <EmptyStatePanel
           graphic={EmptyStateFolderGraphic}
           title="No folders"
-          description="Folders let you organize conversations, documents, and tasks into projects. Create a folder or drop files below to get started."
+          description={
+            hasFeature('agents')
+              ? 'Folders let you organize conversations, documents, and tasks into projects. Create a folder or drop files below to get started.'
+              : 'Create a folder or drop files below to get started.'
+          }
           primaryAction={{
             label: 'New folder',
             icon: PlusIcon,
@@ -306,7 +315,9 @@ export function EmptyState(props: {
           title="No items to show"
           description={
             <>
-              Search across messages, documents, tasks, and more.
+              {hasFeature('channels')
+                ? 'Search across messages, documents, tasks, and more.'
+                : 'Search across documents, tasks, and more.'}
               {/* The rail opens Search directly, so point to the command menu here. */}
               <Show when={commandMenuKey()}>
                 {(key) => (

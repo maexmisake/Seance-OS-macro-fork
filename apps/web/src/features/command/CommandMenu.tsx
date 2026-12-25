@@ -69,6 +69,7 @@ import { useUniversalInputEnabled } from '../universal-input/use-universal-input
 import { actOnCurrentSelection } from './act-on-current-selection';
 import { commandSearchResultKey } from './contact-items';
 import { defaultCommandResultIndex } from './core/default-result-index';
+import { isKindOffered } from './core/offered-kinds';
 import { shouldUseUniversalInputForSearch } from './core/universal-input-mode';
 import { destinationTakesKeyboard } from './destination-takes-keyboard';
 import { createCommandResultOpener } from './open-command-result';
@@ -517,7 +518,7 @@ function CommandSearchMenu(
   let categoryPointer = false;
 
   const analytics = useAnalytics();
-  const categories = () => CATEGORIES;
+  const categories = () => CATEGORIES.filter(({ id }) => isKindOffered(id));
   const categoryFilter = () => CommandState.categoryFilter();
 
   const { popoverSplit } = useSplitLayout();

@@ -1,4 +1,5 @@
 import { ENABLE_SEARCH_SERVICE } from '@core/constant/featureFlags';
+import { hasFeature } from '@core/constant/seanceScope';
 import { useChannelDirectory } from '@core/context/channels';
 import { throwOnErr } from '@core/util/result';
 import type {
@@ -8,7 +9,9 @@ import type {
   SearchData,
   WithSearch,
 } from '@entity';
+import { isOfferedEntity } from '@entity/types/entity';
 import { queryReadyGate } from '@queries/gate';
+import { NIL_ENTITY_ID } from '@queries/soup/graphql/entity-input';
 import { soupKeys } from '@queries/soup/keys';
 import { straightenQuotes } from '@queries/soup/search-quotes';
 import {
@@ -28,7 +31,10 @@ import {
   type ChannelSearchRequest,
   searchClient,
 } from '@service-search/client';
-import type { UnifiedSearchRequest } from '@service-search/generated/models';
+import type {
+  EntityFilters,
+  UnifiedSearchRequest,
+} from '@service-search/generated/models';
 import { getGraphqlSoupCacheHost } from '@service-storage/graphql-soup';
 import {
   infiniteQueryOptions,
@@ -57,6 +63,25 @@ interface SearchQueryOptions {
  */
 export const validateSearchServiceText = (text: string) => {
   return straightenQuotes(text).replaceAll('"', '').trim().length > 0;
+};
+
+/** The kinds this build leaves out, which no search asks for: the service
+ * skips a kind whose ids hold the nil id. */
+const LEFT_OUT_KINDS: EntityFilters = {
+  ...(!hasFeature('agents') && {
+    agent_session_filters: { ids: [NIL_ENTITY_ID] },
+    chat_filters: { chat_ids: [NIL_ENTITY_ID] },
+  }),
+  ...(!hasFeature('calendar') && {
+    calendar_event_filters: { calendar_event_ids: [NIL_ENTITY_ID] },
+  }),
+  ...(!hasFeature('calls') && { call_filters: { call_ids: [NIL_ENTITY_ID] } }),
+  ...(!hasFeature('channels') && {
+    channel_filters: { channel_ids: [NIL_ENTITY_ID] },
+  }),
+  ...(!hasFeature('email') && {
+    email_filters: { email_thread_ids: [NIL_ENTITY_ID] },
+  }),
 };
 
 /** A hit by what it shows and where it leads, so a repeat counts once. */
@@ -129,7 +154,10 @@ function searchRows(
         withCachedReadStates(
           page.results
             .flatMap((result) => mapSearchResponseItem(result, searchQuery))
-            .filter((entity): entity is WithSearch<EntityData> => !!entity),
+            .filter(
+              (entity): entity is WithSearch<EntityData> =>
+                !!entity && isOfferedEntity(entity)
+            ),
           page.readStatesAtFetch,
           readStates
         )
@@ -154,7 +182,10 @@ function searchSoupQueryOptions(
           await searchClient.search(
             {
               params: ctx.pageParam,
-              request: { ...args.body },
+              request: {
+                ...args.body,
+                filters: { ...args.body.filters, ...LEFT_OUT_KINDS },
+              },
             },
             { signal: ctx.signal }
           )

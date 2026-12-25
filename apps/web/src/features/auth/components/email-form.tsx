@@ -1,3 +1,4 @@
+import { SELF_HOSTED } from '@core/constant/seanceScope';
 import ArrowLeft from '@icon/system/regular/arrow-left.svg';
 import ArrowRight from '@icon/system/regular/arrow-right.svg';
 import { Show } from 'solid-js';
@@ -46,10 +47,12 @@ export function EmailForm(props: {
         Continue
         <ArrowRight class="size-5 shrink-0" />
       </AuthButton>
-      <AuthButton variant="secondary" onClick={props.onBack}>
-        <ArrowLeft class="size-5 shrink-0" />
-        Back to sign in
-      </AuthButton>
+      <Show when={!SELF_HOSTED}>
+        <AuthButton variant="secondary" onClick={props.onBack}>
+          <ArrowLeft class="size-5 shrink-0" />
+          Back to sign in
+        </AuthButton>
+      </Show>
     </form>
   );
 }

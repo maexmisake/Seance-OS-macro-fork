@@ -118,10 +118,6 @@ impl PresignedUploadUrlPort for S3UploadUrlAdapter {
 
     #[tracing::instrument(skip(self), err)]
     async fn copy_object(&self, source_key: &str, destination_key: &str) -> anyhow::Result<()> {
-        if macro_aws_config::is_local_aws() {
-            return Ok(());
-        }
-
         self.client
             .copy_object()
             .bucket(&self.document_storage_bucket)

@@ -3,6 +3,7 @@ import {
   MobileDrawer,
   scrollToFocusedInput,
 } from '@components/app/mobile/MobileDrawer';
+import { hasFeature } from '@core/constant/seanceScope';
 import { triggerFocusNewElement } from '@core/directive/focusInput';
 import { fireAndForget } from '@core/util/fireAndForget';
 import {
@@ -320,19 +321,21 @@ export function DriveRedesignMobileItemSheet(props: {
                               </span>
                             </MobileDrawer.Item>
 
-                            <MobileDrawer.Item
-                              onClick={() => {
-                                const target = entity();
-                                props.onClose();
-                                host.shareEntities([target]);
-                              }}
-                            >
-                              <ShareIcon
-                                class="size-5 shrink-0 text-ink-muted"
-                                aria-hidden="true"
-                              />
-                              <span>{t('drive.share')}</span>
-                            </MobileDrawer.Item>
+                            <Show when={hasFeature('sharing')}>
+                              <MobileDrawer.Item
+                                onClick={() => {
+                                  const target = entity();
+                                  props.onClose();
+                                  host.shareEntities([target]);
+                                }}
+                              >
+                                <ShareIcon
+                                  class="size-5 shrink-0 text-ink-muted"
+                                  aria-hidden="true"
+                                />
+                                <span>{t('drive.share')}</span>
+                              </MobileDrawer.Item>
+                            </Show>
 
                             <Show when={entity().type === 'document'}>
                               <MobileDrawer.Item

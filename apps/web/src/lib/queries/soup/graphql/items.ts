@@ -1,4 +1,5 @@
 import type { ChannelEntity } from '@entity';
+import { isOfferedEntity } from '@entity/types/entity';
 import type { TraceContext } from '@macro-inc/observability';
 import type { CombinedError } from '@urql/core';
 import { type Accessor, createMemo, untrack } from 'solid-js';
@@ -247,6 +248,7 @@ export function createGraphqlSoupItemsQuery(
         key: soupItemKey(rawRecord),
         entity:
           displayable &&
+          isOfferedEntity(entity) &&
           graphqlSoupRecordListed(rawRecord, { showSupportedForeignEntities })
             ? entity
             : undefined,

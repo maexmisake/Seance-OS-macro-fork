@@ -8,6 +8,7 @@ import { t } from '@app/lib/i18n';
 import type { FileOperation } from '@components/app/split-layout/components/SplitFileMenu';
 import { SplitFileMenu } from '@components/app/split-layout/components/SplitFileMenu';
 import { Permissions } from '@core/component/SharePermissions';
+import { hasFeature } from '@core/constant/seanceScope';
 import type { ProjectEntity } from '@entity';
 import ShareIcon from '@icon/share.svg';
 import SplitIcon from '@icon/system/regular/columns.svg';
@@ -41,12 +42,16 @@ function FolderBreadcrumbMenu(props: {
           },
         ]
       : []),
-    {
-      label: t('drive.share'),
-      icon: ShareIcon,
-      action: () => props.onShare(entity()),
-      group: 'sharing',
-    },
+    ...(hasFeature('sharing')
+      ? [
+          {
+            label: t('drive.share'),
+            icon: ShareIcon,
+            action: () => props.onShare(entity()),
+            group: 'sharing' as const,
+          },
+        ]
+      : []),
     { op: 'rename' },
     { op: 'copy' },
     { op: 'moveToProject' },

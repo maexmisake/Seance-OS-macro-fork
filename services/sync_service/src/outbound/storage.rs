@@ -14,6 +14,9 @@ pub mod backends;
 pub mod op_log;
 pub mod snapshot;
 
+/// A stored value holds 2 MB, and a byte in the log takes up to three of them.
+const MAX_LOGGED_UPDATE: usize = 650_000;
+
 pub struct SessionStorage {
     snapshot_storage: Storage,
     oplog: DurableKVStorage,
@@ -121,13 +124,30 @@ impl SessionStorage {
         Ok(res)
     }
 
+    /// Whether the log cannot hold an update, such as a picture in a spreadsheet.
+    /// Refusing it would hold up every later edit.
+    pub fn too_large_to_log(update: &[u8]) -> bool {
+        update.len() > MAX_LOGGED_UPDATE
+    }
+
     /// Persist an update and return its change status and touched Lexical nodes.
+    /// One that is too large to log is only imported: the caller has to store
+    /// the whole document before it confirms the update.
     pub async fn append_pending_operation(
         &self,
         operation: &[u8],
         document_state: &DocumentState,
     ) -> Result<ImportedUpdate> {
-        self.oplog.apply_op(document_state, operation).await
+        if !Self::too_large_to_log(operation) {
+            return self.oplog.apply_op(document_state, operation).await;
+        }
+        let imported = document_state.import(operation)?;
+        if imported.incomplete {
+            return Err(Error::from(
+                "large update needs operations this document lacks",
+            ));
+        }
+        Ok(imported)
     }
 
     pub async fn clear_applied_ops(&self) -> Result<()> {

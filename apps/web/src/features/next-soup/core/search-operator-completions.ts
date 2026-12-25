@@ -9,6 +9,11 @@ import {
   peopleNamedBy,
 } from '@app/components/view-shell/trailing-name';
 import { namesMailView } from '@app/features/email-view/search/email-search-operators';
+import {
+  hasFeature,
+  hasFeatureFor,
+  type SeanceFeature,
+} from '@core/constant/seanceScope';
 import { memberAddressMatch } from '@core/util/member-address-match';
 import { match } from 'ts-pattern';
 import {
@@ -564,6 +569,29 @@ export function searchOperatorTypedWhole(
   );
 }
 
+/** The features whose items an operator finds, when only theirs. */
+const OPERATOR_FEATURES: Partial<Record<string, readonly SeanceFeature[]>> = {
+  from: ['calendar', 'calls', 'channels', 'email'],
+  in: ['channels', 'email'],
+  inbox: ['email'],
+  is: ['email'],
+};
+
+/** Whether this build has items the operator a row writes can find. */
+function findsOffered({ insert }: SearchOperatorCompletion): boolean {
+  const [name = '', value = ''] = insert.replace(/^-/, '').split(':');
+  if (name === 'type') {
+    return hasFeatureFor(searchOperatorTypeNamed(value) ?? value);
+  }
+  if (
+    name === 'status' &&
+    (SEARCH_OPERATOR_CALL_STATUSES as readonly string[]).includes(value)
+  ) {
+    return hasFeature('calls');
+  }
+  return OPERATOR_FEATURES[name]?.some(hasFeature) ?? true;
+}
+
 /**
  * The rows for the operator being typed at the end of `text`. A field that
  * binds a picked channel (`bindsChannels`) keeps channels of one name listed
@@ -579,10 +607,11 @@ export function searchOperatorCompletions(
   const token = searchTokenAtEnd(text) ?? '';
   // A field with a scope offers only the operators it applies.
   const offered = (row: SearchOperatorCompletion) =>
-    !scope ||
-    scope.operators.some((name) =>
-      row.insert.toLowerCase().startsWith(`${name}:`)
-    );
+    findsOffered(row) &&
+    (!scope ||
+      scope.operators.some((name) =>
+        row.insert.toLowerCase().startsWith(`${name}:`)
+      ));
   // An operator typed whole needs no row, whatever its case, unless it names
   // channels of one name the field can tell apart by a pick.
   const whole = (row: SearchOperatorCompletion) =>

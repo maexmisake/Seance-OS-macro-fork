@@ -1,3 +1,4 @@
+import { hasFeature, type SeanceFeature } from '@core/constant/seanceScope';
 import type { EntityData } from '@entity/types/entity';
 import type { EntityType } from '@service-properties/generated/schemas/entityType';
 import type { UnifiedSearchResponseItem } from '@service-search/generated/models';
@@ -5,12 +6,13 @@ import type { SoupApiItem } from '@service-storage/generated/schemas/soupApiItem
 import type {
   EntityRefInput,
   GraphqlEntityFilterAst,
+  SoupInitialInput,
   SoupInput,
 } from '@service-storage/graphql/generated/graphql';
 import { match } from 'ts-pattern';
 import type { SoupEntityTag } from '../normalized-cache/types';
 
-const NIL_ENTITY_ID = '00000000-0000-0000-0000-000000000000';
+export const NIL_ENTITY_ID = '00000000-0000-0000-0000-000000000000';
 
 // The kinds a Soup filter selects when it names no filter for them, each
 // excluded by a filter on the nil id. Initiatives, database rows, CRM
@@ -39,6 +41,54 @@ const KIND_FILTERS = [
 ] as const satisfies readonly (keyof GraphqlEntityFilterAst)[];
 
 type KindFilter = (typeof KIND_FILTERS)[number];
+
+/** The feature behind each kind a build can leave out. */
+const KIND_FILTER_FEATURES = {
+  calendarEventFilter: 'calendar',
+  chatFilter: 'agents',
+  agentSessionFilter: 'agents',
+  emailFilter: 'email',
+  channelFilter: 'channels',
+  channelThreadFilter: 'channels',
+  callFilter: 'calls',
+  crmCompanyFilter: 'crm',
+  crmContactFilter: 'crm',
+  foreignEntityFilter: 'reviews',
+  githubPullRequestFilter: 'reviews',
+  formFilter: 'forms',
+} as const satisfies Partial<
+  Record<keyof GraphqlEntityFilterAst, SeanceFeature>
+>;
+
+const LEFT_OUT_KIND_FILTERS = (
+  Object.keys(KIND_FILTER_FEATURES) as (keyof typeof KIND_FILTER_FEATURES)[]
+).filter((field) => !hasFeature(KIND_FILTER_FEATURES[field]));
+
+/**
+ * A list's first-page input without the kinds this build leaves out, so its
+ * pages and counts hold only rows it shows.
+ */
+export function offeredSoupInput<
+  T extends Pick<SoupInitialInput, 'filters' | 'sortMethod'>,
+>(input: T): T {
+  if (LEFT_OUT_KIND_FILTERS.length === 0) return input;
+  const {
+    channelFilter: _channelFilter,
+    emailFilter: _emailFilter,
+    ...touchedExclusions
+  } = NO_DEFAULT_KINDS;
+  // The touched feed refuses any channel or mail filter. The list drops those
+  // rows as it reads them (`isOfferedEntity`).
+  const exclusions: GraphqlEntityFilterAst =
+    input.sortMethod === 'TOUCHED_BY_ME' ? touchedExclusions : NO_DEFAULT_KINDS;
+  const filters: GraphqlEntityFilterAst = { ...input.filters };
+  for (const field of LEFT_OUT_KIND_FILTERS) {
+    delete filters[field];
+    if (field in exclusions)
+      Object.assign(filters, { [field]: exclusions[field] });
+  }
+  return { ...input, filters };
+}
 
 /** The filter field of each kind `soupEntityRefKey` names, by typename. */
 const KIND_FILTER_BY_TYPENAME: Readonly<Record<string, KindFilter>> = {

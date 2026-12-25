@@ -7,12 +7,12 @@ import {
   enableAgentNotifications,
   enableWhatsappLinked,
 } from '@core/constant/featureFlags';
+import { hasFeature, hasFeatureFor } from '@core/constant/seanceScope';
 import { isNativeMobilePlatform } from '@core/mobile/isNativeMobilePlatform';
 import { fireAndForget } from '@core/util/fireAndForget';
 import {
   EMAIL_DIGEST_NOTIFICATION_TYPE,
   listedNotificationEvents,
-  NOTIFICATION_EVENT_GROUPS,
   WHATSAPP_MOBILE_NOTIFICATION_TYPE,
 } from '@notifications/notification-event-catalog';
 import { useNotificationSettings } from '@notifications/notification-settings';
@@ -32,6 +32,7 @@ import { ToggleSwitch } from '@ui';
 import { Skeleton } from '@ui/components/Skeleton';
 import { createSignal, For, getOwner, Show } from 'solid-js';
 import { SettingsRowsSkeleton } from './components/settings-skeletons';
+import { OFFERED_NOTIFICATION_GROUPS } from './core/notification-groups';
 import { ExternalNotificationSettings } from './ExternalNotificationSettings';
 import { MutedItemRow } from './MutedItemRow';
 import {
@@ -57,7 +58,7 @@ export function Notifications() {
     !preferencesQuery.isError && queryReadyGate(preferencesQuery);
   const mutedEntities = () =>
     !mutedEntitiesQuery.isError && queryReadyGate(mutedEntitiesQuery)
-      ? mutedEntitiesQuery.data
+      ? mutedEntitiesQuery.data.filter((item) => hasFeatureFor(item.item_type))
       : [];
 
   const disabledTypes = () =>
@@ -155,26 +156,28 @@ export function Notifications() {
               </SettingsRow>
             )}
           </Show>
-          <SettingsRow
-            label="Email digest"
-            description="A periodic email of unread notifications. Inbox items are unchanged."
-          >
-            <Show when={prefsReady()} fallback={<ToggleSkeleton />}>
-              <ToggleSwitch
-                size="md"
-                checked={isTypeEnabled(EMAIL_DIGEST_NOTIFICATION_TYPE)}
-                onChange={(enabled) =>
-                  toggleType(EMAIL_DIGEST_NOTIFICATION_TYPE, enabled)
-                }
-              />
-            </Show>
-          </SettingsRow>
+          <Show when={hasFeature('email')}>
+            <SettingsRow
+              label="Email digest"
+              description="A periodic email of unread notifications. Inbox items are unchanged."
+            >
+              <Show when={prefsReady()} fallback={<ToggleSkeleton />}>
+                <ToggleSwitch
+                  size="md"
+                  checked={isTypeEnabled(EMAIL_DIGEST_NOTIFICATION_TYPE)}
+                  onChange={(enabled) =>
+                    toggleType(EMAIL_DIGEST_NOTIFICATION_TYPE, enabled)
+                  }
+                />
+              </Show>
+            </SettingsRow>
+          </Show>
         </SettingsCard>
       </SettingsSection>
 
       <NotificationSoundSettingsView />
 
-      <For each={NOTIFICATION_EVENT_GROUPS}>
+      <For each={OFFERED_NOTIFICATION_GROUPS}>
         {(group) => (
           <SettingsSection title={group.label}>
             <SettingsCard>
@@ -206,7 +209,7 @@ export function Notifications() {
         )}
       </For>
 
-      <Show when={whatsappLinked().enabled}>
+      <Show when={hasFeature('whatsapp') && whatsappLinked().enabled}>
         <ExternalNotificationSettings
           whatsappOnMobile={isTypeEnabled(WHATSAPP_MOBILE_NOTIFICATION_TYPE)}
           disabled={!prefsReady()}

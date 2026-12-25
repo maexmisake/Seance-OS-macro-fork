@@ -22,6 +22,7 @@ import { usePropertySelection } from '../../hooks/usePropertySelection';
 import type { PropertyDefinitionDomain } from '../../types';
 import { useSearchInputFocus } from '../../utils/focus';
 import { PropertyDataTypeIcon } from '../../utils/PropertyDataTypeIcon';
+import { isPropertyOffered } from '../../utils/pickable-property';
 import { propertyTypeLabel } from '../../utils/property-data-type';
 import { propertyNameMatches } from '../../utils/transforms';
 import { CreatePropertyForm, type CreateStep } from './CreatePropertyForm';
@@ -221,8 +222,12 @@ function ChooseStep(props: {
   const name = () => props.query.trim();
   const exactMatch = () => {
     const typed = name().toLowerCase();
-    return allProperties().some((property) =>
-      propertyNameMatches(property.id, property.displayName, typed)
+    // One this build leaves out has no row, so it must not hide Create, which
+    // says why its name is taken.
+    return allProperties().some(
+      (property) =>
+        isPropertyOffered(property) &&
+        propertyNameMatches(property.id, property.displayName, typed)
     );
   };
   const rows = createMemo<Row[]>(() => {

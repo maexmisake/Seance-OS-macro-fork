@@ -9,6 +9,7 @@ import {
 } from '@app/features/scheduling/public-booking';
 import { useRouteParams } from '@app/lib/split-router';
 import { publishLoginSuccess } from '@core/auth/login-events';
+import { hasFeature } from '@core/constant/seanceScope';
 import { isNativeMobilePlatform } from '@core/mobile/isNativeMobilePlatform';
 import { lazy } from '@core/util/lazy';
 import { useNavigate } from '@solidjs/router';
@@ -47,12 +48,15 @@ export function MobileEmailSignupRedirect() {
   return null;
 }
 
+/** The native apps' own sign-up, which is about connecting Gmail and GitHub. */
+const nativeSignup = () => isNativeMobilePlatform() && hasFeature('email');
+
 export function WelcomePage() {
-  return isNativeMobilePlatform() ? <MobileAuthWelcome /> : <Login />;
+  return nativeSignup() ? <MobileAuthWelcome /> : <Login />;
 }
 
 export function OnboardingPage() {
-  return isNativeMobilePlatform() ? <MobileOnboarding /> : <Onboarding />;
+  return nativeSignup() ? <MobileOnboarding /> : <Onboarding />;
 }
 
 export function LoginPopupSuccess() {

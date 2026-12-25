@@ -1,4 +1,5 @@
 import { t } from '@app/lib/i18n';
+import { hasFeature } from '@core/constant/seanceScope';
 import TagIcon from '@icon/system/regular/tag-simple.svg';
 import TrashIcon from '@icon/system/regular/trash.svg';
 import XIcon from '@icon/system/regular/x.svg';
@@ -229,7 +230,7 @@ export function TagEditorDialog(props: {
               />
             </EditorRow>
 
-            <Show when={props.mode?.type === 'create'}>
+            <Show when={hasFeature('sharing') && props.mode?.type === 'create'}>
               <EditorRow label={t('taskProperties.fieldSharing')}>
                 <Tabs
                   aria-label={t('taskProperties.fieldSharing')}

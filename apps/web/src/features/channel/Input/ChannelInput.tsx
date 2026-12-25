@@ -25,6 +25,7 @@ import {
 import { handleUserMention } from '@core/component/LexicalMarkdown/utils/mentionsUtils';
 import { isMacroAgentId } from '@core/constant/macroAgent';
 import { isMacroNewId } from '@core/constant/macroNew';
+import { hasFeature } from '@core/constant/seanceScope';
 import { registerHotkey, useHotkeyDOMScope } from '@core/hotkey/hotkeys';
 import { createMessageComposer } from '@core/messages/create-message-composer';
 import { isMobile } from '@core/mobile/isMobile';
@@ -141,7 +142,7 @@ type ChannelInputFeatures = {
 const ALL_FEATURES: ChannelInputFeatures = {
   mentions: true,
   createItems: true,
-  gifs: true,
+  gifs: hasFeature('integrations'),
   richBlocks: true,
   attachments: true,
   dictation: true,

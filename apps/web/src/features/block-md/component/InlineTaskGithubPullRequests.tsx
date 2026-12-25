@@ -3,6 +3,7 @@ import { tryOpenGithubPullRequestExternally } from '@app/preferences/github-pull
 import { GithubPullRequestStatusIcon } from '@components/app/side-panel';
 import { useSplitLayout } from '@components/app/split-layout/layout';
 import { USE_MACRO_PR_SUMMARY_BLOCK } from '@core/constant/featureFlags';
+import { hasFeature } from '@core/constant/seanceScope';
 import { TOKENS } from '@core/hotkey/tokens';
 import { copyBranchNameToClipboard } from '@core/util/branchName';
 import { openInNewSplitForMention } from '@core/util/openInNewSplit';
@@ -206,7 +207,7 @@ function InlineTaskGithubPullRequestsContent(props: {
 export function InlineTaskGithubPullRequests(): JSX.Element {
   const { documentId, kind } = useMarkdownDocument();
   const blockId = documentId();
-  const isTask = kind() === 'task';
+  const isTask = kind() === 'task' && hasFeature('reviews');
 
   return (
     <Show when={isTask}>

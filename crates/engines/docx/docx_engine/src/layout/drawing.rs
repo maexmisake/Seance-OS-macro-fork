@@ -357,7 +357,8 @@ fn drawingml(t: &Arc<XmlTree>, holder: NodeId) -> Option<Drawing> {
         let dist = |n: &str| {
             t.attr(holder, Ns::NONE, n)
                 .and_then(parse_int)
-                .map_or(0.0, emu)
+                // Word stores -1 as an unsigned number, 4294967295.
+                .map_or(0.0, |v| emu(i64::from(v as i32)))
         };
         let wrap_el = t
             .children(holder)

@@ -5,6 +5,7 @@ import {
   usePageViewTracking,
   withAuth,
 } from '@components/app/split-layout/split-router/app-route-shell';
+import { hasFeature } from '@core/constant/seanceScope';
 import { Show } from 'solid-js';
 import { activitySearch } from './activity-search';
 import { ActivityFeedSkeleton } from './components/activity-feed-skeleton';
@@ -17,7 +18,7 @@ function TrackedActivityView() {
   const [search, setSearch] = createSearchParams(activitySearch);
   return (
     <MyActivityView
-      scope={search.scope}
+      scope={hasFeature('teams') ? search.scope : 'mine'}
       onScopeChange={(scope) => setSearch({ scope }, { history: 'replace' })}
       onOpen={openEntityInSplit}
     />

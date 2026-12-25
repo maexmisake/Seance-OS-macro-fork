@@ -4,6 +4,7 @@ import { EntityIcon } from '@core/component/EntityIcon';
 import { openDocument } from '@core/component/LexicalMarkdown/component/core/BlockLink';
 import { LexicalWrapperContext } from '@core/component/LexicalMarkdown/context/LexicalWrapperContext';
 import { toast } from '@core/component/Toast/Toast';
+import { hasFeature } from '@core/constant/seanceScope';
 import { useOptionalUserContext } from '@core/context/user';
 import { isTouchDevice } from '@core/mobile/isTouchDevice';
 import { fireAndForget } from '@core/util/fireAndForget';
@@ -88,6 +89,7 @@ export function DocumentDatabase(props: {
   const databaseEditor = useDatabaseEditor();
   const user = useOptionalUserContext();
   const requestTarget = () => {
+    if (!hasFeature('sharing')) return;
     if (!user?.isAuthenticated() || !detail.isError) return;
     if (
       thrownResultErrorHasCode(detail.error, 'UNAUTHORIZED') ||

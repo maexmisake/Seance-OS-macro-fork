@@ -1,4 +1,5 @@
 import { DOCS_BASE } from '@app/constants/docs-links';
+import { hasFeature } from '@core/constant/seanceScope';
 import { type useAddInboxFlow, useEmailLinksStatus } from '@core/email-link';
 import { fireAndForget } from '@core/util/fireAndForget';
 import EmptyStateInboxTrayGraphic from '@design/empty-state-inbox-tray.svg';
@@ -25,7 +26,11 @@ export function HomeEmptyState(props: {
             centered
             graphic={EmptyStateNoSearchMatchGraphic}
             title={`No results for "${search()}"`}
-            description="Search across messages, documents, tasks, and more. Try a different query or broaden your filters."
+            description={
+              hasFeature('channels')
+                ? 'Search across messages, documents, tasks, and more. Try a different query or broaden your filters.'
+                : 'Try a different query or broaden your filters.'
+            }
             documentationUrl={`${DOCS_BASE}/product/search`}
           />
         )}
@@ -43,6 +48,14 @@ export function HomeEmptyState(props: {
             onClearFilters={() => setFacets({})}
           />
         </EmptyStatePanel>
+      </Match>
+
+      <Match when={!hasFeature('email')}>
+        <EmptyStatePanel
+          graphic={EmptyStateInboxTrayGraphic}
+          title="Welcome home"
+          description="Your recent work and notifications will appear here."
+        />
       </Match>
 
       <Match when={!emailActive()}>

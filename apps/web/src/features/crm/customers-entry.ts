@@ -1,3 +1,4 @@
+import { hasFeature } from '@core/constant/seanceScope';
 import { queryReadyGate } from '@queries/gate';
 import { useCurrentTeamQuery } from '@queries/team/teams';
 import { crmAccessAllowed } from '@service-storage/crm-access-authority';
@@ -7,6 +8,8 @@ import { useHasPipelines } from './queries/pipelines';
 
 /** Whether navigation offers Customers to the signed-in person. */
 export function useCustomersEntry(): Accessor<boolean> {
+  // Without the feature nobody has pipelines to ask the server for.
+  if (!hasFeature('crm')) return () => false;
   const team = useCurrentTeamQuery(() => !crmAccessAllowed());
   return createCustomersEntry({
     allowed: crmAccessAllowed,

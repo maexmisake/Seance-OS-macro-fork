@@ -1,11 +1,12 @@
 import { SearchOperatorText } from '@app/components/view-shell/search-operator-text';
 import { t } from '@app/lib/i18n';
 import { MobileDrawer } from '@components/app/mobile/MobileDrawer';
+import { SELF_HOSTED } from '@core/constant/seanceScope';
 import { openExternalUrl } from '@core/util/url';
 import ExternalIcon from '@icon/system/regular/arrow-square-out.svg';
 import InfoIcon from '@icon/system/regular/info.svg';
 import { buttonClasses, cn, HoverCard } from '@ui';
-import { For } from 'solid-js';
+import { For, Show } from 'solid-js';
 
 /** An operator written out as an example, beside what it finds. */
 export type SearchTip = { operator: string; finds: string };
@@ -54,7 +55,8 @@ function SearchDocsLink(props: { url: string }) {
 
 /**
  * The info button beside a search's title: hovering it lists the tips, and
- * pressing it opens the full list on the docs site.
+ * pressing it opens the full list on the docs site, which is Macro's own, so
+ * a self-hosted build only lists the tips.
  */
 export function SearchTipsButton(props: {
   tips: readonly SearchTip[];
@@ -72,8 +74,12 @@ export function SearchTipsButton(props: {
     >
       <HoverCard
         as="button"
-        triggerAriaLabel={t('searchOperators.allOperators')}
-        triggerOnClick={() => openExternalUrl(props.docsUrl)}
+        triggerAriaLabel={t(
+          SELF_HOSTED ? 'searchOperators.tips' : 'searchOperators.allOperators'
+        )}
+        triggerOnClick={
+          SELF_HOSTED ? undefined : () => openExternalUrl(props.docsUrl)
+        }
         triggerClass={cn(
           buttonClasses({ variant: 'ghost', size: 'icon-sm' }),
           props.class
@@ -87,8 +93,10 @@ export function SearchTipsButton(props: {
             onMouseDown={keepFieldFocus}
           >
             <SearchTipList tips={props.tips} class="px-2" />
-            <div class="my-2 border-t border-edge-muted" />
-            <SearchDocsLink url={props.docsUrl} />
+            <Show when={!SELF_HOSTED}>
+              <div class="my-2 border-t border-edge-muted" />
+              <SearchDocsLink url={props.docsUrl} />
+            </Show>
           </div>
         }
       >
@@ -128,12 +136,16 @@ export function SearchTipsSheet(props: {
             <MobileDrawer.Section>
               <SearchTipList tips={props.tips} class="gap-y-4 p-3 text-base" />
             </MobileDrawer.Section>
-            <MobileDrawer.Section>
-              <MobileDrawer.Item onClick={() => openExternalUrl(props.docsUrl)}>
-                <ExternalIcon aria-hidden="true" class="size-5 shrink-0" />
-                {t('searchOperators.allOperators')}
-              </MobileDrawer.Item>
-            </MobileDrawer.Section>
+            <Show when={!SELF_HOSTED}>
+              <MobileDrawer.Section>
+                <MobileDrawer.Item
+                  onClick={() => openExternalUrl(props.docsUrl)}
+                >
+                  <ExternalIcon aria-hidden="true" class="size-5 shrink-0" />
+                  {t('searchOperators.allOperators')}
+                </MobileDrawer.Item>
+              </MobileDrawer.Section>
+            </Show>
           </MobileDrawer.ScrollBody>
         </MobileDrawer.Content>
       </MobileDrawer.Portal>

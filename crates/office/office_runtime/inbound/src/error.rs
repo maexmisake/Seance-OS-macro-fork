@@ -45,14 +45,29 @@ impl IntoResponse for OfficeRuntimeRejection {
             OfficeRuntimeError::UnsupportedFileType
             | OfficeRuntimeError::Word(
                 WordError::NotWordDocument { .. }
-                | WordError::Opc(OpcError::Zip(_) | OpcError::MissingPart(_)),
+                | WordError::Validation(_)
+                | WordError::Xml { .. }
+                | WordError::Opc(
+                    OpcError::Zip(_)
+                    | OpcError::MissingPart(_)
+                    | OpcError::DuplicateRelId(_)
+                    | OpcError::Validation(_)
+                    | OpcError::Xml { .. },
+                ),
             )
             | OfficeRuntimeError::Slides(
                 SlidesError::NotPresentation { .. }
                 | SlidesError::Opc(OpcError::Zip(_) | OpcError::MissingPart(_)),
             )
             | OfficeRuntimeError::Asset(OfficeAssetError::Opc(
-                OpcError::Zip(_) | OpcError::MissingPart(_),
+                OpcError::Zip(_)
+                | OpcError::MissingPart(_)
+                | OpcError::Unsupported(_)
+                | OpcError::DuplicatePart(_)
+                | OpcError::MissingContentType(_)
+                | OpcError::DuplicateRelId(_)
+                | OpcError::Validation(_)
+                | OpcError::Xml { .. },
             )) => (
                 StatusCode::BAD_REQUEST,
                 Json(ErrorResponse {
@@ -103,7 +118,9 @@ impl IntoResponse for OfficeRuntimeRejection {
                 .into_response(),
             OfficeRuntimeError::RoomStateTooLarge
             | OfficeRuntimeError::Asset(
-                OfficeAssetError::TooLarge { .. } | OfficeAssetError::BatchBudgetExceeded { .. },
+                OfficeAssetError::TooLarge { .. }
+                | OfficeAssetError::BatchBudgetExceeded { .. }
+                | OfficeAssetError::Opc(OpcError::LimitExceeded(_)),
             ) => (
                 StatusCode::PAYLOAD_TOO_LARGE,
                 Json(ErrorResponse {

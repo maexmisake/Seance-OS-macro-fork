@@ -1,5 +1,6 @@
 import type { FlagKey } from '@app/lib/feature-flags/declared';
 import { featureFlagSource } from '@app/lib/feature-flags/source';
+import { hasFeature, SELF_HOSTED } from './seanceScope';
 
 /**
  * This constant reflects whether the app is running locally: under the Vite
@@ -20,8 +21,12 @@ export const LOCAL_ONLY =
  * This constant reflects whether the app is running in development mode with dev backend environment
  *
  * @returns true in dev.macro.com and bun run dev, false otherwise
+ *
+ * False in a self-hosted build, which is a development build only so that it
+ * finds its services on the address it was opened from.
  */
-export const DEV_MODE_ENV = import.meta.env.MODE === 'development';
+export const DEV_MODE_ENV =
+  import.meta.env.MODE === 'development' && !SELF_HOSTED;
 
 type EnvFlagConfig = {
   key?: never;
@@ -353,7 +358,7 @@ export const ENABLE_CANVAS_TEXT = defineFlag({
 
 export const ENABLE_LIVE_INDICATORS = defineFlag({
   env: 'ENABLE_LIVE_INDICATORS',
-  default: true,
+  default: hasFeature('collaboration'),
 }).enabled;
 
 export const ENABLE_PROFILE_PICTURES = defineFlag({
@@ -386,7 +391,7 @@ export const ENABLE_MARKDOWN_LIVE_COLLABORATION = defineFlag({
 
 export const ENABLE_EMAIL = defineFlag({
   env: 'ENABLE_EMAIL',
-  default: true,
+  default: hasFeature('email'),
 }).enabled;
 
 export const ENABLE_BLOCK_IN_BLOCK = defineFlag({
@@ -477,7 +482,7 @@ export const ENABLE_MARKDOWN_AI_GENERATE = defineFlag({
 
 export const ENABLE_UNIFIED_LIST_AI_INPUT = defineFlag({
   env: 'ENABLE_UNIFIED_LIST_AI_INPUT',
-  default: true,
+  default: hasFeature('agents'),
 }).enabled;
 
 export const ENABLE_EMAIL_SCHEDULED_SEND = defineFlag({
@@ -540,7 +545,7 @@ export const ENABLE_GRAPHQL_BACKFILL = defineFlag({
   default: true,
 }).enabled;
 
-export const ENABLE_CALLS = true;
+export const ENABLE_CALLS = hasFeature('calls');
 
 // Emergency stop for CRM contact results in @ mentions and Command K/mobile
 // name searches. Companies and Macro users remain searchable.

@@ -7,6 +7,7 @@ import {
 import { openCreateCompanyModal } from '@app/features/crm/creation-adapter';
 import { NEW_TASK_TITLE_SELECTOR } from '@app/features/task-composer/new-task-title-focus';
 import { type TranslationKey, t } from '@app/lib/i18n';
+import { hasFeature } from '@core/constant/seanceScope';
 import { triggerFocusNewElement } from '@core/directive/focusInput';
 import { virtualKeyboardVisible } from '@core/mobile/virtualKeyboard';
 import { fireAndForget } from '@core/util/fireAndForget';
@@ -69,7 +70,7 @@ export function MobilePageCreateButton() {
       if (!crmAccessAllowed()) return;
       return { label: t('mobile.company'), onSelect: openCreateCompanyModal };
     }
-    if (view === 'calendar') {
+    if (view === 'calendar' && hasFeature('calendar')) {
       return {
         label: t('mobile.event'),
         // Created away from the calendar, the event shows there next.

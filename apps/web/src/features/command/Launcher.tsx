@@ -24,6 +24,7 @@ import {
   enableSlides,
   isFeatureEnabled,
 } from '@core/constant/featureFlags';
+import { canCreate } from '@core/constant/seanceScope';
 import {
   triggerFocusInput,
   triggerFocusNewElement,
@@ -150,7 +151,8 @@ function matchesLauncherSearch(item: CreatableBlock, query: string) {
     creatableId(item),
     creatableDescription(item),
     item.launcherHint,
-    item.blockName,
+    // In the code a folder is a "project", which today is something else.
+    item.blockName !== 'project' && item.blockName,
     ...(item.keywords ?? []),
   ]
     .filter(Boolean)
@@ -999,7 +1001,7 @@ const createBlocks = (
     },
     icon: getIconConfig('project').icon,
     description: () => t('create.folderDescription'),
-    keywords: ['new', 'make', 'add', 'project'],
+    keywords: ['new', 'make', 'add'],
     blockName: 'project',
     hotkeyToken: TOKENS.create.project,
     altHotkeyToken: TOKENS.create.projectNewSplit,
@@ -1028,7 +1030,9 @@ const createBlocks = (
   },
 ];
 
-export const CREATABLE_BLOCKS = createBlocks(runCreateAction);
+export const CREATABLE_BLOCKS = createBlocks(runCreateAction).filter((block) =>
+  canCreate(block.blockName)
+);
 
 /** Router-backed commands are bound once in each host's component owner. */
 export function useCreateCommands(): CreatableBlock[] {
@@ -1039,7 +1043,7 @@ export function useCreateCommands(): CreatableBlock[] {
       navigate,
       close: () => setCreateMenuOpen(false, false),
     }),
-  ];
+  ].filter((block) => canCreate(block.blockName));
 }
 
 /**

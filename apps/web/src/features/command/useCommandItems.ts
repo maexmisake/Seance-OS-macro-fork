@@ -1,5 +1,6 @@
 import { GO_TO_COMMAND_SCOPE, GO_TO_LEADER_KEY } from '@app/constants/hotkeys';
 import { inEnglish } from '@app/lib/i18n';
+import { hasFeature } from '@core/constant/seanceScope';
 import type {
   EntityItem,
   QuickAccessItem,
@@ -469,7 +470,7 @@ export function useCommandItems(
     if (shouldShowSearchRow(q)) {
       // With no direct results the menu would only offer search, so also
       // offer handing the query to AI.
-      if (ranked.length === 0) {
+      if (ranked.length === 0 && hasFeature('agents')) {
         return [makeSearchItem(q, categoryFilter()), makeAskAiItem(q)];
       }
       return [makeSearchItem(q, categoryFilter()), ...ranked];

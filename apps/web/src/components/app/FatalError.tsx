@@ -1,3 +1,4 @@
+import { SELF_HOSTED } from '@core/constant/seanceScope';
 import ResetIcon from '@icon/system/regular/arrow-clockwise.svg';
 import HomeIcon from '@icon/system/regular/house.svg';
 import { Telemetry } from '@macro-inc/observability';
@@ -34,8 +35,8 @@ export function FatalError(props: FatalErrorProps) {
             </Show>
 
             <p class="text-ink-muted text-sm mb-6">
-              We apologize for the inconvenience. Please try again or contact
-              support.
+              We apologize for the inconvenience. Please try again
+              {SELF_HOSTED ? '.' : ' or contact support.'}
             </p>
 
             <div class="flex flex-row gap-3 justify-center">

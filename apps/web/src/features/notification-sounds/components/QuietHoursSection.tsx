@@ -3,6 +3,7 @@ import {
   SettingsRow,
   SettingsSection,
 } from '@app/features/settings/primitives';
+import { hasFeature } from '@core/constant/seanceScope';
 import { Button, ToggleSwitch } from '@ui';
 import { createMemo, For, Show } from 'solid-js';
 import {
@@ -90,7 +91,7 @@ export function QuietHoursSection(props: {
   return (
     <SettingsSection
       title="Quiet hours"
-      description="Silence notification sounds and desktop notifications during these hours. Inbox items still arrive, and incoming calls still ring. Saved on this device."
+      description={`Silence notification sounds and desktop notifications during these hours. Inbox items still arrive${hasFeature('calls') ? ', and incoming calls still ring' : ''}. Saved on this device.`}
     >
       <SettingsCard>
         <SettingsRow label="Quiet hours" description={summary()}>

@@ -6,6 +6,7 @@ import {
   type EntityIconSelector,
   getIconConfig,
 } from '@core/component/EntityIcon';
+import { hasFeature } from '@core/constant/seanceScope';
 import AcornIcon from '@icon/system/regular/acorn.svg';
 import BuildingsIcon from '@icon/system/regular/buildings.svg';
 import ClockIcon from '@icon/system/regular/clock.svg';
@@ -584,10 +585,12 @@ export function AppearancePicker(props: {
           </For>
         </div>
       </Show>
-      <div class="flex shrink-0 items-center gap-2 border-t border-edge-muted px-4 py-1.5 text-xs text-ink-muted">
-        <UsersIcon class="size-3 shrink-0" />
-        {t('appearance.shared')}
-      </div>
+      <Show when={hasFeature('sharing')}>
+        <div class="flex shrink-0 items-center gap-2 border-t border-edge-muted px-4 py-1.5 text-xs text-ink-muted">
+          <UsersIcon class="size-3 shrink-0" />
+          {t('appearance.shared')}
+        </div>
+      </Show>
       <span class="sr-only" aria-live="polite">
         {props.saving ? t('appearance.saving') : ''}
       </span>

@@ -1,3 +1,4 @@
+import { hasFeature } from '@core/constant/seanceScope';
 import { lazy } from '@core/util/lazy';
 import { lazyNamed } from '@core/util/lazyNamed';
 
@@ -177,15 +178,15 @@ export const NotFound = lazy(
  */
 export const LIKELY_NEXT_VIEWS = [
   HomeEntityDetailRouteView,
-  ChannelsRouteView,
-  ChannelDetailRouteView,
-  MailRouteView,
-  EmailDetailRouteView,
+  ...(hasFeature('channels')
+    ? [ChannelsRouteView, ChannelDetailRouteView]
+    : []),
+  ...(hasFeature('email') ? [MailRouteView, EmailDetailRouteView] : []),
   DriveRouteView,
   DriveDetailView,
   TasksRouteView,
-  AgentsRouteView,
-  CalendarRouteView,
+  ...(hasFeature('agents') ? [AgentsRouteView] : []),
+  ...(hasFeature('calendar') ? [CalendarRouteView] : []),
 ];
 
 /**

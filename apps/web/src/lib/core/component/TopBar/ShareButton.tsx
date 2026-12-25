@@ -43,6 +43,7 @@ import {
   ENABLE_MARKDOWN_COMMENTS,
   ENABLE_MARKDOWN_LIVE_COLLABORATION,
 } from '@core/constant/featureFlags';
+import { hasFeature } from '@core/constant/seanceScope';
 import { useUserId } from '@core/context/user';
 import clickOutside from '@core/directive/clickOutside';
 import { registerHotkey } from '@core/hotkey/hotkeys';
@@ -285,7 +286,7 @@ function forwardTarget(
 const permissionsBlockResource = createBlockResource(
   () => {
     const isOwner = useIsDocumentOwner();
-    return isOwner();
+    return hasFeature('sharing') && isOwner();
   },
   async () => {
     const id = useBlockId();
@@ -2126,7 +2127,9 @@ export function ShareTrigger(props: {
   const panel = useSplitPanel();
   const requests = useShareRequestTrigger({
     entity: () =>
-      props.disabled ? undefined : shareEntity(itemType(), blockId()),
+      props.disabled || !hasFeature('sharing')
+        ? undefined
+        : shareEntity(itemType(), blockId()),
     active: () =>
       !props.disabled &&
       !panel?.isInlinePreview &&
@@ -2143,6 +2146,8 @@ export function ShareTrigger(props: {
 
     const registration = registerHotkey({
       keyDownHandler: () => {
+        // Items save themselves: just keep the browser's save window away.
+        if (!hasFeature('sharing')) return true;
         if (props.disabled) return false;
         if (!isAuthenticated()) {
           openLoginModal();
@@ -2157,6 +2162,7 @@ export function ShareTrigger(props: {
       scopeId,
       description: 'Share',
       hotkey: 'cmd+s',
+      hide: !hasFeature('sharing'),
     });
     onCleanup(() => registration.dispose());
   });
@@ -2226,6 +2232,26 @@ export function ShareTrigger(props: {
     if (requests.count() === 0) return share;
     return `${share} · ${pendingRequestsLabel(requests.count())}`;
   };
+
+  // Only Copy link stays. Phone headers have it in the title drawer, so there
+  // this renders nothing and its island goes away.
+  if (!hasFeature('sharing'))
+    return (
+      <Show when={props.showCopyLink !== false}>
+        <HeaderActionGroup label="Link" size={props.size}>
+          <CopyButton
+            as={ButtonGroup.Button}
+            variant="ghost"
+            aria-label="Copy link"
+            disabled={props.disabled}
+            tooltip="Copy link"
+            size={iconSize()}
+            onClick={ShareLinkAction().action}
+            icon={<IconLink class="size-3.5" />}
+          />
+        </HeaderActionGroup>
+      </Show>
+    );
 
   return (
     <HeaderActionGroup label="Sharing" size={props.size}>

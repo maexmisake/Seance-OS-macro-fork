@@ -6,6 +6,7 @@ import type {
 import type { SearchableOption } from '@app/features/next-soup/soup-view/filters-bar/searchable-multi-select';
 import { t } from '@app/lib/i18n';
 import { EntityIcon } from '@core/component/EntityIcon';
+import { hasFeature, hasFeatureFor } from '@core/constant/seanceScope';
 import {
   useContactFilterLabels,
   useContactFilterOptions,
@@ -36,7 +37,7 @@ export type DriveFilterGroupId =
   | 'scope';
 
 export function driveTypeFilterOptions(includeProjects = false) {
-  return [
+  const options = [
     ...(includeProjects
       ? [
           {
@@ -108,6 +109,7 @@ export function driveTypeFilterOptions(includeProjects = false) {
       type: 'files' as const,
     },
   ] as const;
+  return options.filter((option) => hasFeatureFor(option.type));
 }
 
 export function driveModifiedFilterOptions(): readonly {
@@ -216,16 +218,20 @@ export function useDriveFilters() {
             icon: () => <UserIcon class="size-3.5 text-ink-muted" />,
           },
         ]),
-    {
-      id: DRIVE_CREATOR_PRESET_MY_AGENTS,
-      label: t('drive.filterCreatedByMyAgents'),
-      icon: () => <RobotIcon class="size-3.5 text-ink-muted" />,
-    },
-    {
-      id: DRIVE_CREATOR_PRESET_TEAM_AGENTS,
-      label: t('drive.filterCreatedByTeamAgents'),
-      icon: () => <RobotIcon class="size-3.5 text-ink-muted" />,
-    },
+    ...(hasFeature('agents')
+      ? [
+          {
+            id: DRIVE_CREATOR_PRESET_MY_AGENTS,
+            label: t('drive.filterCreatedByMyAgents'),
+            icon: () => <RobotIcon class="size-3.5 text-ink-muted" />,
+          },
+          {
+            id: DRIVE_CREATOR_PRESET_TEAM_AGENTS,
+            label: t('drive.filterCreatedByTeamAgents'),
+            icon: () => <RobotIcon class="size-3.5 text-ink-muted" />,
+          },
+        ]
+      : []),
   ]);
   const creatorSource = withCreatorPresets(
     creatorPresets,
@@ -266,17 +272,18 @@ export function useDriveFilters() {
         }
       }
 
-      groups.push({
-        id: 'scope',
-        label: t('drive.filterFilesLabel'),
-        selectionMode: 'single',
-        defaultOptionId: 'default',
-        options: [
-          { id: 'default', label: t('drive.filterScopeDefault') },
-          { id: 'all', label: t('drive.filterScopeAll') },
-          { id: 'attachments', label: t('drive.filterScopeAttachments') },
-        ],
-      });
+      if (hasFeature('email'))
+        groups.push({
+          id: 'scope',
+          label: t('drive.filterFilesLabel'),
+          selectionMode: 'single',
+          defaultOptionId: 'default',
+          options: [
+            { id: 'default', label: t('drive.filterScopeDefault') },
+            { id: 'all', label: t('drive.filterScopeAll') },
+            { id: 'attachments', label: t('drive.filterScopeAttachments') },
+          ],
+        });
 
       return groups;
     }
@@ -304,7 +311,11 @@ export function useDriveFilters() {
       groups.push({
         id: 'created-by',
         label: t('drive.filterCreatorLabel'),
-        searchPlaceholder: t('drive.filterPeopleSearchPlaceholder'),
+        searchPlaceholder: t(
+          hasFeature('agents')
+            ? 'drive.filterPeopleSearchPlaceholder'
+            : 'drive.filterCreatorsSearchPlaceholder'
+        ),
         options: creatorPresets(),
         createSource: creatorSource,
       });
@@ -320,17 +331,19 @@ export function useDriveFilters() {
       });
     }
 
-    groups.push({
-      id: 'scope',
-      label: t('drive.filterSourceLabel'),
-      selectionMode: 'single',
-      defaultOptionId: 'default',
-      options: [
-        { id: 'default', label: t('drive.filterSourceDefault') },
-        { id: 'all', label: t('drive.filterScopeAll') },
-        { id: 'attachments', label: t('drive.filterScopeAttachments') },
-      ],
-    });
+    // The source tells email attachments from the rest.
+    if (hasFeature('email'))
+      groups.push({
+        id: 'scope',
+        label: t('drive.filterSourceLabel'),
+        selectionMode: 'single',
+        defaultOptionId: 'default',
+        options: [
+          { id: 'default', label: t('drive.filterSourceDefault') },
+          { id: 'all', label: t('drive.filterScopeAll') },
+          { id: 'attachments', label: t('drive.filterScopeAttachments') },
+        ],
+      });
 
     return groups;
   });

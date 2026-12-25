@@ -10,6 +10,16 @@ mod var {
         #[derive(Clone)]
         pub struct Environment;
     );
+    macro_env_var::maybe_env_var!(
+        pub struct SelfHosted;
+    );
+}
+
+/// Whether this is a self-hosted installation (`SELF_HOSTED=true`): one without
+/// plans to buy, Macro's support team or sample content. Unset, services behave
+/// as they do for Macro.
+pub fn self_hosted() -> bool {
+    var::SelfHosted::new().is_some_and(|v| v.value() == Some("true"))
 }
 
 /// The current environment the application is running in

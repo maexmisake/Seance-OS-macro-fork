@@ -5,6 +5,7 @@ import type {
 } from '@app/features/next-soup/core/search-operator-completions';
 import { t } from '@app/lib/i18n';
 import { UserIcon } from '@core/component/UserIcon';
+import { hasFeature } from '@core/constant/seanceScope';
 import FunnelIcon from '@icon/system/regular/funnel-simple.svg';
 import { cn } from '@ui';
 import { createEffect, For, type JSX, Match, on, Show, Switch } from 'solid-js';
@@ -56,7 +57,9 @@ function rowDetail(row: SearchOperatorCompletion): string | undefined {
         .with('from', () => t('searchOperators.from'))
         .with('assignee', () => t('searchOperators.assignee'))
         .with('author', () => t('searchOperators.author'))
-        .with('status', () => t('searchOperators.status'))
+        .with('status', () =>
+          t(hasFeature('calls') ? 'searchOperators.status' : 'viewMenus.status')
+        )
         .with('priority', () => t('searchOperators.priority'))
         .with('inbox', () => t('searchOperators.inbox'))
         .with('in', () => t('searchOperators.in'))

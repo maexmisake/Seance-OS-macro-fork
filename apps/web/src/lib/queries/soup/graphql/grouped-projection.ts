@@ -1,4 +1,5 @@
 import type { EntityData } from '@entity';
+import { isOfferedEntity } from '@entity/types/entity';
 import { type Accessor, createMemo } from 'solid-js';
 import { arrayEquals } from '../../../core/util/compareUtils';
 import type { GroupSoupQuery } from '../../../service-clients/service-storage/graphql/generated/graphql';
@@ -51,7 +52,9 @@ export function createGraphqlGroupedSoupProjection(
       hasRow: graphqlSoupRecordHasRow(rawRecord),
       entity,
       listed:
-        entity !== undefined && graphqlSoupRecordListed(rawRecord, options()),
+        entity !== undefined &&
+        isOfferedEntity(entity) &&
+        graphqlSoupRecordListed(rawRecord, options()),
     };
   });
   const byId = createMemo(() => new Map(rows().map((row) => [row.id, row])));

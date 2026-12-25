@@ -1,4 +1,5 @@
 import { createSignal } from 'solid-js';
+import { hasFeature } from './seanceScope';
 
 const DAILY_LIMIT = 5;
 
@@ -93,6 +94,8 @@ const [paywallKey, setPaywallKey] = createSignal<PaywallKey | null>(null);
 
 export const usePaywallState = () => {
   const showPaywall = (errorKey?: PaywallKey | null) => {
+    // Nothing to buy: a refused request is an ordinary failure.
+    if (!hasFeature('billing')) return;
     if (errorKey) {
       setPaywallKey(errorKey);
     }

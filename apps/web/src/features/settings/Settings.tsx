@@ -26,6 +26,7 @@ import {
   type SettingsTab,
   useSettingsState,
 } from '@core/constant/SettingsState';
+import { hasFeature } from '@core/constant/seanceScope';
 import {
   settingsSlugToTab,
   settingsTabToSlug,
@@ -279,7 +280,7 @@ export function SettingsPanel(props: SettingsPanelProps) {
                 onSearchQueryChange={setSearchQuery}
                 isItemActive={isItemActive}
                 onSelect={selectRoutedTab}
-                action={<TeamSidebarAction />}
+                action={hasFeature('teams') ? <TeamSidebarAction /> : undefined}
               />
             </ViewShell.Aside>
             <ViewShell.Main class="relative">

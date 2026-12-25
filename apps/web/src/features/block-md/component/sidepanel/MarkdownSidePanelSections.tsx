@@ -16,6 +16,7 @@ import { openDocument } from '@core/component/LexicalMarkdown/component/core/Blo
 import { Wordcount } from '@core/component/LexicalMarkdown/component/status/Wordcount';
 import { Notifications } from '@core/component/Notifications';
 import { References } from '@core/component/References';
+import { hasFeature } from '@core/constant/seanceScope';
 import type { Entity } from '@core/types';
 import type { DateValue } from '@core/util/date';
 import { useSplitNavigationHandler } from '@core/util/useSplitNavigationHandler';
@@ -87,7 +88,10 @@ export function MarkdownSidePanelSections() {
         entityType={propertiesEntityType()}
         order={40}
       />
-      <GithubSidePanelSection documentId={documentId()} isTask={isTask()} />
+      <GithubSidePanelSection
+        documentId={documentId()}
+        isTask={isTask() && hasFeature('reviews')}
+      />
       <NotificationsSectionConditional entity={entity()} />
       <ReferencesSectionConditional documentId={documentId()} />
       <Show when={isTask()}>

@@ -1,4 +1,5 @@
 import { ENABLE_EMAIL_SHARING } from '@core/constant/featureFlags';
+import { hasFeature } from '@core/constant/seanceScope';
 import type { EntityData } from '@entity';
 
 /** Entity types the global share modal knows how to open. */
@@ -26,6 +27,7 @@ export type ShareableEntityData = Extract<
 export const isShareableEntityType = (
   type: EntityData['type']
 ): type is ShareableEntityType => {
+  if (!hasFeature('sharing')) return false;
   // Email threads share through the same modal, which forwards the thread to
   // a channel. Gated by the flag that also gates the email block's Share tool.
   if (type === 'email') return ENABLE_EMAIL_SHARING;

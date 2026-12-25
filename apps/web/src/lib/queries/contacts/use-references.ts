@@ -1,3 +1,4 @@
+import { hasFeature } from '@core/constant/seanceScope';
 import { type Accessor, createMemo } from 'solid-js';
 import { useEmailLinksQuery } from '../email/link';
 import { queryReadyGate } from '../gate';
@@ -18,6 +19,8 @@ export function useContactReferences(
     request().labels.length > 0;
   const links = useEmailLinksQuery(needsInboxes);
   const secondary = createMemo(() => {
+    // Without email there are no inboxes to wait for.
+    if (!hasFeature('email')) return [];
     if (!needsInboxes() || !queryReadyGate(links)) return undefined;
     return links.data.links.flatMap((link) => {
       if (link.is_primary) return [];

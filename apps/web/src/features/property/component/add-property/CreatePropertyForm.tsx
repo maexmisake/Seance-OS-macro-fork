@@ -1,5 +1,6 @@
 import { t } from '@app/lib/i18n';
 import { beginInteraction } from '@app/observability/flow';
+import { hasFeature } from '@core/constant/seanceScope';
 import CaretLeftIcon from '@icon/system/regular/caret-left.svg';
 import CheckIcon from '@icon/system/regular/check.svg';
 import XIcon from '@icon/system/regular/x.svg';
@@ -268,7 +269,9 @@ export function CreatePropertyForm(props: {
         )}
       </Show>
       <div class="flex items-center gap-2 border-t border-edge-muted p-2">
-        <Show when={props.step === 'create' && hasTeam()}>
+        <Show
+          when={hasFeature('sharing') && props.step === 'create' && hasTeam()}
+        >
           <Tabs
             aria-label={t('propertyPopover.ownerLabel')}
             size="sm"

@@ -2,6 +2,7 @@ import {
   defineQueryFilters,
   soupInputFromQuery,
 } from '@app/features/next-soup/filters/filter-store';
+import { hasFeature } from '@core/constant/seanceScope';
 import type { AgentSessionEntity } from '@entity';
 import type { SoupInitialInput } from '@service-storage/graphql/generated/graphql';
 import { useBotsQuery } from '../bots/bots';
@@ -20,9 +21,13 @@ export const QUICK_ACCESS_AGENT_SESSIONS_INPUT: SoupInitialInput =
 export function useQuickAccessAgentSessionsQuery() {
   const query = useSoupItemsQuery(
     () => QUICK_ACCESS_AGENT_SESSIONS_INPUT,
-    () => ({ ...QUICK_ACCESS_FEED_OPTIONS, staleTime: 60_000 })
+    () => ({
+      ...QUICK_ACCESS_FEED_OPTIONS,
+      staleTime: 60_000,
+      enabled: hasFeature('agents'),
+    })
   );
-  const botsQuery = useBotsQuery();
+  const botsQuery = useBotsQuery(() => hasFeature('agents'));
   // Optional persona enrichment never holds up the session list or other entities.
   const sessions = (): AgentSessionEntity[] => {
     if (!queryReadyGate(query)) return [];

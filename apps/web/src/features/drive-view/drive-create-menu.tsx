@@ -8,6 +8,7 @@ import {
   useCreatableEnabled,
 } from '@app/features/command/Launcher';
 import { type TranslationKey, t } from '@app/lib/i18n';
+import { hasFeature } from '@core/constant/seanceScope';
 import { isTouchDevice } from '@core/mobile/isTouchDevice';
 import CaretDownIcon from '@icon/system/regular/caret-down.svg';
 import FileIcon from '@icon/system/regular/file.svg';
@@ -154,13 +155,15 @@ export function DriveCreateMenu(props: {
             singleLine
             onSelect={actions.uploadFiles}
           />
-          <CreateMenuItem
-            icon={FolderIcon}
-            title={t('create.uploadFolder')}
-            description={t('create.guideUploadFolder')}
-            singleLine
-            onSelect={actions.uploadFolder}
-          />
+          <Show when={hasFeature('folder-upload')}>
+            <CreateMenuItem
+              icon={FolderIcon}
+              title={t('create.uploadFolder')}
+              description={t('create.guideUploadFolder')}
+              singleLine
+              onSelect={actions.uploadFolder}
+            />
+          </Show>
         </Dropdown.Group>
       </Dropdown.Content>
     </Dropdown>

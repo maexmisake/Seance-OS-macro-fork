@@ -1,4 +1,5 @@
 import { t } from '@app/lib/i18n';
+import { hasFeature } from '@core/constant/seanceScope';
 import { cn } from '@ui';
 import {
   type ComponentProps,
@@ -64,7 +65,9 @@ type PropertyValuePillProps = Pick<
 export function PropertyValuePill(props: PropertyValuePillProps) {
   const assigneeEditor = useAssigneeEditor();
   const splitsAgent = () =>
-    props.agentHost !== undefined && isAssigneesProperty(props.property);
+    hasFeature('agents') &&
+    props.agentHost !== undefined &&
+    isAssigneesProperty(props.property);
   return (
     <Property.Root
       property={props.property}

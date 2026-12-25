@@ -109,6 +109,12 @@ export function PreviewFrame(props: PreviewFrameProps) {
         }
       }}
       onPointerDown={() => setInteractedWith(true)}
+      // Also ahead of the content's own handler, which may already move the
+      // focus. The one above hears menus and dialogs drawn elsewhere too.
+      on:pointerdown={{
+        capture: true,
+        handleEvent: () => setInteractedWith(true),
+      }}
       tabIndex={-1}
     >
       <SplitHeaderScope.Root

@@ -1,4 +1,5 @@
 import { isBotPrincipalId } from '@core/constant/macroAgent';
+import { hasFeature } from '@core/constant/seanceScope';
 import type { EntityReference } from '@service-properties/generated/schemas/entityReference';
 import type { Bot } from '@service-storage/generated/schemas/bot';
 import { SYSTEM_PROPERTY_IDS } from '../identifiers';
@@ -19,6 +20,7 @@ export type AgentAssigneeHost = 'TASK' | 'INITIATIVE';
 export function agentAssigneeHost(
   entityType: string | undefined
 ): AgentAssigneeHost | undefined {
+  if (!hasFeature('agents')) return undefined;
   if (entityType === 'TASK' || entityType === 'INITIATIVE') return entityType;
   return undefined;
 }

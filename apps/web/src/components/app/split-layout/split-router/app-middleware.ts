@@ -48,6 +48,11 @@ import { URL_PARAMS as CHANNEL_URL_PARAMS } from '@block-channel/constants';
 import { URL_PARAMS as MD_URL_PARAMS } from '@block-md/constants';
 import { URL_PARAMS as PDF_URL_PARAMS } from '@block-pdf/constants';
 import { openInNewTabMiddleware } from '@components/app/tab-layout/open-in-tab-middleware';
+import { hasFeature, hasFeatureFor } from '@core/constant/seanceScope';
+import {
+  isSettingsTabOffered,
+  settingsSlugToTab,
+} from '@core/constant/settingsTabsConfig';
 import { COMMENT_LINK_PARAM } from '@core/messages/comment-link';
 import { match } from 'ts-pattern';
 import { decodeLegacyPair } from './legacy-route';
@@ -64,6 +69,40 @@ type AppMiddlewareState = {
 };
 
 type AddressedCrmRecord = { param: string; mention: CrmContactMention };
+
+/**
+ * Home, for a view or item of a feature this build leaves out, however it was
+ * reached: a typed address, an old link, a pane restored from last time. A
+ * settings page of one opens Account.
+ */
+function redirectLeftOutFeatures({
+  to,
+  redirect,
+}: SplitRouterMiddlewareContext): SplitRouterMiddlewareResult | undefined {
+  const { route } = to.location;
+  // `id` names the view in `/component/<view>`.
+  const { type, id, documentType, blockType, tab, timeView } =
+    routeParams(route);
+  if (paneRootMatch(route)?.id === 'settings' && typeof tab === 'string') {
+    const page = settingsSlugToTab(tab);
+    return page && !isSettingsTabOffered(page)
+      ? redirect('/settings/account')
+      : undefined;
+  }
+  const kinds = [
+    ...route.matches.map((match) => match.id.replace(/^view-/, '')),
+    ...[type, id, documentType, blockType].filter(
+      (kind) => typeof kind === 'string'
+    ),
+  ];
+  // Pages of a left-out feature inside a view that stays. An item opened from
+  // one keeps its address.
+  const page = route.matches.at(-1)?.id;
+  const leftOutPage =
+    (page === 'drive-tab' && tab === 'shared' && !hasFeature('sharing')) ||
+    (page === 'tasks-time' && timeView === 'team' && !hasFeature('teams'));
+  if (leftOutPage || !kinds.every(hasFeatureFor)) return redirect('/home');
+}
 
 function crmPipelinePath(pipelineId: string): string {
   return `/companies/pipeline/${encodeURIComponent(pipelineId)}`;
@@ -439,6 +478,7 @@ export function createAppSplitRouterMiddleware(
     // First: a cmd+click becomes a tab with the proposed entry as-is; legacy
     // redirects still run when that tab is activated.
     openInNewTabMiddleware,
+    redirectLeftOutFeatures,
     redirectRetiredCrmDatabases,
     (context) => redirectLegacyRoutes(context, state),
     (context) => openCrmRecordByAddress(context, state.findCrmRecordByAddress),

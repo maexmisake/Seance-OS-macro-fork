@@ -15,6 +15,7 @@ anyhow = { workspace = true }
 async-stripe = { workspace = true, default-features = false, features = ["billing", "checkout", "runtime-tokio-hyper"] }
 authentication_service_rpc = { workspace = true }
 chrono = { workspace = true }
+macro_env = { workspace = true }
 macro_user_id = { workspace = true, features = ["schema"] }
 macro_uuid = { workspace = true }
 rootcause = { workspace = true }

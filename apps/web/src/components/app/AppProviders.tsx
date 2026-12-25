@@ -25,6 +25,7 @@ import { GlobalAppStateProvider } from '@components/app/GlobalAppState';
 import { useDockBadge } from '@components/app/useDockBadge';
 import { useReactiveFavicon } from '@components/app/useReactiveFavicon';
 import { toast } from '@core/component/Toast/Toast';
+import { hasFeature } from '@core/constant/seanceScope';
 import { useChannelDirectory } from '@core/context/channels';
 import { TeamContextProvider } from '@core/context/team';
 import { useIsAuthenticated, useUserId, useUserInfo } from '@core/context/user';
@@ -49,7 +50,7 @@ import {
 } from '@service-connection/client';
 import { useResumeFolderUploads } from '@service-storage/util/pendingFolderUploads';
 import { ImperativeDialogHost } from '@ui';
-import type { ParentProps } from 'solid-js';
+import { type ParentProps, Show } from 'solid-js';
 
 function ConfiguredGlobalAppStateProvider(props: ParentProps) {
   const authenticated = useIsAuthenticated();
@@ -144,9 +145,9 @@ export function AppProviders(props: ParentProps) {
   useSoupBackfills(userId, () =>
     channelDirectory.complete() ? channelDirectory.channels() : undefined
   );
-  useCalendarCache(() => userId() !== undefined);
+  useCalendarCache(() => hasFeature('calendar') && userId() !== undefined);
   useUploadBrowserCalendarColors();
-  useWarmPromptDismissals(userId);
+  if (hasFeature('integrations')) useWarmPromptDismissals(userId);
   useResumeFolderUploads(userId);
   useInterfaceLanguageSync();
 
@@ -159,7 +160,12 @@ export function AppProviders(props: ParentProps) {
               {/* Ownerless dialogs inherit app state, not a transient menu owner. */}
               <ImperativeDialogHost />
               <AgentNavigationProvider>
-                <RoutineDraftsHost>{props.children}</RoutineDraftsHost>
+                <Show
+                  when={hasFeature('automations')}
+                  fallback={props.children}
+                >
+                  <RoutineDraftsHost>{props.children}</RoutineDraftsHost>
+                </Show>
               </AgentNavigationProvider>
             </IncomingMeetingInvitationsProvider>
           </SearchProvider>

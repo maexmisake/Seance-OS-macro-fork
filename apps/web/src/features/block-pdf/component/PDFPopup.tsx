@@ -1,5 +1,6 @@
 import type { IHighlight } from '@block-pdf/model/Highlight';
 import { GeneralizedPopup } from '@core/component/GeneralizedPopup/Popup';
+import { hasFeature } from '@core/constant/seanceScope';
 import CheckIcon from '@icon/system/bold/check-bold.svg?component-solid';
 import ChatIcon from '@icon/system/regular/chat-teardrop.svg?component-solid';
 import LinkIcon from '@icon/system/regular/link.svg?component-solid';
@@ -140,7 +141,7 @@ export function PDFPopup(props: PDFPopupProps) {
                 fallback={
                   <>
                     <LinkIcon class="size-3.5 touch:size-6 shrink-0 pointer-events-none" />
-                    Share
+                    {hasFeature('sharing') ? 'Share' : 'Copy link'}
                   </>
                 }
               >

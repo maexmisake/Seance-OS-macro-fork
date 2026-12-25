@@ -1,3 +1,4 @@
+import { hasFeature } from '@core/constant/seanceScope';
 import { isTouchDevice } from '@core/mobile/isTouchDevice';
 import { fireAndForget } from '@core/util/fireAndForget';
 import InfoIcon from '@icon/system/regular/info.svg';
@@ -100,7 +101,13 @@ export function TeamStep(props: {
           <TeamLoadError onRetry={team.retry} />
         </Match>
         <Match when={team.state().t === 'loading'}>
-          <TeamStatus message="Loading your team" />
+          <TeamStatus
+            message={
+              hasFeature('teams')
+                ? 'Loading your team'
+                : 'Loading your workspace'
+            }
+          />
         </Match>
         <Match when={onTeam(team.state())} keyed>
           {(name) => (
@@ -146,7 +153,12 @@ export function TeamStep(props: {
                   finishing={props.finishing}
                   seed={ready()}
                   ownEmail={ownEmail()}
-                  onInvited={setInvited}
+                  onInvited={(count) => {
+                    setInvited(count);
+                    // With no invite link to copy, the team is all there was
+                    // to set up.
+                    if (!hasFeature('teams')) props.onContinue();
+                  }}
                 />
               </Show>
             )}
@@ -276,13 +288,17 @@ function TeamForm(props: {
         name={form.name()}
         emails={form.slots()}
         disabled={form.pending() || props.finishing}
-        hint="Invite teammates now for $10 AI credit each"
+        hint={
+          hasFeature('billing')
+            ? 'Invite teammates now for $10 AI credit each'
+            : undefined
+        }
         onNameChange={form.setName}
         onEmailChange={form.setSlot}
         onRemoveEmail={form.removeSlot}
         onAddEmail={form.addSlot}
       >
-        <Show when={form.domain}>
+        <Show when={hasFeature('teams') && form.domain}>
           {(domain) => (
             <div class="flex w-full flex-col gap-4 border-t border-edge-muted pt-6">
               <RecommendedSwitch
@@ -316,7 +332,9 @@ function TeamForm(props: {
               ? 'Creating workspace…'
               : form.invites().length > 0
                 ? `Create team & invite ${form.invites().length}`
-                : 'Create team'
+                : hasFeature('teams')
+                  ? 'Create team'
+                  : 'Create workspace'
         }
         disabled={!form.canCreate() || props.finishing}
         onClick={() => fireAndForget(form.create(), 'onboarding')}

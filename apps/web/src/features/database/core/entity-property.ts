@@ -1,4 +1,6 @@
+import { hasFeature } from '@core/constant/seanceScope';
 import { isFrozenCompanyDealDefinition } from '@property/utils/company-deal-fields';
+import { isPropertyOffered } from '@property/utils/pickable-property';
 import type { DataType } from '@service-properties/generated/schemas/dataType';
 import type { EntityType } from '@service-properties/generated/schemas/entityType';
 import type { PropertyOwner } from '@service-properties/generated/schemas/propertyOwner';
@@ -23,6 +25,11 @@ const SUPPORTED_SOURCE_TYPES = new Set<string>([
   'COMPANY',
   'CONTACT',
 ]);
+
+/** What a table needs before it can show a property of one of its entities. */
+export const ADD_SOURCE_COLUMN_HINT = hasFeature('crm')
+  ? 'Add a Documents, Tasks, Projects, Companies, or Contacts column first'
+  : 'Add a Documents, Tasks, or Projects column first';
 
 /** Whether an entity type can serve as the source of an entity-property column. */
 export function isSupportedEntityPropertySourceType(
@@ -111,8 +118,9 @@ export type GroupedEntityPropertyDefinitions<
 
 /**
  * Filters property definitions for `entityType` to valid entity-property targets
- * (excluding database-owned, metadata, and frozen company deal fields) and groups
- * them into Custom and System properties.
+ * (excluding database-owned, metadata, and frozen company deal fields, and links
+ * to items this build leaves out) and groups them into Custom and System
+ * properties.
  */
 export function groupEntityPropertyDefinitions<
   T extends EntityPropertyDefinitionChoice,
@@ -129,6 +137,7 @@ export function groupEntityPropertyDefinitions<
     if (definition.owner.scope === 'database') continue;
     if (definition.isMetadata) continue;
     if (isFrozenCompanyDealDefinition(entityType, definition)) continue;
+    if (!isPropertyOffered(definition)) continue;
     if (query && !definition.displayName.toLocaleLowerCase().includes(query)) {
       continue;
     }

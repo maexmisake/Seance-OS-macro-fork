@@ -1,120 +1,66 @@
 # GitHub Actions on this fork
 
-**Decision: off for the whole repository.** The switch is in Settings → Actions →
-General. No workflow has ever run here.
+**Off for the whole repository until the owner says yes.** The switch is in
+Settings → Actions → General. No workflow has ever run here.
 
-Reviewed on 23 December 2026 at the pinned upstream commit. We read all 110
-workflow files. What they "would" do is predicted from that, not observed.
+## The one workflow we have
 
-## What we inherited
+[`checks.yml`](../../.github/workflows/checks.yml) runs on GitHub's free machines,
+may only read the repository and uses no secrets.
 
-| Group | Files | For this fork |
+| Check | When | Command |
 | --- | --- | --- |
-| Useful checks | 14 | Adapt later, see the plan |
-| Hosting and deployment | 39 | Keep off. They deploy to Macro's accounts |
-| App and SDK releases | 25 | Keep off. They build and publish Macro's apps |
-| Team process | 19 | Keep off. Macro's merge queue, labels and contributor agreement |
-| Tests for deferred features | 13 | Keep off until we need the feature |
+| Repository rules | Pull requests and `main` | `env -u CI python3 checks/run.py` |
+| Style | Pull requests and `main` | `bun run lint:ci` |
+| Code rules | Pull requests and `main` | `bunx --yes @ast-grep/cli@0.44.1 scan` |
+| Web types | Pull requests and `main` | `bun run --cwd apps/web type-check` |
+| Known holes in Rust dependencies | Mondays | `cargo-deny --all-features --manifest-path Cargo.toml check advisories` |
 
-- 83 of the 110 run only on private machines that Macro rents. Here they would
-  wait for a machine that never comes.
-- They name 28 different secrets. This repository has none, and needs none.
-- Macro's own release sync (`sync-public-releases`) refuses to publish unless
-  Actions is off on its public repository.
+All five passed on 24 December 2026 in containers on our own computer. They have not
+run at GitHub yet.
 
-## Why we can't just switch it on
+- The repository rules need `CI` unset, because one of them otherwise asks for
+  Macro's PostHog key.
+- Style looks at what differs from `main`, so its checkout needs the full git history.
+  On `main` itself it has nothing to look at and passes.
+- The type check first compiles the parts of the app that are written in Rust,
+  because their types are made on the way. That is slow, so the result is kept. It is
+  made again after a change in `crates`, `vendor`, the Cargo files or `Dockerfile.web`,
+  or when nothing used it for a week.
+- Macro runs its full Rust and browser suites on much larger machines than the free
+  one. Run those on our own computer, for the code you touch.
 
-These would act without any secret or private machine:
+## Switching it on
 
-- `dependabot-auto-merge` merges Dependabot's minor and patch updates straight
-  into `main` if Dependabot is on as well. `main` has no protection to stop it.
-- `release-sdk` and `publish-sdk` try to publish Macro's package to npm. The first
-  starts when the SDK version changes on `main`, which an upstream update can do.
-  The second starts on an `sdk-v*` tag. npm should refuse us, but the files don't
-  check whose repository they are in.
-- `export-ci-telemetry` tries to sign in to Macro's cloud account after other
-  workflows finish.
-- `ci-gate-reminder` puts a "pending" mark on every pull request, and nothing here
-  can clear it.
+Wait until milestone 3 is merged: before that, `main` still holds Macro's workflows.
 
-`dev-deploy-alert` would also run, and fail each time. `sdk-check` would simply
-work. Neither does harm.
+1. Settings → Actions → General → **Allow all actions and reusable workflows** → Save.
+2. Open the Actions tab and check that **Checks** is the only workflow listed. If
+   GitHub shows a button to enable workflows, there or on **Checks**, press it: on a
+   fork the weekly check starts switched off.
+3. Start it once by hand (**Run workflow**) and look at the result.
 
-## Plan
+GitHub stops the weekly check after 60 days without a change to the repository. The same
+button starts it again.
 
-Do this in one pull request, with the first change to app code (about milestone
-3). Until then, run checks locally.
+## After every update from Macro
 
-1. Delete the inherited files in `.github/workflows`. Git history keeps them.
-   Switching them off one by one is not enough: an upstream update can add new
-   ones, and those start switched on.
-2. Add one workflow of our own, on GitHub's standard `ubuntu-latest` machine, with
-   read-only permission and no secrets. Add these checks in this order, each only
-   once it passes:
+We deleted Macro's 110 workflow files; git history keeps them. 39 are for deploying to
+Macro's accounts, 25 for releasing its apps, and some act without any secret: one merges
+Dependabot pull requests straight into `main`, two try to publish Macro's package to npm.
 
-   | Check | Command |
-   | --- | --- |
-   | Repository rules | `env -u CI python3 checks/run.py` |
-   | Web types and style | `bun install --frozen-lockfile && bun run --cwd apps/web type-check && bun run lint:ci` |
-   | Known holes in Rust dependencies, weekly | `cargo-deny --all-features --manifest-path Cargo.toml check advisories` |
-   | Code rules | `bunx --yes @ast-grep/cli@0.44.1 scan` |
+An update can bring new ones, and those start switched on. So run this before step 4
+of [Taking an update](../../SEANCE.md#taking-an-update), even when git reports no
+conflict. It keeps our folder and drops Macro's changes to it. Then commit.
 
-   Only the first has been run so far. It needs `CI` unset, because one check
-   otherwise asks for Macro's PostHog key. `lint:ci` compares with `main`, so its
-   checkout needs the full git history (`fetch-depth: 0`).
-3. Switch Actions on and confirm that only our workflow is listed.
+```sh
+git rm -rfq .github/workflows
+git checkout origin/main -- .github/workflows
+```
 
-Good to know when doing it:
+Leave `.github/actions` and `.github/scripts` alone: tests in `tooling/xtask` read
+them.
 
-- Macro runs its full Rust and browser suites on much larger machines than the
-  free one. Run those locally, for the code you touch.
-- Leave `.github/actions` and `.github/scripts` alone. Tests in `tooling/xtask` read
-  them.
-- `cargo x workflows --check` will fail, because Macro generates these files from
-  Rust code. We don't need it.
-- From then on, every upstream merge needs this before step 4 of
-  [Taking an update](../../SEANCE.md#taking-an-update), even when git reports no
-  conflict. It keeps our folder and drops Macro's changes to it. Then commit.
-
-  ```sh
-  git rm -rfq .github/workflows && git checkout origin/main -- .github/workflows
-  ```
-
-## All 110 files
-
-**Useful checks (14):** build_web_app, cargo_deny, cargo_deny_advisories,
-cargo_workspace_dependency_check, check_generated, check_node_modules_nix,
-cloud_storage_tests, code_check_cloud_storage, code_check_conventions,
-code_check_proto, code_check_repository, sdk-check, web-app-check-main,
-web-app-tests
-
-**Hosting and deployment (39):** agent-runtime-rollout, build-rust-ci-image,
-cancel_stuck_cloud_storage_deploys, check_deploy_nix_sources, cleanup_preview,
-code_check_infra, deploy-analytics-proxy-dev, deploy-monitoring,
-deploy-observability, deploy-openbao, deploy-pulumi-stack, deploy-service-generic,
-deploy_ai_editing_worker, deploy_all_services, deploy_fusionauth_instance,
-deploy_mcp_chatgpt_worker, deploy_on_push, deploy_sdk_docs, deploy_sync_service,
-deploy_transcription_agent, deploy_web_app, deploy_website, dev-deploy-alert,
-ensure_daytona_snapshot, export-ci-telemetry, export-datadog-observability,
-firecracker-image-rollout, migrate-macro-db, observability_aws,
-observability_cluster, observability_image, posthog_flag_drift, pulumi_preview_pr,
-push_local_stack_binaries, release-production, reusable_deploy_service,
-reusable_preview_service, teammate-runtime-release, web_preview
-
-**App and SDK releases (25):** alert-native-build-failures, android-apk-on-release,
-android-play-publish, android-play-release, android-release-drift,
-android-release-watch, build_agent_daemon_on_tag, build_appimage_on_tag,
-build_cef_codecs, build_desktop_on_tag, build_dmg_on_tag, check_tauri_lockfiles,
-desktop-release-watch, desktop_check, desktop_qa_macos, desktop_windows,
-ios-app-store-publish, ios-app-store-release, ios-release-drift, ios-release-watch,
-ios_preview, publish-android-play, publish-sdk, release-sdk, sync-public-releases
-
-**Team process (19):** assign-author, assign-labels, ci-gate-fork, ci-gate-label,
-ci-gate-reminder, cla, dependabot-auto-merge, deploy_cla_worker, main_tests,
-native-check-label, pr-ci, pr-privacy-check, release-label-check, train_bisect,
-train_coordinator, train_e2e, train_rust, train_static, train_web
-
-**Tests for deferred features (13):** agent_language_check, agent_language_nightly,
-captcha_vision_lab, channels_e2e, check_teammate_runtime_version,
-code_check_analytics_proxy, code_check_transcription, connectors_e2e, email_e2e,
-email_e2e_browser, email_e2e_full_stack, test_macro_box_vm, test_macrod_update
+**Never run `just x workflows` (or `cargo x workflows`).** Macro makes its workflow files
+from Rust code, and this writes them back. Ours is written by hand. For the same reason
+the command with `--check` fails here, and so do three tests of `xtask_workflows`.

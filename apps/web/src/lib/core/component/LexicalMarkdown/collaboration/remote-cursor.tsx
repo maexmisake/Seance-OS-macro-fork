@@ -1,4 +1,5 @@
 import { DEV_MODE_ENV } from '@core/constant/featureFlags';
+import { hasFeature } from '@core/constant/seanceScope';
 import { idToEmail } from '@core/user';
 import { createDOMRange, createRectsFromDOMRange } from '@lexical/selection';
 import {
@@ -208,6 +209,7 @@ export function useRemoteCursors(
   >([]);
 
   const refreshRemoteCursors = () => {
+    if (!hasFeature('collaboration')) return;
     const remoteCursorState = props.awareness.remote();
     if (!remoteCursorState) {
       warn("couldn't get remote cursor state");

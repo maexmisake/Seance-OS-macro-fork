@@ -1,4 +1,5 @@
 import { ENABLE_DOCUMENT_MENTION_NOTIFICATIONS } from '@core/constant/featureFlags';
+import { hasFeatureFor } from '@core/constant/seanceScope';
 import type { Entity } from '@core/types';
 import { fireAndForget } from '@core/util/fireAndForget';
 import {
@@ -307,7 +308,9 @@ export function createNotificationSource(
     if (!enabled() || notificationsQuery.isLoading) return [];
     const raw = notificationsQuery.data;
     if (!raw) return [];
-    return raw.map(withNotificationOverrides);
+    return raw
+      .filter((notification) => hasFeatureFor(notification.entity_type))
+      .map(withNotificationOverrides);
   });
 
   const notificationsByEntity = createLazyMemo(() => {
@@ -409,6 +412,7 @@ export function createNotificationSource(
   const dispatchIncomingNotification = (
     notification: UnifiedNotification
   ): void => {
+    if (!hasFeatureFor(notification.entity_type)) return;
     onNotification?.(notification);
     subscriptions.forEach((subscribe) => subscribe(notification));
   };

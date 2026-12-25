@@ -13,7 +13,7 @@ import type { QueryRevalidation } from '../../graphql-cache/exchange/optimistic'
 import { registerActiveGraphqlSoupQuery } from './graphql/active-queries';
 import type { PredicateQueryStatus } from './graphql/create-predicate-query';
 import type { SoupProjection } from './graphql/create-soup-live-query';
-import type { SoupEntityRef } from './graphql/entity-input';
+import { offeredSoupInput, type SoupEntityRef } from './graphql/entity-input';
 import { UnsupportedGraphqlSoupError } from './graphql/filter-ast';
 import { createGraphqlGroupedSoupItemsQuery } from './graphql/grouped-items';
 import { createGraphqlSoupItemsQuery } from './graphql/items';
@@ -164,7 +164,8 @@ function buildSoupInput(
   input: Accessor<SoupItemsInput | undefined>
 ): BuiltSoupInput {
   try {
-    return { input: input() };
+    const current = input();
+    return { input: current && offeredSoupInput(current) };
   } catch (error) {
     if (!(error instanceof UnsupportedGraphqlSoupError)) throw error;
     const listError = untranslatableSoupInput(error);

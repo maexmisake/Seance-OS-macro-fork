@@ -334,3 +334,41 @@ describe('markdown images among text and in links', () => {
     view.unmount();
   });
 });
+
+it('shows an SVG just put in, which can hold a script, from an address without rights', async () => {
+  const inMemory = (type: string) => ({
+    headers: new Headers({ 'content-type': type }),
+    blob: vi.fn(async () => new Blob(['<svg/>'], { type })),
+  });
+  const png = inMemory('image/png');
+  fetchImage
+    .mockReset()
+    .mockResolvedValueOnce(inMemory('image/svg+xml'))
+    .mockResolvedValueOnce(png)
+    .mockRejectedValueOnce(new TypeError('Failed to fetch'));
+  const [url, setUrl] = createSignal('blob:svg');
+  const view = render(() => (
+    <MarkdownImage
+      {...unsetMedia}
+      srcType="local"
+      key="a"
+      url={url()}
+      alt="A"
+    />
+  ));
+  const shown = () => view.container.querySelector('img')!.getAttribute('src');
+  // Not for a moment from the address in memory.
+  expect(shown()).toBeFalsy();
+  await waitFor(() =>
+    expect(shown()).toBe(`data:image/svg+xml;base64,${btoa('<svg/>')}`)
+  );
+
+  // Another kind holds none, and its address stays short however large it is.
+  setUrl('blob:png');
+  await waitFor(() => expect(shown()).toBe('blob:png'));
+  expect(png.blob).not.toHaveBeenCalled();
+
+  // One that cannot be read is an empty one, which the <img> reports as broken.
+  setUrl('blob:gone');
+  await waitFor(() => expect(shown()).toBe('data:,'));
+});

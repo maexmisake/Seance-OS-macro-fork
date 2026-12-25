@@ -52,6 +52,7 @@ import {
   enableWhatsappLinked,
 } from '@core/constant/featureFlags';
 import { usePaywallState } from '@core/constant/PaywallState';
+import { hasFeature, SELF_HOSTED } from '@core/constant/seanceScope';
 import { attachGlobalDOMScope } from '@core/hotkey/hotkeys';
 import { isMobile } from '@core/mobile/isMobile';
 import { isTouchDevice } from '@core/mobile/isTouchDevice';
@@ -270,7 +271,7 @@ export function AppChrome(props: ParentProps) {
       (isAuthenticated() === undefined && hasLoginCookie()));
 
   // Route mailto: links (via openExternalUrl) to the in-app email composer.
-  registerMailtoComposerHandler();
+  if (hasFeature('email')) registerMailtoComposerHandler();
   useFirstRunSetup();
   const { status: systemStatus, dismiss: dismissSystemStatus } =
     useBannerStatus();
@@ -283,7 +284,7 @@ export function AppChrome(props: ParentProps) {
 
   return (
     <SidebarVisibilityContext.Provider value={sidebarVisible}>
-      <Show when={isAuthenticated() === true}>
+      <Show when={!SELF_HOSTED && isAuthenticated() === true}>
         <Suspense fallback={null}>
           <StarterDatabase />
         </Suspense>
@@ -291,17 +292,25 @@ export function AppChrome(props: ParentProps) {
       <Suspense fallback={null}>
         <Show when={isAuthenticated()}>
           <BrowserNotificationModal />
-          <GithubReauthenticationPrompt />
-          <GmailReauthenticationPrompt />
-          <CalendarPermissionPrompt />
+          <Show when={hasFeature('integrations')}>
+            <GithubReauthenticationPrompt />
+          </Show>
+          <Show when={hasFeature('email')}>
+            <GmailReauthenticationPrompt />
+          </Show>
+          <Show when={hasFeature('calendar')}>
+            <CalendarPermissionPrompt />
+          </Show>
           <ShowFeatureFlag flag={enableCalendarTimeZoneSetting}>
             <CalendarTimeZonePrompt />
           </ShowFeatureFlag>
-          <ShowFeatureFlag flag={enableWhatsappLinked}>
-            <Suspense fallback={null}>
-              <WhatsAppHistoryImportPrompt />
-            </Suspense>
-          </ShowFeatureFlag>
+          <Show when={hasFeature('whatsapp')}>
+            <ShowFeatureFlag flag={enableWhatsappLinked}>
+              <Suspense fallback={null}>
+                <WhatsAppHistoryImportPrompt />
+              </Suspense>
+            </ShowFeatureFlag>
+          </Show>
           <GlobalShortcuts />
           <Show when={!isTouchDevice()}>
             <GoToHotkeys />
@@ -314,12 +323,16 @@ export function AppChrome(props: ParentProps) {
             <PropertyEditorModal />
           </Suspense>
           <GlobalBulkEditEntityModal />
-          <Show when={isDesktopPlatform()}>
+          <Show when={hasFeature('machines') && isDesktopPlatform()}>
             <LocalRuntimeHost />
           </Show>
           <NativeShareSheet />
-          <MacroMcpSetupModal />
-          <CreateChannelModal />
+          <Show when={hasFeature('mcp-server')}>
+            <MacroMcpSetupModal />
+          </Show>
+          <Show when={hasFeature('channels')}>
+            <CreateChannelModal />
+          </Show>
           <Show when={companyDialogUsed()}>
             <Suspense fallback={null}>
               <CreateCompanyModal />
@@ -377,9 +390,11 @@ export function AppChrome(props: ParentProps) {
       </div>
       <Show when={isTouchDevice() && isAuthenticated()}>
         <FloatRegionHost navigationEdge={dockEdge()} />
-        <Suspense fallback={null}>
-          <MobileCallIsland />
-        </Suspense>
+        <Show when={hasFeature('calls')}>
+          <Suspense fallback={null}>
+            <MobileCallIsland />
+          </Suspense>
+        </Show>
         <ShowFeatureFlag flag={enableTimeTracking}>
           <Suspense fallback={null}>
             <RunningTimerBanner />

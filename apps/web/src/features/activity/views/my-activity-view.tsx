@@ -177,7 +177,7 @@ export function MyActivityView(props: {
       <SplitHeaderLeft>
         <div class="flex items-center gap-3">
           <ViewSidebar.Title caret={false}>Activity</ViewSidebar.Title>
-          <Show when={!isTouchDevice()}>
+          <Show when={!isTouchDevice() && SCOPE_TABS.length > 1}>
             <ActivityScopeTabs
               ref={setScopeTabs}
               value={props.scope}
@@ -198,7 +198,7 @@ export function MyActivityView(props: {
             </Show>
           </div>
           <div ref={setTopSpacer} class="touch:pt-(--mobile-content-inset-top)">
-            <Show when={isTouchDevice()}>
+            <Show when={isTouchDevice() && SCOPE_TABS.length > 1}>
               <div class="px-(--mobile-chrome-gutter) pb-2">
                 <ActivityScopePills
                   value={props.scope}

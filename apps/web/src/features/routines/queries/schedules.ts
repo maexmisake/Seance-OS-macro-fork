@@ -1,5 +1,6 @@
 import { removeAcceptedSuggestion } from '@app/features/routine-suggestions/queries/routine-suggestions';
 import { analytics } from '@app/lib/analytics';
+import { hasFeature } from '@core/constant/seanceScope';
 import { fireAndForget } from '@core/util/fireAndForget';
 import { throwOnErr } from '@core/util/result';
 import { queryClient } from '@queries/client';
@@ -88,7 +89,7 @@ export function useSchedulesQuery(
 ) {
   return useQuery(() => ({
     queryKey: scheduledActionKeys.list.queryKey,
-    enabled: enabled(),
+    enabled: hasFeature('automations') && enabled(),
     queryFn: fetchSchedules,
     placeholderData: keepPreviousData,
     reconcile: 'id',

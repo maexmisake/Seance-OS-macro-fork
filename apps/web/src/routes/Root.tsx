@@ -22,6 +22,7 @@ import { dismissBootShell } from '@components/app/boot-shell';
 import { RootFrame } from '@components/app/Layout';
 import { useSessionWebsockets } from '@core/auth/session-websockets';
 import { ToastRegion } from '@core/component/Toast/ToastRegion';
+import { hasFeature } from '@core/constant/seanceScope';
 import { ChannelDirectoryProvider } from '@core/context/channels';
 import { EmailLinksContextProvider } from '@core/context/emailLinks';
 import { QuickAccessProvider } from '@core/context/quickAccess';
@@ -200,7 +201,7 @@ const BOOT_SHELL_MAX_WAIT_MS = 8000;
  */
 function AppRouteFrame(props: RouteSectionProps) {
   useUserInfoSideEffects();
-  useRecordSuggestionsActivity();
+  if (hasFeature('agents')) useRecordSuggestionsActivity();
   useSessionWebsockets();
   useNotificationCoverTimeout();
   onMount(() => {

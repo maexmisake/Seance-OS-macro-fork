@@ -1,10 +1,11 @@
 import { PillTabs } from '@components/app/mobile/PillTabs';
+import { hasFeature } from '@core/constant/seanceScope';
 import { Tabs } from '@ui';
 import type { ActivityScope } from '../core/event';
 
 export const SCOPE_TABS: { value: ActivityScope; label: string }[] = [
   { value: 'mine', label: 'You' },
-  { value: 'team', label: 'Team' },
+  ...(hasFeature('teams') ? [{ value: 'team' as const, label: 'Team' }] : []),
 ];
 
 /** The You / Team switch, as view tabs after the split header title. */

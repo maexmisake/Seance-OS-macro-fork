@@ -371,6 +371,28 @@ async fn toggle_auto_join_domain_missing_team_response_is_not_found() {
     assert_eq!(body_text, r#"{"message":"team does not exist"}"#);
 }
 
+/// With and without the switch in one test: the whole process shares the
+/// environment.
+#[test]
+fn a_self_hosted_team_opens_to_its_email_domain_only_when_asked() {
+    let allows_domain_join = |body| {
+        serde_json::from_value::<super::create_team::CreateTeamRequest>(body)
+            .expect("request should be valid")
+            .allow_domain_join
+    };
+
+    unsafe { std::env::remove_var("SELF_HOSTED") };
+    assert!(allows_domain_join(json!({ "name": "Team" })));
+
+    unsafe { std::env::set_var("SELF_HOSTED", "true") };
+    assert!(!allows_domain_join(json!({ "name": "Team" })));
+    assert!(allows_domain_join(
+        json!({ "name": "Team", "allow_domain_join": true })
+    ));
+
+    unsafe { std::env::remove_var("SELF_HOSTED") };
+}
+
 const USER_ID: &str = "macro|user@example.com";
 const ACTING_USER_ID: &str = "macro|acting@example.com";
 const INTERNAL_KEY: &str = "valid-internal-key";

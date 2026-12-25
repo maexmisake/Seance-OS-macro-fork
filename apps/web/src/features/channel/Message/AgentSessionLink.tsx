@@ -1,4 +1,5 @@
 import { useSplitLayout } from '@components/app/split-layout/layout';
+import { hasFeature } from '@core/constant/seanceScope';
 import ArrowUpRightIcon from '@icon/system/regular/arrow-up-right.svg';
 import { Button, cn } from '@ui';
 import { Show } from 'solid-js';
@@ -21,7 +22,8 @@ export function AgentSessionLink(props: AgentSessionLinkProps) {
   // Comment cards are the narrow host. The labeled chip takes a line of its
   // own there; the agent card's icon button fits the sender line.
   const compact = useCollapseLongContent();
-  const link = () => splitMessageContent(message()).link;
+  const link = () =>
+    hasFeature('agents') ? splitMessageContent(message()).link : undefined;
 
   const open = (sessionId: string, event: MouseEvent) => {
     event.stopPropagation();

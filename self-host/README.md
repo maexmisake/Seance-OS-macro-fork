@@ -24,20 +24,15 @@ Then open **http://localhost:8090**.
 
 ## Sign in
 
-1. Choose to continue with email and type any address, for example
-   `me@seance.local`. Nothing is really sent, so it does not have to exist.
+1. Type any email address, for example `me@seance.local`. Nothing is really sent,
+   so it does not have to exist.
 2. Open **http://localhost:8090/mailpit** in another tab. Every email Seance
    sends lands there, including the one with your code.
-3. Type the code.
+3. Type the code. The first time, you also name your workspace.
 
-The same address always opens the same account. Two things to know:
-
-- Accounts keep work apart, but they don't keep people out: anyone who uses this
-  computer can read the codes in the mailbox.
-- A second address with the same ending, like `you@seance.local`, joins the first
-  one's team and sees what that team shares, passwords included. For a separate
-  team, use another ending or switch this off: "Allow @seance.local emails to join"
-  while making the first team, or later Settings → Members → "Auto-join on domain".
+The same address always opens the same account, and a new address always gets a
+workspace of its own. Accounts keep work apart, but they don't keep people out: anyone
+who uses this computer can read the codes in the mailbox.
 
 ## Everyday commands
 
@@ -64,18 +59,20 @@ in Docker Desktop. There is no backup yet.
 
 ## What does not work
 
-These need an account with another company, so they are off: AI (every model),
-Google sign-in, Gmail and Google Calendar, sending real email, calls, payments
-and phone notifications. The parts of the app that use them are still visible.
+Some features are hidden until a later milestone: [SEANCE.md](../SEANCE.md#v1-scope)
+lists them and says how to bring one back. Most of them also need an account with
+another company.
 
-These run only in Macro's cloud so far: uploading Word files, searching the text
-inside uploaded files (their names are found) and reminders.
+These run only in Macro's cloud so far: uploading a whole folder at once (upload the
+files in it instead), opening old Word, Excel and PowerPoint files (`.doc`, `.xls`,
+`.ppt`; they can be downloaded), and emptying the Trash by itself.
 [Found on the way](../docs/seance/later.md) says what each one is missing.
 
 ## If something is wrong
 
 - **Port 8090 is taken.** Create a file named `.env` in this folder with the
-  line `SEANCE_PORT=8091`, start again and use that number instead.
+  line `SEANCE_PORT=8091`, start again and use that number instead. Any free
+  number works, except 3000.
 - **Building says "Waiting for memory", or stops with "killed" or "signal: 9".**
   Something else is using Docker's memory. Stop Seance (`docker compose stop`)
   and any other containers. A waiting build goes on by itself; start a stopped

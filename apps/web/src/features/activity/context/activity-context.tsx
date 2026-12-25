@@ -1,4 +1,5 @@
 import { EntityIcon as CoreEntityIcon } from '@core/component/EntityIcon';
+import { hasFeatureFor } from '@core/constant/seanceScope';
 import { useUserId } from '@core/context/user';
 import { tryMacroId, useDisplayName } from '@core/user';
 import { useAllProperties } from '@property/editor/hooks/useAllProperties';
@@ -124,7 +125,12 @@ function appActivityContext(): ActivityContext {
       if (!list || list.isPending) return undefined;
       return getBotDisplayName(`bot|${id}`, undefined, list.data ?? []);
     },
-    entityTypeShown: () => true,
+    entityTypeShown: (entityType) =>
+      hasFeatureFor(
+        (typeof entityType === 'string' ? entityType : entityType.raw)
+          .toLowerCase()
+          .replaceAll('-', '_')
+      ),
     entityDisplay: (entityId, entityType) => {
       const type = entityType();
       if (type === 'DATABASE') {

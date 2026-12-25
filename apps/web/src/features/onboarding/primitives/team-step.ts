@@ -1,3 +1,4 @@
+import { hasFeature, SELF_HOSTED } from '@core/constant/seanceScope';
 import { createCopyState } from '@ui/utils/create-copy-state';
 import { createEffect, createSignal } from 'solid-js';
 import type {
@@ -91,7 +92,8 @@ export function teamFormSeed(input: {
       : undefined;
   return {
     domain,
-    personal: input.record.t === 'ready' && !domain,
+    // Referrals pay in plan credit; a build without plans gives everyone a team.
+    personal: input.record.t === 'ready' && !domain && hasFeature('billing'),
     prefilled: prefillableTeammates({
       contacts: input.contacts.t === 'ready' ? input.contacts.value : [],
       domain,
@@ -136,15 +138,20 @@ export function createTeamForm(
     seed.prefilled.length > 0 ? [...seed.prefilled, ''] : ['', '']
   );
   const [pending, setPending] = createSignal(false);
-  // Only a work domain can be joined by domain; on by default.
-  const [allowDomainJoin, setAllowDomainJoin] = createSignal(true);
+  // Only a work domain can be joined by domain; on by default. A self-hosted
+  // team stays private, and nobody hears of it, until its owner says otherwise.
+  const [allowDomainJoin, setAllowDomainJoin] = createSignal(!SELF_HOSTED);
   const domainJoin = () => seed.domain !== undefined && allowDomainJoin();
   // The notice invites colleagues to join by domain, so it needs domain join.
   // The choice is kept while domain join is off and returns with it.
-  const [notifyDomainChoice, setNotifyDomain] = createSignal(true);
+  const [notifyDomainChoice, setNotifyDomain] = createSignal(!SELF_HOSTED);
   const notifyDomain = () => domainJoin() && notifyDomainChoice();
 
-  const invites = () => validInviteEmails(rows.slots(), options.ownEmail);
+  // Without the invite rows on screen, nobody pre-added may be emailed.
+  const invites = () =>
+    hasFeature('teams')
+      ? validInviteEmails(rows.slots(), options.ownEmail)
+      : [];
   const canCreate = () => name().trim().length > 0 && !pending();
 
   const create = async () => {

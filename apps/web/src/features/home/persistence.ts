@@ -10,6 +10,7 @@ import {
 import { createUserScopedStorage } from '@core/util/userScopedStorage';
 import type { Accessor } from 'solid-js';
 import { z } from 'zod';
+import { offersHomeType } from './home-facets';
 import type { HomeViewState } from './types';
 
 export const HOME_ENTRY_STATE_KEY = 'home.view';
@@ -31,6 +32,12 @@ export function normalizeHomeFacets(raw: unknown) {
   // The folder option was saved as `projects` before task projects joined.
   if (facets.type?.includes('projects')) {
     facets.type = facets.type.map((t) => (t === 'projects' ? 'folders' : t));
+  }
+  // A type this build leaves out would list nothing.
+  if (facets.type) {
+    const offered = facets.type.filter(offersHomeType);
+    if (offered.length > 0) facets.type = offered;
+    else delete facets.type;
   }
   return facets;
 }

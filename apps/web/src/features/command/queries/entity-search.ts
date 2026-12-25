@@ -24,6 +24,7 @@ import {
   untrack,
 } from 'solid-js';
 import { contactCommandItems, mergeCommandPeople } from '../contact-items';
+import { isKindOffered } from '../core/offered-kinds';
 import {
   listOutsidePeopleLast,
   rankCommandSearchItems,
@@ -205,9 +206,11 @@ export function entitySearchBuckets(
     (bucket) => !listed.includes(bucket)
   );
   if (extra.length > 0) buckets = [...listed, ...extra];
-  return options.excludeEmails
-    ? buckets.filter((bucket) => bucket !== 'email')
-    : buckets;
+  if (options.excludeEmails)
+    buckets = buckets.filter((bucket) => bucket !== 'email');
+  const offered = buckets.filter(isKindOffered);
+  // An empty list of buckets would list every kind.
+  return offered.length > 0 ? offered : undefined;
 }
 
 /** Shared entity composition; desktop commands and session state stay with their host. */

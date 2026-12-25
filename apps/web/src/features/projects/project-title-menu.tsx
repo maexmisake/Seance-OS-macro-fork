@@ -5,6 +5,7 @@ import type { BlockTool } from '@components/app/block-tool';
 import { useSplitLayout } from '@components/app/split-layout/layout';
 import { toast } from '@core/component/Toast/Toast';
 import { enableProjectFolders } from '@core/constant/featureFlags';
+import { hasFeature } from '@core/constant/seanceScope';
 import { isTouchDevice } from '@core/mobile/isTouchDevice';
 import { fireAndForget } from '@core/util/fireAndForget';
 import PriorityIcon from '@icon/system/regular/chart-bar.svg';
@@ -281,6 +282,7 @@ export function ProjectTitleMenu(props: ProjectTitleMenuProps) {
       icon: ShareIcon,
       group: 'sharing',
       action: props.onShare,
+      condition: () => hasFeature('sharing'),
     },
     remove: {
       label: () => t('entityActions.delete'),

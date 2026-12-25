@@ -6,6 +6,7 @@ import { t } from '@app/lib/i18n';
 import { registerHotkey } from '@core/hotkey/hotkeys';
 import { setActiveScope } from '@core/hotkey/state';
 import type { ValidHotkey } from '@core/hotkey/types';
+import { isKindOffered } from './core/offered-kinds';
 import { CommandState } from './state';
 import type { CategoryFilter } from './types';
 
@@ -83,6 +84,7 @@ export function registerCommandMenuCategoryHotkeys(): void {
   });
 
   for (const item of COMMAND_MENU_CATEGORY_HOTKEYS) {
+    if (!isKindOffered(item.category)) continue;
     registerHotkey({
       hotkey: item.hotkey,
       scopeId: COMMAND_MENU_CATEGORY_SCOPE,

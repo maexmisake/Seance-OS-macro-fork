@@ -29,6 +29,7 @@ import { useSplitLayout } from '@components/app/split-layout/layout';
 import { useSplitPanelOrThrow } from '@components/app/split-layout/layoutUtils';
 import { EntityIcon } from '@core/component/EntityIcon';
 import { toast } from '@core/component/Toast/Toast';
+import { hasFeature } from '@core/constant/seanceScope';
 import { useUserId } from '@core/context/user';
 import { fireAndForget } from '@core/util/fireAndForget';
 import { handleFileFolderDrop, openFilePicker } from '@core/util/upload';
@@ -386,17 +387,19 @@ export function ProjectFilesTab(props: {
               <span>{t('drive.move')}</span>
             </Dropdown.Item>
           </Show>
-          <Dropdown.Item
-            onSelect={() =>
-              fireAndForget(
-                shareAction.execute([menuProps.entity]),
-                'project-files-share'
-              )
-            }
-          >
-            <ShareIcon class="size-3.5 shrink-0" aria-hidden="true" />
-            <span>{t('drive.share')}</span>
-          </Dropdown.Item>
+          <Show when={hasFeature('sharing')}>
+            <Dropdown.Item
+              onSelect={() =>
+                fireAndForget(
+                  shareAction.execute([menuProps.entity]),
+                  'project-files-share'
+                )
+              }
+            >
+              <ShareIcon class="size-3.5 shrink-0" aria-hidden="true" />
+              <span>{t('drive.share')}</span>
+            </Dropdown.Item>
+          </Show>
           <Dropdown.Item
             onSelect={() =>
               fireAndForget(

@@ -24,8 +24,9 @@ pub struct CreateTeamRequest {
     pub allow_domain_join: bool,
 }
 
+/// A self-hosted installation keeps a new team private unless its owner asks.
 fn default_allow_domain_join() -> bool {
-    true
+    !macro_env::self_hosted()
 }
 
 /// Creates a new team.

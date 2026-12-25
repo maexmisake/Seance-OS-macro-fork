@@ -17,6 +17,7 @@ import { useBlockId, useBlockName } from '@core/block';
 import { openLoginModal } from '@core/component/TopBar/LoginButton';
 import { getShareDrawerRecipientInput } from '@core/component/TopBar/ShareButton';
 import { useShareModal } from '@core/component/TopBar/shareModal';
+import { hasFeature } from '@core/constant/seanceScope';
 import { blockMetadataSignal } from '@core/signal/load';
 import { useGetPermissions } from '@core/signal/permissions';
 import { useBlockDocumentName } from '@core/util/currentBlockDocumentName';
@@ -137,6 +138,7 @@ export function usePdfHeaderTools() {
         name: fileName(),
         fileType,
       }),
+    condition: () => hasFeature('agents'),
   };
 
   const share: BlockTool = {
@@ -144,6 +146,7 @@ export function usePdfHeaderTools() {
     label: () => t('entityActions.share'),
     icon: IconShared,
     action: openShare,
+    condition: () => hasFeature('sharing'),
     focusTarget: getShareDrawerRecipientInput,
   };
 

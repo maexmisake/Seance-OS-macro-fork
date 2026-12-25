@@ -23,7 +23,7 @@ import { MutationUndoProvider } from '@queries/undo';
 import { MemoryRouter, Route } from '@solidjs/router';
 import { cleanup, render } from '@solidjs/testing-library';
 import { QueryClient, QueryClientProvider } from '@tanstack/solid-query';
-import { createSignal, Show } from 'solid-js';
+import { createSignal, For, Show } from 'solid-js';
 import { afterEach, expect, it, vi } from 'vitest';
 
 vi.mock('@components/app/split-layout/layout', () => ({
@@ -64,7 +64,12 @@ vi.mock('./DetailsLauncher', () => ({}));
 vi.mock('./CarouselLauncher', () => ({}));
 
 import { CreateContextProvider } from './context/create-context';
-import { createMenuOpen, LauncherShell, setCreateMenuOpen } from './Launcher';
+import {
+  CREATABLE_BLOCKS,
+  createMenuOpen,
+  LauncherShell,
+  setCreateMenuOpen,
+} from './Launcher';
 import type { CreatableBlock } from './types';
 
 afterEach(() => {
@@ -123,7 +128,7 @@ function spyOnNestedCreate(token: HotkeyToken) {
   });
 }
 
-function renderHarness() {
+function renderHarness(offered?: CreatableBlock[]) {
   const createEmail = vi.fn(() => {
     setCreateMenuOpen(false);
     return true;
@@ -177,10 +182,14 @@ function renderHarness() {
           <div tabIndex={-1} data-testid="dialog">
             <Show when={layoutLoaded()}>
               <LauncherShell
-                blocks={blocks}
+                blocks={offered ?? blocks}
                 onClose={() => setCreateMenuOpen(false)}
               >
-                {() => null}
+                {(state) => (
+                  <For each={state.blocks()}>
+                    {(item) => <li>{item.label}</li>}
+                  </For>
+                )}
               </LauncherShell>
             </Show>
           </div>
@@ -211,6 +220,7 @@ function renderHarness() {
     markDone,
     page: view.getByTestId('page'),
     dialog: () => view.getByTestId('dialog'),
+    found: () => view.getAllByRole('listitem').map((item) => item.textContent),
     search: () => {
       const input = view.getByRole('textbox');
       if (!(input instanceof HTMLInputElement)) {
@@ -222,8 +232,8 @@ function renderHarness() {
   };
 }
 
-async function openWithC() {
-  const harness = renderHarness();
+async function openWithC(offered?: CreatableBlock[]) {
+  const harness = renderHarness(offered);
   harness.page.focus();
   press('c');
   expect(createMenuOpen()).toBe(true);
@@ -240,6 +250,13 @@ it('types the key pressed right after c into the search box in search mode', asy
   expect(createMenuOpen()).toBe(true);
   const input = document.activeElement;
   expect(input instanceof HTMLInputElement && input.value).toBe('em');
+});
+
+it('finds only what is called a project under "project", not a folder', async () => {
+  const { found } = await openWithC(CREATABLE_BLOCKS);
+  expect(found()).toContain('Folder');
+  for (const key of 'project') type(key);
+  expect(found()).toEqual(['Project']);
 });
 
 it('types shift and a letter after c into the search box in search mode', async () => {

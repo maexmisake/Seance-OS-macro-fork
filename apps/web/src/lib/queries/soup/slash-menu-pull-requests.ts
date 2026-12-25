@@ -2,6 +2,7 @@ import {
   defineQueryFilters,
   soupInputFromQuery,
 } from '@app/features/next-soup/filters/filter-store';
+import { hasFeature } from '@core/constant/seanceScope';
 import { isGithubPrEntity } from '@entity';
 import type { SoupInitialInput } from '@service-storage/graphql/generated/graphql';
 import { type Accessor, createMemo } from 'solid-js';
@@ -22,7 +23,7 @@ export function useSlashMenuPullRequests(enabled: Accessor<boolean>) {
   const query = useSoupItemsQuery(
     () => SLASH_MENU_PULL_REQUESTS_INPUT,
     () => ({
-      enabled: enabled(),
+      enabled: enabled() && hasFeature('reviews'),
       showSupportedForeignEntities: true,
       ignoresNotifications: true,
       staleTime: 60_000,

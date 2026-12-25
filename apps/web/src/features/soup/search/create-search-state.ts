@@ -359,9 +359,14 @@ export function createSearchState(options: CreateSearchStateOptions) {
     const entities = localFuzzyPoolResults();
     const channels = entities.filter((entity) => isChannelEntity(entity));
 
-    const nonChannels = entities
-      .filter((entity) => !isChannelEntity(entity))
-      .slice(0, FEATURED_RESULT_COUNT);
+    // The search service finds the rest again, except databases: it does not
+    // know those, so each one stays.
+    let others = 0;
+    const nonChannels = entities.filter(
+      (entity) =>
+        !isChannelEntity(entity) &&
+        (entity.type === 'database' || ++others <= FEATURED_RESULT_COUNT)
+    );
 
     return withMatchedMembers([...channels, ...nonChannels]);
   });

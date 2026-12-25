@@ -10,12 +10,13 @@ import {
   hasPermissions,
   Permissions,
 } from '@core/component/SharePermissions';
+import { hasFeature } from '@core/constant/seanceScope';
 import { createFileDownload } from '@core/util/createFileDownload';
 import { fireAndForget } from '@core/util/fireAndForget';
 import { invalidateDocumentLoadBundle } from '@queries/storage/documentLoad/documentLoadBundle';
 import { useSearchParams } from '@solidjs/router';
 import { err, ok } from 'neverthrow';
-import type { Accessor, JSX } from 'solid-js';
+import { type Accessor, type JSX, Show } from 'solid-js';
 import { FileDetailLayout, FileDetailLoadGate } from '../components/FileDetail';
 import { downloadFileOperation } from '../components/file-detail-operations';
 import {
@@ -88,20 +89,23 @@ export function CanvasDetailDocument(props: {
       documentMetadata={props.data.documentMetadata}
       userAccessLevel={props.data.userAccessLevel}
     >
-      <SidePanel.HeaderActions>
-        <HeaderActionGroup label={t('drive.fileActionsLabel')}>
-          <AskMacroButton
-            grouped
-            entity={{
-              type: 'document',
-              id: props.documentId,
-              name:
-                props.data.documentMetadata.documentName ?? 'Unknown Filename',
-              fileType: 'canvas',
-            }}
-          />
-        </HeaderActionGroup>
-      </SidePanel.HeaderActions>
+      <Show when={hasFeature('agents')}>
+        <SidePanel.HeaderActions>
+          <HeaderActionGroup label={t('drive.fileActionsLabel')}>
+            <AskMacroButton
+              grouped
+              entity={{
+                type: 'document',
+                id: props.documentId,
+                name:
+                  props.data.documentMetadata.documentName ??
+                  'Unknown Filename',
+                fileType: 'canvas',
+              }}
+            />
+          </HeaderActionGroup>
+        </SidePanel.HeaderActions>
+      </Show>
       <CanvasDocument
         documentId={props.documentId}
         file={props.data.file}

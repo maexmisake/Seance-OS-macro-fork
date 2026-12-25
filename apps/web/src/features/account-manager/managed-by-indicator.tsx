@@ -1,6 +1,7 @@
 import { t } from '@app/lib/i18n';
 import { UserIcon } from '@core/component/UserIcon';
 import { useSettingsState } from '@core/constant/SettingsState';
+import { hasFeature } from '@core/constant/seanceScope';
 import { getDisplayName, tryMacroId } from '@core/user';
 import { useAccountManagersQuery } from '@queries/account-managers/account-managers';
 import { Button, cn } from '@ui';
@@ -17,6 +18,7 @@ export function ManagedByIndicator(props: {
   compact?: boolean;
   class?: string;
 }) {
+  if (!hasFeature('account-managers')) return null;
   const grantsQuery = useAccountManagersQuery();
   const { openSettings } = useSettingsState();
 

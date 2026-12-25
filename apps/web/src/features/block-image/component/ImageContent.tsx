@@ -3,6 +3,8 @@ import { createMomentum } from '@core/component/Lightbox/createMomentum';
 import { createZoomModel } from '@core/component/Lightbox/createZoomModel';
 import { Zoompinch, type ZoompinchHandle } from '@core/component/Zoompinch';
 import { isTouchDevice } from '@core/mobile/isTouchDevice';
+import { fireAndForget } from '@core/util/fireAndForget';
+import { svgDataUrl } from '@core/util/svgDataUrl';
 import { createResizeObserver } from '@solid-primitives/resize-observer';
 import { cn } from '@ui';
 import { createEffect, createSignal, on, onCleanup, Show } from 'solid-js';
@@ -15,6 +17,15 @@ export function ImageContent(props: { file: Blob; alt: string }) {
     on(
       () => props.file,
       (file) => {
+        if (file.type.startsWith('image/svg')) {
+          let current = true;
+          onCleanup(() => (current = false));
+          fireAndForget(
+            svgDataUrl(file).then((url) => current && setImageUrl(url)),
+            'image-content'
+          );
+          return;
+        }
         const url = URL.createObjectURL(file);
         setImageUrl(url);
         onCleanup(() => URL.revokeObjectURL(url));

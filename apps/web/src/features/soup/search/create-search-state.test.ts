@@ -483,6 +483,35 @@ it('keeps a channel before group chats whose names match as well', () => {
   expect(searchPool(pool, 'm').listed).toContain('marketing');
 });
 
+it('lists every database a name finds, which the search service does not know', () => {
+  const pool: SoupSearchPoolEntry[] = [
+    ...Array.from({ length: 5 }, (_, index) => ({
+      data: {
+        type: 'document' as const,
+        id: `document-${index}`,
+        name: `Budget ${index}`,
+        ownerId: 'macro|viewer@example.com',
+      },
+    })),
+    {
+      data: {
+        type: 'database',
+        id: 'database',
+        name: 'Budget',
+        ownerId: 'macro|viewer@example.com',
+        grant: 'owner',
+      },
+    },
+  ];
+
+  expect(searchPool(pool, 'budget').listed).toEqual([
+    'document-0',
+    'document-1',
+    'document-2',
+    'database',
+  ]);
+});
+
 it('matches typed words in the local pool as unbroken runs only where asked', () => {
   const channel = (id: string, name: string): SoupSearchPoolEntry => ({
     data: {

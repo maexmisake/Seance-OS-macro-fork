@@ -1,3 +1,4 @@
+import { hasFeature } from '@core/constant/seanceScope';
 import PencilIcon from '@icon/system/regular/pencil-simple.svg';
 import PlusIcon from '@icon/system/regular/plus.svg';
 import TrashIcon from '@icon/system/regular/trash.svg';
@@ -245,6 +246,10 @@ export function Tags() {
     tagsQuery.data?.some((set) => set.scope === 'team') ||
     Boolean(teamQuery.data?.team);
 
+  // Team tags made earlier stay editable when sharing is left out.
+  const showsTeamTags = () =>
+    hasTeam() && (hasFeature('sharing') || !!tagSet('team')?.options?.length);
+
   const openCreate = (scope: TagScope) => {
     setEditorMode({ type: 'create', initialScope: scope });
   };
@@ -309,12 +314,17 @@ export function Tags() {
   };
 
   // Sharing needs a team to share into, and only personal labels can move.
-  const canShare = () => teamSharingEnabled() && hasTeam();
+  const canShare = () =>
+    hasFeature('sharing') && teamSharingEnabled() && hasTeam();
 
   return (
     <SettingsPage
       title="Tags"
-      description="Manage personal labels and shared team labels."
+      description={
+        hasFeature('sharing')
+          ? 'Manage personal labels and shared team labels.'
+          : 'Manage your labels.'
+      }
       actions={
         <Button variant="primary" size="sm" onClick={() => openCreate('user')}>
           <PlusIcon class="size-4" />
@@ -333,7 +343,7 @@ export function Tags() {
         sharingOptionId={sharingOptionId()}
         deleting={deleteTag.isPending}
       />
-      <Show when={hasTeam()}>
+      <Show when={showsTeamTags()}>
         <TagListSection
           title="Team"
           description={teamName()}

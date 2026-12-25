@@ -1,4 +1,5 @@
 import { globalSplitManager } from '@app/signal/splitLayout';
+import { hasFeature } from '@core/constant/seanceScope';
 import { useIsAuthenticated, useUserId } from '@core/context/user';
 import { appConnectorKey, connectConnector } from '@queries/connectors';
 import { queryReadyGate } from '@queries/gate';
@@ -69,7 +70,11 @@ export function ImportJobsTray(): JSX.Element {
   const authenticated = useIsAuthenticated();
 
   return (
-    <Show when={authenticated() && globalSplitManager()}>
+    <Show
+      when={
+        hasFeature('integrations') && authenticated() && globalSplitManager()
+      }
+    >
       <ImportJobsProvider context={useProductionContext()}>
         <ImportJobsTrayView />
       </ImportJobsProvider>

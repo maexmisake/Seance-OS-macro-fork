@@ -1,4 +1,5 @@
 import { captureQueryAuthorization } from '@app/lib/urql-solid/authorization';
+import { hasFeature } from '@core/constant/seanceScope';
 import { normalizedCacheResultMetadata } from '@graphql-cache/exchange/normalized-cache-exchange';
 import { type Span, Telemetry } from '@macro-inc/observability';
 import {
@@ -194,7 +195,10 @@ export function createMailAccountLinksQuery(
  * `removing` lists it for account lists that show its removal. */
 export function useMailAccountsQuery(enabled: Accessor<boolean> = () => true) {
   const account = useQueryAccount();
-  const query = createMailAccountLinksQuery(getGraphqlSoupClient, enabled);
+  const query = createMailAccountLinksQuery(
+    getGraphqlSoupClient,
+    () => hasFeature('email') && enabled()
+  );
   // Local confirmation must also hide an inbox when an older server or cached
   // catalog still reports it as usable. This projection adds no cache reads.
   const data = createMemo(() => {

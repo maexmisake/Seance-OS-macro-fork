@@ -1,6 +1,7 @@
 import { AgentRuntime } from '@app/features/runtime-sharing/views/AgentRuntime';
 import { MobileDrawer } from '@components/app/mobile/MobileDrawer';
 import { isBotPrincipalId } from '@core/constant/macroAgent';
+import { hasFeature } from '@core/constant/seanceScope';
 import { getShownEmailFor, isAgentAccount, tryMacroId } from '@core/user';
 import { copyFromMenu } from '@ui';
 import { createSignal, For, Show } from 'solid-js';
@@ -115,7 +116,7 @@ function UserCardBody(props: {
 
       <Show when={props.user.id}>
         {(id) => (
-          <Show when={isBotPrincipalId(id())}>
+          <Show when={hasFeature('agents') && isBotPrincipalId(id())}>
             <AgentRuntime
               botId={id().replace(/^bot\|/, '')}
               class="px-6 pb-4"

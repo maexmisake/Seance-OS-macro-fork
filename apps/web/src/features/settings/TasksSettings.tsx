@@ -3,6 +3,7 @@ import { t } from '@app/lib/i18n';
 import { usePending } from '@app/observability/flow';
 import { startUiOperation } from '@app/observability/ui-operation';
 import { enableCustomTaskStatuses } from '@core/constant/featureFlags';
+import { hasFeature } from '@core/constant/seanceScope';
 import { fireAndForget } from '@core/util/fireAndForget';
 import { queryReadyGate } from '@queries/gate';
 import {
@@ -42,13 +43,31 @@ export function TasksSettings() {
       },
     });
     try {
-      await operation.run(() =>
-        save.mutateAsync({
-          scope: policy.scope,
-          team_id: policy.team_id,
-          prevent_completing_blocked_tasks: enabled,
-        })
-      );
+      await operation.run(async () => {
+        // Without teams there is one switch, so it sets both rules: tasks made
+        // before the workspace follow the personal one.
+        const both = policy.scope === 'team' && !hasFeature('teams');
+        const savePersonal = (prevent: boolean) =>
+          save.mutateAsync({
+            scope: 'personal',
+            prevent_completing_blocked_tasks: prevent,
+          });
+        // Read now: after the first save the settings hold the new rule.
+        const before =
+          settings()?.personal.prevent_completing_blocked_tasks ?? false;
+        if (both) await savePersonal(enabled);
+        try {
+          await save.mutateAsync({
+            scope: policy.scope,
+            team_id: policy.team_id,
+            prevent_completing_blocked_tasks: enabled,
+          });
+        } catch (error) {
+          // The switch still shows the old rule, so neither may have changed.
+          if (both) await savePersonal(before).catch(() => {});
+          throw error;
+        }
+      });
     } catch (error) {
       operation.finish('error');
       throw error;
@@ -71,27 +90,41 @@ export function TasksSettings() {
                   <MobileTaskStatusSettings team={current().team} />
                 </Show>
               </Show>
-              <SettingsSection
-                title={current().team ? t('settingsTasks.personal') : undefined}
-                target="Prevent completing blocked tasks"
-              >
-                <TaskCompletionSettings
-                  enabled={current().personal.prevent_completing_blocked_tasks}
-                  canEdit={current().personal.can_edit}
-                  pending={pending()}
-                  onChange={(enabled) =>
-                    fireAndForget(
-                      setPolicy(current().personal, enabled),
-                      'tasks-settings'
-                    )
+              {/* Without teams, the workspace's switch sets this rule too, and
+                  needs no name. */}
+              <Show when={hasFeature('teams') || !current().team}>
+                <SettingsSection
+                  title={
+                    current().team ? t('settingsTasks.personal') : undefined
                   }
-                />
-              </SettingsSection>
+                  target="Prevent completing blocked tasks"
+                >
+                  <TaskCompletionSettings
+                    enabled={
+                      current().personal.prevent_completing_blocked_tasks
+                    }
+                    canEdit={current().personal.can_edit}
+                    pending={pending()}
+                    onChange={(enabled) =>
+                      fireAndForget(
+                        setPolicy(current().personal, enabled),
+                        'tasks-settings'
+                      )
+                    }
+                  />
+                </SettingsSection>
+              </Show>
               <Show when={current().team}>
                 {(team) => (
                   <SettingsSection
-                    title={t('settingsTasks.team')}
-                    target="Team task completion"
+                    title={
+                      hasFeature('teams') ? t('settingsTasks.team') : undefined
+                    }
+                    target={
+                      hasFeature('teams')
+                        ? 'Team task completion'
+                        : 'Prevent completing blocked tasks'
+                    }
                   >
                     <TaskCompletionSettings
                       enabled={team().prevent_completing_blocked_tasks}

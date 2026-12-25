@@ -55,10 +55,11 @@ impl Flow<'_, '_> {
     pub(super) fn avail_bottom(&self) -> f32 {
         let bands = self.column_bands();
         self.cur.as_ref().map_or(0.0, |c| {
-            // Text stops at the next blocked band below it.
+            // Text stops at the next blocked band below it. A drawn line makes
+            // a band without height, which text that got there is past.
             bands
                 .iter()
-                .filter(|b| b.top >= c.y - EPS)
+                .filter(|b| b.top >= c.y - EPS && b.bottom > c.y + EPS)
                 .fold(c.bottom - c.notes_height, |bottom, b| bottom.min(b.top))
         })
     }
@@ -224,7 +225,7 @@ impl Flow<'_, '_> {
         let bottom = c.bottom - c.notes_height;
         let band = bands
             .iter()
-            .filter(|b| b.top >= c.y - EPS && b.top < c.y + next + EPS)
+            .filter(|b| b.top >= c.y - EPS && b.top < c.y + next + EPS && b.bottom > c.y + EPS)
             .map(|b| b.bottom)
             .fold(None, |acc: Option<f32>, b| {
                 Some(acc.map_or(b, |a| a.max(b)))

@@ -7,7 +7,12 @@
       "VisibilityTimeout": "900",
       "RedrivePolicy": "{\"deadLetterTargetArn\": \"arn:aws:sqs:us-east-1:000000000000:slack-import-dlq\", \"maxReceiveCount\": 5}"
     },
-    "notification-queue": {},
+    "notification-dlq": {
+      "MessageRetentionPeriod": "1209600"
+    },
+    "notification-queue": {
+      "RedrivePolicy": "{\"deadLetterTargetArn\": \"arn:aws:sqs:us-east-1:000000000000:notification-dlq\", \"maxReceiveCount\": 5}"
+    },
     "notification-ingress-queue": {},
     "push-delivery-queue": {},
     "webhook-event-queue.fifo": {},

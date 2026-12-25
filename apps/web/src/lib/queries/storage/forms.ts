@@ -1,5 +1,6 @@
 /** Forms: their detail, layout, metadata, responses and tallies (RFC 02 §1). */
 import { analytics } from '@app/lib/analytics';
+import { hasFeature } from '@core/constant/seanceScope';
 import {
   catchToResult,
   type ResultError,
@@ -39,7 +40,7 @@ function formsQueryOptions(enabled: boolean) {
 
 /** Every form the viewer can open, for Drive and Quick Access. */
 export function useFormsQuery() {
-  return useQuery(() => formsQueryOptions(true));
+  return useQuery(() => formsQueryOptions(hasFeature('forms')));
 }
 
 /**

@@ -1,3 +1,4 @@
+import { SELF_HOSTED } from '@core/constant/seanceScope';
 import { isTouchDevice } from '@core/mobile/isTouchDevice';
 import { Match, Show, Switch } from 'solid-js';
 import { TUTORIALS, type Tutorial } from '../catalog';
@@ -160,10 +161,11 @@ function Entry(props: {
 /**
  * The block's tutorial, if it has one and this isn't a touch device. Phones,
  * tablets and the native apps never show tutorials, so on them no entry,
- * dialog or video mounts.
+ * dialog or video mounts. Nor on a self-hosted build: the videos present
+ * Macro's own service.
  */
 function availableTutorial(id: TutorialId): Tutorial | undefined {
-  if (isTouchDevice()) return undefined;
+  if (SELF_HOSTED || isTouchDevice()) return undefined;
   return TUTORIALS[id];
 }
 

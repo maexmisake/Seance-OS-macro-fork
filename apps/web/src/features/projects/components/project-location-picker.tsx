@@ -102,7 +102,7 @@ function ProjectLocationSectionContent(props: {
       layout.openWithSplit({ type: 'project', id: folderId });
       return;
     }
-    layout.openWithSplit({ type: 'component', id: 'documents-view' });
+    layout.openWithSplit({ type: 'component', id: 'documents' });
   };
 
   return (

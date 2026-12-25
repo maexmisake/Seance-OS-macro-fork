@@ -211,7 +211,7 @@ fn zip_rejects_stored_size_mismatch_and_spoofed_deflate_bomb() {
     };
     assert!(matches!(
         inflate_entry(&spoofed_entry, &deflated, PackageLimits::default()),
-        Err(OpcError::LimitExceeded(_))
+        Err(OpcError::Zip(_))
     ));
 }
 

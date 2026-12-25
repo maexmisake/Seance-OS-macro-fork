@@ -19,6 +19,7 @@ import {
   ParamsProvider,
 } from '@core/component/ParamsProvider';
 import { useShareModal } from '@core/component/TopBar/shareModal';
+import { hasFeature } from '@core/constant/seanceScope';
 import { useUserId } from '@core/context/user';
 import { blockDataSignal } from '@core/internal/BlockLoader';
 import { isMobile } from '@core/mobile/isMobile';
@@ -47,6 +48,7 @@ import { spreadsheetMentions } from './spreadsheet-mentions';
 import { MobileSpreadsheetHeader } from './views/mobile/spreadsheet-header';
 import { SpreadsheetEditor } from './views/SpreadsheetEditor';
 import { SpreadsheetHeader } from './views/spreadsheet-header';
+import UploadedWorkbook from './views/UploadedWorkbook';
 
 export default function SpreadsheetBlock(props: { share?: string }) {
   const params = createParamsState();
@@ -94,11 +96,15 @@ function SpreadsheetBlockContent(props: { share?: string }) {
   onMount(() => {
     if (props.share === 'true') openShare();
   });
-  const data = () => {
+  const loaded = () => {
     const value = blockDataSignal.get() as
       | (SpreadsheetData & { __block?: string })
       | undefined;
     return value?.__block === 'spreadsheet' ? value : undefined;
+  };
+  const data = () => {
+    const value = loaded();
+    return value && 'syncSource' in value ? value : undefined;
   };
   const sheetDownload = createSpreadsheetDownload();
   // The open sheet's store, so the header's Ask Macro sends the selection
@@ -136,7 +142,17 @@ function SpreadsheetBlockContent(props: { share?: string }) {
         <Show
           when={data()?.syncSource}
           keyed
-          fallback={<SpreadsheetSkeleton frame="editor" ribbon={!isMobile()} />}
+          fallback={
+            <Show
+              when={loaded()}
+              fallback={
+                <SpreadsheetSkeleton frame="editor" ribbon={!isMobile()} />
+              }
+            >
+              {/* An uploaded Excel file, without `excel-editing`. */}
+              <UploadedWorkbook onDownloadReady={sheetDownload.register} />
+            </Show>
+          }
         >
           {(syncSource) => {
             onCleanup(sheetDownload.clear);
@@ -169,29 +185,31 @@ function SpreadsheetBlockContent(props: { share?: string }) {
             );
             return (
               <>
-                <SplitHeaderRight>
-                  <div class="order-[999] flex items-center">
-                    <HeaderActionGroup label="Spreadsheet actions">
-                      <ChatWithAgentButton
-                        grouped
-                        label="Ask Macro"
-                        disabled={!store.ready()}
-                        entity={{
-                          type: 'document',
-                          id: documentId,
-                          name: name(),
-                          fileType:
-                            blockMetadataSignal.get()?.fileType ??
-                            'spreadsheet',
-                          blockParams: spreadsheetChatContext(
-                            store.activeSheet(),
-                            store.selection()
-                          ),
-                        }}
-                      />
-                    </HeaderActionGroup>
-                  </div>
-                </SplitHeaderRight>
+                <Show when={hasFeature('agents')}>
+                  <SplitHeaderRight>
+                    <div class="order-[999] flex items-center">
+                      <HeaderActionGroup label="Spreadsheet actions">
+                        <ChatWithAgentButton
+                          grouped
+                          label="Ask Macro"
+                          disabled={!store.ready()}
+                          entity={{
+                            type: 'document',
+                            id: documentId,
+                            name: name(),
+                            fileType:
+                              blockMetadataSignal.get()?.fileType ??
+                              'spreadsheet',
+                            blockParams: spreadsheetChatContext(
+                              store.activeSheet(),
+                              store.selection()
+                            ),
+                          }}
+                        />
+                      </HeaderActionGroup>
+                    </div>
+                  </SplitHeaderRight>
+                </Show>
                 <PaneFrameContext.Provider
                   value={() =>
                     panesAsSheets() ? SheetPaneFrame : SidePaneFrame
@@ -219,12 +237,13 @@ function SpreadsheetBlockContent(props: { share?: string }) {
                               fileType: blockMetadataSignal.get()?.fileType,
                             }
                           );
-                          await downloadFile(
+                          const { saved } = await downloadFile(
                             new Blob([exported.bytes.slice().buffer], {
                               type: exported.mimeType,
                             }),
                             exported.filename
                           );
+                          return saved;
                         }}
                         onExportXlsx={(bytes) =>
                           downloadFile(

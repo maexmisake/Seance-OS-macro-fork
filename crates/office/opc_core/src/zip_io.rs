@@ -393,10 +393,11 @@ pub(crate) fn inflate_entry(
         }
         METHOD_DEFLATE => {
             // `decompress_to_vec_with_limit` bounds output during inflation, catching spoofed
-            // `uncompressed_size` headers that understate the true DEFLATE expansion.
+            // `uncompressed_size` headers that understate the true DEFLATE expansion. The declared
+            // size itself was within the limits, so the entry is broken rather than too large.
             miniz_oxide::inflate::decompress_to_vec_with_limit(raw, max_usize).map_err(|err| {
                 if err.status == miniz_oxide::inflate::TINFLStatus::HasMoreOutput {
-                    OpcError::LimitExceeded(format!(
+                    OpcError::Zip(format!(
                         "deflated entry {} expands beyond allowed size {}",
                         entry.name, max_bytes
                     ))

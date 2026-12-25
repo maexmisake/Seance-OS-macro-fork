@@ -1,6 +1,7 @@
 import { t } from '@app/lib/i18n';
 import { useSplitLayout } from '@components/app/split-layout/layout';
 import { useSplitPanel } from '@components/app/split-layout/layoutUtils';
+import { hasFeature } from '@core/constant/seanceScope';
 import { fireAndForget } from '@core/util/fireAndForget';
 import { useDropdownSearch } from '@property/editors/selectors/PropertyOptionSelector';
 import { queryAccountSession } from '@queries/auth/account-scope';
@@ -328,6 +329,8 @@ export function createTagPickerSession(props: {
     const value = createDraftLabel().trim();
     if (!value || creating) return;
     creating = true;
+    // Taken now: the color list may stay open, and follows the mouse.
+    const color = selectedColor();
 
     // The add is dropped if another login takes over before it is sent.
     const session = queryAccountSession();
@@ -345,7 +348,7 @@ export function createTagPickerSession(props: {
           option: {
             value,
             display_order: nextDisplayOrder(provisioned.options),
-            color: selectedColor(),
+            color,
           },
         },
       });
@@ -358,6 +361,12 @@ export function createTagPickerSession(props: {
     } finally {
       creating = false;
     }
+  };
+
+  /** The new tag's color is chosen: ask whom it is for, or keep it personal. */
+  const confirmColor = () => {
+    if (hasFeature('sharing')) setCreateStep('scope');
+    else fireAndForget(createTag('user'), 'tag-picker');
   };
 
   const handleCreateKeyDown = (event: KeyboardEvent) => {
@@ -401,7 +410,7 @@ export function createTagPickerSession(props: {
     } else if (event.key === 'Enter') {
       event.preventDefault();
       if (step === 'color') {
-        setCreateStep('scope');
+        confirmColor();
       } else {
         const scope = scopeOptions()[selectedScopeIndex()]?.scope;
         if (scope) fireAndForget(createTag(scope), 'tag-picker');
@@ -496,7 +505,7 @@ export function createTagPickerSession(props: {
     teamName,
     scopeOptions,
     createStep,
-    setCreateStep,
+    confirmColor,
     createDraftLabel,
     selectedColorIndex,
     setSelectedColorIndex,

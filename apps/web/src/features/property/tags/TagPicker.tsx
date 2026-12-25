@@ -634,7 +634,7 @@ export function TagPickerList(props: {
           onColorMouseEnter={session.setSelectedColorIndex}
           onColorSelect={(index) => {
             session.setSelectedColorIndex(index);
-            session.setCreateStep('scope');
+            session.confirmColor();
           }}
           onScopeMouseEnter={session.setSelectedScopeIndex}
           onScopeSelect={(scope) =>

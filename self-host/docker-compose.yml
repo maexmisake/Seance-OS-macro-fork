@@ -43,7 +43,11 @@ services:
     networks: [services, data]
     healthcheck:
       <<: *health
-      test: wget -q -O /dev/null http://localhost/app/
+      # Serves the app, and refuses another website's page and an order for a queue.
+      test: >-
+        wget -q -O /dev/null http://localhost/app/
+        && ! wget -q -O /dev/null --header "Origin: http://elsewhere" http://localhost/app/
+        && ! wget -q -O /dev/null "http://localhost/local-storage/?Action=ListQueues&%"
 
   # --- Before every start: two jobs that run once and exit --------------------
 
@@ -83,7 +87,9 @@ services:
   postgres:
     <<: *defaults
     image: pgvector/pgvector:pg18
-    command: postgres -c max_connections=500 -c shared_preload_libraries=pg_stat_statements
+    # jit=off as in Macro's cloud (infra/stacks/macrodb/index.ts). Without it, Home's list
+    # takes seconds once there are about a hundred items.
+    command: postgres -c max_connections=500 -c shared_preload_libraries=pg_stat_statements -c jit=off
     environment:
       POSTGRES_USER: macro
       POSTGRES_DB: macrodb
@@ -236,7 +242,9 @@ services:
       SEANCE_URL: http://localhost:${SEANCE_PORT:-8090}
     volumes:
       - secrets:/secrets:ro
-    networks: [services, data]
+    # No way out: it would report its use to its maker every day. Signing in with
+    # Google or another company needs `services` as well.
+    networks: [data]
     depends_on:
       secrets: { condition: service_completed_successfully }
       fusionauth-db: { condition: service_healthy }
@@ -265,9 +273,11 @@ services:
     environment:
       PORT: 8486
       FLAGPIG_OVERRIDES: /data/overrides.json
-      # Macro's new database screen is read-only so far; the old one is complete.
-      # More names can follow, separated by commas.
-      FLAGPIG_OFF: enable-database-v2
+      # Off: Macro's new database screen, which is read-only so far (the old one
+      # is complete), task statuses of your own, which most lists do not know yet,
+      # suggestions made by AI, and the canvas's slides mode.
+      # Separated by commas, without spaces.
+      FLAGPIG_OFF: enable-database-v2,enable-custom-task-statuses,enable-suggestions,enable-routine-suggestions,enable-slides
     volumes:
       - flagpig:/data
     networks: [services]
@@ -348,7 +358,15 @@ services:
 
   search-processing-service:
     <<: *service
-    command: /app/out/search_processing_service
+    # Each start also has it read the files search does not know yet.
+    command:
+      - sh
+      - -c
+      - |
+        (curl -fsS -o /dev/null --retry 60 --retry-delay 5 --retry-all-errors \
+          -H "x-internal-auth-key: $$INTERNAL_API_SECRET_KEY" --json '{"dry_run": false}' \
+          http://localhost:8080/internal/backfill/missing-documents &)
+        exec /app/out/search_processing_service
     environment: { RPC_IDENTITY: search-processing-service }
 
   agent-harness-service:
@@ -407,6 +425,11 @@ services:
         CI=true npx wrangler d1 migrations apply USER_PEER_MAPPING --local --config wrangler.docker.toml &&
         exec npx wrangler dev --local --ip 0.0.0.0 --port 8787 --config wrangler.docker.toml \
           --var OTEL_EXPORTER_OTLP_ENDPOINT:
+    environment: &wrangler
+      # Its developer tool tells Cloudflare about its use unless told not to.
+      WRANGLER_SEND_METRICS: "false"
+      WRANGLER_HIDE_BANNER: "true"
+      CLOUDFLARE_CF_FETCH_ENABLED: "false"
     volumes:
       - sync:/app/.wrangler
       - secrets:/secrets:ro
@@ -438,12 +461,19 @@ services:
       test: >-
         bun -e "fetch('http://localhost:8096/health').then(r => process.exit(r.ok ? 0 : 1), () => process.exit(1))"
 
+  # Takes in uploaded Word files.
   websocket-service:
     <<: *defaults
     build:
       context: ..
       dockerfile: docker/websocket-service.Dockerfile
-    networks: [services]
+    command: sh -c '. /secrets/services.env && exec bun src/self-hosted.ts'
+    env_file: services.env
+    volumes:
+      - secrets:/secrets:ro
+    networks: [data]
+    depends_on:
+      provision: { condition: service_completed_successfully }
 
   # Carries out AI edits in documents.
   ai-editing-worker:
@@ -452,6 +482,7 @@ services:
       context: ..
       dockerfile: self-host/images/Dockerfile.ai-editing
     env_file: services.env
+    environment: *wrangler
     networks: [services]
 
 networks:

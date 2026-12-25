@@ -1,5 +1,6 @@
 import { t } from '@app/lib/i18n';
 import { EntityIcon } from '@core/component/EntityIcon';
+import { hasFeature } from '@core/constant/seanceScope';
 import { useUserId } from '@core/context/user';
 import { fireAndForget } from '@core/util/fireAndForget';
 import type { ListNavActions } from '@core/util/useListKeyBindings';
@@ -295,7 +296,9 @@ export function EntityPropertyEditor(props: {
     return match(typed)
       .with({ t: 'pending' }, () => t('common.loadingOptions'))
       .with({ t: 'no-account' }, ({ address }) =>
-        t('viewMenus.addressWithoutAccountDescription', { email: address })
+        hasFeature('sharing')
+          ? t('viewMenus.addressWithoutAccountDescription', { email: address })
+          : undefined
       )
       .with({ t: 'failed' }, ({ address }) =>
         t('viewMenus.addressLookupFailed', { email: address })

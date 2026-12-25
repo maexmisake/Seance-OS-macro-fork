@@ -5,6 +5,7 @@
 
 import '../components/editor-theme.css';
 import { IS_MAC } from '@core/constant/isMac';
+import { hasFeature } from '@core/constant/seanceScope';
 import type { NodeInfo, Rect } from '@core/fig-engine/types';
 import { fireAndForget } from '@core/util/fireAndForget';
 import { Tabs } from '@kobalte/core/tabs';
@@ -768,9 +769,10 @@ export function FigViewer() {
 
   const [pointer, setPointer] = createSignal<Point | null>(null);
   const [following, setFollowing] = createSignal<string>();
-  const peerOverlays = collab
-    ? createPeerOverlays(engine, viewer, collab.peers)
-    : undefined;
+  const peerOverlays =
+    hasFeature('collaboration') && collab
+      ? createPeerOverlays(engine, viewer, collab.peers)
+      : undefined;
   const followed = () => collab?.peers().find((p) => p.peerId === following());
 
   // Presence goes to the sync service (an external system).
@@ -1272,7 +1274,7 @@ export function FigViewer() {
                 onPointerDown={(e) => e.stopPropagation()}
               >
                 <PeerAvatars
-                  peers={c().peers()}
+                  peers={hasFeature('collaboration') ? c().peers() : []}
                   following={following()}
                   onFollow={setFollowing}
                   status={c().status()}

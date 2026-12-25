@@ -102,11 +102,17 @@ pub fn import_docx(
         });
     }
 
+    // So far only the file was read, so whatever is wrong is wrong with the file.
+    let unreadable = |err| match map_docx_error(err) {
+        WordError::CorruptState(message) => WordError::Xml {
+            part: main_part.to_string(),
+            message,
+        },
+        err => err,
+    };
     let docx = Document::open_with_ids(package_bytes.to_vec(), IdGen::prefixed("b"))
-        .map_err(map_docx_error)?;
-    let state = docx
-        .collab_state_with_assets(assets)
-        .map_err(map_docx_error)?;
+        .map_err(unreadable)?;
+    let state = docx.collab_state_with_assets(assets).map_err(unreadable)?;
 
     let doc = LoroDoc::new();
     write_state_with_assets(&doc, &state).map_err(map_docx_error)?;

@@ -8,6 +8,7 @@ import {
   useSplitPanel,
 } from '@components/app/split-layout/layoutUtils';
 import { ShareTrigger } from '@core/component/TopBar/ShareButton';
+import { hasFeature } from '@core/constant/seanceScope';
 import { createSignal, Show } from 'solid-js';
 import type { ProjectSection } from '../core/project';
 import type { ProjectDetailHeaderProps } from '../project-detail';
@@ -61,16 +62,18 @@ export function ProjectDetailHeader(props: ProjectDetailHeaderProps) {
         <Show when={props.source.project()}>
           {(project) => (
             <>
-              <HeaderActionGroup label={t('entityActions.askMacro')}>
-                <AskMacroButton
-                  grouped
-                  entity={{
-                    type: 'initiative',
-                    id: project().id,
-                    name: project().name,
-                  }}
-                />
-              </HeaderActionGroup>
+              <Show when={hasFeature('agents')}>
+                <HeaderActionGroup label={t('entityActions.askMacro')}>
+                  <AskMacroButton
+                    grouped
+                    entity={{
+                      type: 'initiative',
+                      id: project().id,
+                      name: project().name,
+                    }}
+                  />
+                </HeaderActionGroup>
+              </Show>
               <ShareTrigger
                 onClick={props.onShare}
                 id={project().id}

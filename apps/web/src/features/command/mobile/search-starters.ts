@@ -16,6 +16,7 @@ import {
   splitOperatorTerms,
 } from '@app/features/next-soup/core/search-operators';
 import { formatLocale, type TranslationKey, t } from '@app/lib/i18n';
+import { hasFeatureFor } from '@core/constant/seanceScope';
 
 /**
  * The phone Search's starters: each writes its operator into the field and
@@ -241,7 +242,7 @@ export function searchStarterApplies(
   if (starter === 'type' || starter === 'tag') return true;
   const indexes = searchOperatorIndexes(
     readSearchOperators(splitOperatorTerms(text), true, bindings)
-  );
+  ).filter(hasFeatureFor);
   if (indexes.includes('email')) return true;
   return (
     starter === 'from' &&

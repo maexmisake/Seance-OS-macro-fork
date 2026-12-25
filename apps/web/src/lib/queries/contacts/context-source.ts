@@ -1,3 +1,4 @@
+import { hasFeature } from '@core/constant/seanceScope';
 import { Telemetry } from '@macro-inc/observability';
 import type { ListLinksResponse } from '@service-email/generated/schemas';
 import type { EmailRecipientScoreRow } from '@service-storage/email-recipient-scores';
@@ -76,10 +77,14 @@ export function createContactContextSource(options: {
   return createMemo(() => {
     const account = options.account();
     const channels = options.channels();
-    if (!options.enabled() || !account || !channels || !queryReadyGate(links))
-      return;
-    const l = links.data;
-    if (!sameAccount(l.account, account)) return;
+    if (!options.enabled() || !account || !channels) return;
+    // Without email there are no inboxes to wait for.
+    let inboxes: ListLinksResponse['links'] = [];
+    if (hasFeature('email')) {
+      if (!queryReadyGate(links) || !sameAccount(links.data.account, account))
+        return;
+      inboxes = links.data.rows.links;
+    }
     const scopeKey = inboxScopeKey();
     const emailScores =
       scopeKey !== undefined &&
@@ -95,7 +100,7 @@ export function createContactContextSource(options: {
       const facts = buildContactContextFacts({
         viewer: account.userId,
         channels,
-        links: l.rows.links,
+        links: inboxes,
         emailScores,
       });
       span.setAttr('contacts.context_count', facts.size);
