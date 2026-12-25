@@ -138,8 +138,9 @@ Update between milestones, or when we want a specific fix. Not on a schedule.
    every file this names:
 
    ```sh
-   diff <(git diff --numstat <pinned commit> origin/main -- apps/web/src) \
-     <(git diff --numstat upstream/main -- apps/web/src)
+   ours="apps crates infra packages services"
+   diff <(git diff --numstat <pinned commit> origin/main -- $ours) \
+     <(git diff --numstat upstream/main -- $ours)
    ```
 
    Macro may also have added a feature we defer: give it a name in `seanceScope.ts`, or

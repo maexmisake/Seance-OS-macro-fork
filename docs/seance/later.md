@@ -207,7 +207,7 @@ Macro runs these in its cloud, and its own local setup leaves them out too.
   (`docx_engine/src/layout/flow/body/paragraphs.rs`). Only the view is wrong.
 - A picture over about 0.6 MB in a spreadsheet was more than the sync service could store
   at once. Nothing added after it was saved any more, without a word. Fixed here, in
-  `services/sync_service/src/outbound/storage.rs`.
+  `services/sync_service/src`: `outbound/storage.rs`, `socket/protocol.rs` and `state.rs`.
 - With its local setup, Home's list takes seconds once there are about a hundred items:
   the database there lacks `jit = off`, which its cloud has. Set here.
 - With its local setup, "Make a copy" of an uploaded file made an empty one, and
