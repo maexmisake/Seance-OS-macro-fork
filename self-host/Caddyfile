@@ -10,13 +10,13 @@
 {
 	auto_https off
 	admin off
-	# Lets the two refusals at the top of the site run before everything else.
+	# Lets the refusals at the top of the site run before everything else.
 	order error first
 }
 
 # Answers under these names only, or a website could point its own name at this
-# computer. `web` is what the other containers call it.
-http://localhost, http://127.0.0.1, http://web {
+# computer.
+http://localhost, http://127.0.0.1 {
 	# Nobody signs in to the file store, the mailbox and the switches, so only
 	# Seance's own pages may ask. A browser names the page that asks in `Origin`: a
 	# website in another tab, or an HTML file opened in Seance, which counts as "null".
@@ -33,6 +33,32 @@ http://localhost, http://127.0.0.1, http://web {
 	# %41, because `query` lets a malformed address pass and the queues don't mind.
 	@order `path('/mailpit/proxy*') || (path('/local-storage/*', '/static-file/*') && {query}.matches('Action=|%([46][1-9A-Fa-f]|[57][0-9Aa])'))`
 	error @order 403
+	# Macro's page for trying out this route loads its program from the internet.
+	@tryout {
+		method GET
+		path */soup/graphql
+	}
+	error @tryout 404
+
+	# No website may show Seance inside a page of its own and have you click on it
+	# without knowing.
+	header >X-Frame-Options SAMEORIGIN
+
+	# A stored file can hold a script, even a picture (SVG). Opened in a tab of its own
+	# it would run with the rights of Seance, so there every script is off. The types
+	# named here hold none, and videos would not play under that rule. Macro's cloud has
+	# the same list: infra/packages/shared/src/file_host_response.ts.
+	@stored path /local-storage/* /static-file/*
+	map {http.response.header.Content-Type} {stored_file_rule} {
+		"~^(application/pdf|(audio|video)/[\w.+-]+|image/(avif|bmp|gif|hei[cf]|jpe?g|png|tiff|vnd\.microsoft\.icon|webp|x-icon))$" "frame-ancestors 'self'"
+		default "default-src 'none'; style-src 'unsafe-inline'; sandbox"
+	}
+	header @stored {
+		>X-Content-Type-Options nosniff
+		>Content-Security-Policy {stored_file_rule}
+		# "Unchanged" (304) names no type, and would lock the copy the browser keeps.
+		match status 2xx 4xx 5xx
+	}
 
 	redir / "/app/?{query}" 302
 	redir /app /app/ 308
@@ -143,5 +169,15 @@ http://localhost, http://127.0.0.1, http://web {
 		respond "Google sign-in is not set up here. Go back and sign in with your email address instead." 501
 	}
 
+	respond 404
+}
+
+# What the other containers call it. Someone in the same network could give this
+# short name to this computer, so it answers the one question they have.
+http://web {
+	handle /sync/health {
+		rewrite /health
+		reverse_proxy sync-service:8787
+	}
 	respond 404
 }

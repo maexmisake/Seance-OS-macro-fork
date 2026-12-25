@@ -43,10 +43,11 @@ services:
     networks: [services, data]
     healthcheck:
       <<: *health
-      # Serves the app, and refuses to answer the page of another website.
+      # Serves the app, and refuses another website's page and an order for a queue.
       test: >-
         wget -q -O /dev/null http://localhost/app/
         && ! wget -q -O /dev/null --header "Origin: http://elsewhere" http://localhost/app/
+        && ! wget -q -O /dev/null "http://localhost/local-storage/?Action=ListQueues&%"
 
   # --- Before every start: two jobs that run once and exit --------------------
 
