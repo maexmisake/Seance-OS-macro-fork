@@ -46,17 +46,27 @@ export function TasksSettings() {
       await operation.run(async () => {
         // Without teams there is one switch, so it sets both rules: tasks made
         // before the workspace follow the personal one.
-        if (policy.scope === 'team' && !hasFeature('teams')) {
-          await save.mutateAsync({
+        const both = policy.scope === 'team' && !hasFeature('teams');
+        const savePersonal = (prevent: boolean) =>
+          save.mutateAsync({
             scope: 'personal',
+            prevent_completing_blocked_tasks: prevent,
+          });
+        // Read now: after the first save the settings hold the new rule.
+        const before =
+          settings()?.personal.prevent_completing_blocked_tasks ?? false;
+        if (both) await savePersonal(enabled);
+        try {
+          await save.mutateAsync({
+            scope: policy.scope,
+            team_id: policy.team_id,
             prevent_completing_blocked_tasks: enabled,
           });
+        } catch (error) {
+          // The switch still shows the old rule, so neither may have changed.
+          if (both) await savePersonal(before).catch(() => {});
+          throw error;
         }
-        await save.mutateAsync({
-          scope: policy.scope,
-          team_id: policy.team_id,
-          prevent_completing_blocked_tasks: enabled,
-        });
       });
     } catch (error) {
       operation.finish('error');

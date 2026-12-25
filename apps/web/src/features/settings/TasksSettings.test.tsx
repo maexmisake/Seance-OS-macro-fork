@@ -17,12 +17,10 @@ const save = vi.hoisted(() =>
   vi.fn<(to: PatchTaskSettingsRequest) => Promise<void>>()
 );
 const rule = { prevent_completing_blocked_tasks: false, can_edit: true };
+const personal = { ...rule, scope: 'personal' };
 vi.mock('@queries/properties/task-settings', () => ({
   useTaskSettingsQuery: () => ({
-    data: {
-      personal: { ...rule, scope: 'personal' },
-      team: { ...rule, scope: 'team', team_id: 'workspace' },
-    },
+    data: { personal, team: { ...rule, scope: 'team', team_id: 'workspace' } },
     isSuccess: true,
   }),
   usePatchTaskSettingsMutation: () => ({ mutateAsync: save }),
@@ -38,7 +36,9 @@ async function saved() {
   render(() => <TasksSettings />);
   const switches = screen.getAllByRole('switch');
   fireEvent.click(switches[switches.length - 1]);
-  await vi.waitFor(() => expect(save.mock.lastCall?.[0].scope).toBe('team'));
+  await vi.waitFor(() =>
+    expect(save.mock.calls.map(([to]) => to.scope)).toContain('team')
+  );
   return {
     switches: switches.length,
     scopes: save.mock.calls.map(([to]) => to.scope),
@@ -54,3 +54,19 @@ it('keeps a switch for each rule with teams', async () => {
   build.teams = true;
   expect(await saved()).toEqual({ switches: 2, scopes: ['team'] });
 });
+
+it.each([false, true])(
+  'puts the older rule (%s) back when the only switch cannot be saved',
+  async (before) => {
+    build.teams = false;
+    personal.prevent_completing_blocked_tasks = before;
+    save.mockImplementation(async (to) => {
+      if (to.scope === 'team') throw new Error('offline');
+      personal.prevent_completing_blocked_tasks =
+        to.prevent_completing_blocked_tasks;
+    });
+    await saved();
+    await vi.waitFor(() => expect(save).toHaveBeenCalledTimes(3));
+    expect(personal.prevent_completing_blocked_tasks).toBe(before);
+  }
+);
