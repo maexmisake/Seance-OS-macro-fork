@@ -134,9 +134,10 @@ Update between milestones, or when we want a specific fix. Not on a schedule.
    In all other code, take Macro's version and put our changes back.
    `git diff <pinned commit> origin/main -- <file>` shows them: mostly the check for
    hidden features, sometimes a fix. Hardly any test notices a lost check: the feature
-   just shows again. So compare before and after: `git grep -l seanceScope -- apps/web`
-   must list the same files. Macro may also have added a feature we defer: give it a
-   name in `seanceScope.ts`, or hide it under one that is there.
+   just shows again. So count them before and after:
+   `git grep -cE 'hasFeature|SELF_HOSTED|seanceScope' -- apps/web/src` must give the same
+   numbers. Macro may also have added a feature we defer: give it a name in
+   `seanceScope.ts`, or hide it under one that is there.
 4. Check that `LICENSE.txt` is unchanged, GitHub Actions is still off and the app
    still starts. Then update the pinned commit above and commit.
 5. Open a pull request and merge it with **Create a merge commit**. Squash or

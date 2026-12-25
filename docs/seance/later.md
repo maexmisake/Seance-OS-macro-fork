@@ -73,10 +73,13 @@ Macro runs these in its cloud, and its own local setup leaves them out too.
   `runtime-setup-prompt.ts`, `desktop-downloads.ts`, `mentionHandlers.ts`,
   `BookingLinkMentionNode.ts`). `macrod`, the program for a machine, needs it in its own
   settings as well.
-- **Email:** two jobs run only in Macro's cloud. Without `services/email_scheduled_service`
-  (every minute), nothing set for later than 15 minutes is sent. Without
-  `services/email_refresh_service` (every hour), Gmail stops telling us about new mail
-  after a week.
+- **Email:** Gmail reports new mail only to a Google topic of your own, named in
+  `GMAIL_GCP_QUEUE`. Without one, connecting a mailbox probably fails. Google cannot
+  reach this computer, so something has to fetch the reports: Macro's local setup uses
+  `seed_cli gmail forward`, with a Google key in `GMAIL_FORWARDER_SA_KEY`. Two more jobs
+  run only in Macro's cloud. Without `services/email_scheduled_service` (every minute),
+  nothing set for later than 15 minutes is sent. Without `services/email_refresh_service`
+  (every hour), the reports stop after a week.
 - **AI memory:** nothing fills it while `ENVIRONMENT=local`
   (`agent_harness_service/src/cognition/server.rs`).
 - **AI and email:** nobody has a plan limit now. Two smaller limits are left, on free
@@ -198,6 +201,12 @@ Macro runs these in its cloud, and its own local setup leaves them out too.
 - A Word file with a flat drawn line whose text wrapping is "Top and Bottom" never
   finished opening, and held up every other Word file in that browser tab. Fixed here, in
   `docx_engine/src/layout/flow/body/floats.rs`.
+- Beside a drawing with that wrapping, a Word file's text can move to the next page too
+  early. A picture just below the top of a page can cover the first line
+  (`docx_engine/src/layout/flow/body/paragraphs.rs`). Only the view is wrong.
+- A picture over about 0.6 MB in a spreadsheet was more than the sync service could store
+  at once. Nothing added after it was saved any more, without a word. Fixed here, in
+  `services/sync_service/src/outbound/storage.rs`.
 - With its local setup, Home's list takes seconds once there are about a hundred items:
   the database there lacks `jit = off`, which its cloud has. Set here.
 - With its local setup, "Make a copy" of an uploaded file made an empty one, and
