@@ -1,3 +1,4 @@
+import { SELF_HOSTED } from '@core/constant/seanceScope';
 import type { IUser } from '@core/user/types';
 import type { DateValue } from '@core/util/date';
 import { fireAndForget } from '@core/util/fireAndForget';
@@ -227,8 +228,14 @@ export function createContactDirectoryList(
     emailScores?: Accessor<ReadonlyMap<string, number>>;
   } = {}
 ) {
-  const eligible = (users: IUser[]) =>
-    options.eligible ? users.filter(options.eligible) : users;
+  const eligible = (users: IUser[]) => {
+    // Signing up used to start a chat with Macro's support staff, so older
+    // accounts have them as contacts.
+    const known = SELF_HOSTED
+      ? users.filter((user) => !user.email.endsWith('@macro.com'))
+      : users;
+    return options.eligible ? known.filter(options.eligible) : known;
+  };
   const trace = createContactSearchTrace(
     reader ?? readContactDirectory,
     MAX_LISTED_CONTACTS,
