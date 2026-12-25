@@ -51,6 +51,7 @@ import { copyBranchNameToClipboard } from '@core/util/branchName';
 import { fireAndForget } from '@core/util/fireAndForget';
 import { parseLocalDate } from '@core/util/local-date';
 import { matches } from '@core/util/match';
+import { svgDataUrl } from '@core/util/svgDataUrl';
 import { buildSimpleEntityUrl, openExternalUrl } from '@core/util/url';
 import MacroEmbed from '@icon/macro-embed.svg';
 import ArrowSquareOutIcon from '@icon/system/regular/arrow-square-out.svg';
@@ -260,24 +261,20 @@ function ImageCoverStrip(props: {
 
   // SVGs served from presigned URLs may not carry the correct Content-Type header
   // (especially for older uploads), which causes <img> to show a broken image.
-  // Fetching as a blob and creating an object URL with an explicit MIME type
+  // Fetching as a blob and creating a URL with an explicit MIME type
   // bypasses this, matching the approach used by the full image viewer.
-  const [svgObjectUrl, setSvgObjectUrl] = createSignal<string | undefined>();
+  const [svgUrl, setSvgUrl] = createSignal<string | undefined>();
   createEffect(() => {
     const presignedUrl = query.data;
     if (!presignedUrl || props.fileType !== 'svg') return;
 
     const controller = new AbortController();
-    let objectUrl: string | undefined;
     fireAndForget(
       fetchBinary(presignedUrl, 'blob', { signal: controller.signal }).then(
-        (result) => {
-          if (controller.signal.aborted || result.isErr()) return;
-          const blob = result.value;
-          objectUrl = URL.createObjectURL(
-            new Blob([blob], { type: 'image/svg+xml' })
-          );
-          setSvgObjectUrl(objectUrl);
+        async (result) => {
+          if (result.isErr()) return;
+          const url = await svgDataUrl(result.value);
+          if (!controller.signal.aborted) setSvgUrl(url);
         }
       ),
       'document-preview'
@@ -285,13 +282,11 @@ function ImageCoverStrip(props: {
 
     onCleanup(() => {
       controller.abort();
-      if (objectUrl) URL.revokeObjectURL(objectUrl);
-      setSvgObjectUrl(undefined);
+      setSvgUrl(undefined);
     });
   });
 
-  const displayUrl = () =>
-    props.fileType === 'svg' ? svgObjectUrl() : query.data;
+  const displayUrl = () => (props.fileType === 'svg' ? svgUrl() : query.data);
 
   return (
     <div
