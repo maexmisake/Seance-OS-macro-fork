@@ -48,7 +48,7 @@ export function Login(props: { signupMode?: boolean }) {
         compact={virtualKeyboardVisible()}
         initialEmail={email}
         // Dev persona links (`?email=`) sign straight in against a local backend.
-        autoStart={import.meta.env.DEV && email !== undefined}
+        autoStart={import.meta.env.DEV && !SELF_HOSTED && email !== undefined}
         token={sessionTokenParam(params.token)}
         ssoFallbackNotice={ssoFallbackNotice(
           typeof params.sso_error === 'string' ? params.sso_error : undefined
