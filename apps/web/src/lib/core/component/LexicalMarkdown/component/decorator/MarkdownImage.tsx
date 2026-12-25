@@ -17,6 +17,7 @@ import { copyImageToClipboard, downloadImage } from '@core/util/imageActions';
 import { displayImageUrl, isImageProxyUrl } from '@core/util/imageProxy';
 import { createNativeImageSrc } from '@core/util/nativeImageSrc';
 import { platformFetch } from '@core/util/platformFetch';
+import { createSafeImageSrc } from '@core/util/svgDataUrl';
 import { buildSimpleEntityUrl, openExternalUrl } from '@core/util/url';
 import ImageIcon from '@icon/system/regular/image-broken.svg';
 import { Dialog } from '@kobalte/core/dialog';
@@ -146,8 +147,9 @@ export function MarkdownImage(
   const [state, setState] = createSignal<ImageState>('loading');
   const [imageError, setImageError] = createSignal<ImageError | undefined>();
   // What the <img> shows: `imageUrl` itself, or in the native apps a blob of a
-  // proxied image fetched with the native session.
-  const shownUrl = createNativeImageSrc(imageUrl, {
+  // proxied image fetched with the native session. An SVG just put in, which can
+  // hold a script, is shown from an address without rights.
+  const shownUrl = createNativeImageSrc(createSafeImageSrc(imageUrl), {
     onError: () => setState('error'),
   });
 

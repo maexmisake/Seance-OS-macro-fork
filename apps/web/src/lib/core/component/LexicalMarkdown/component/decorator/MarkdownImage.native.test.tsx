@@ -334,3 +334,34 @@ describe('markdown images among text and in links', () => {
     view.unmount();
   });
 });
+
+it('shows an SVG just put in, which can hold a script, from an address without rights', async () => {
+  const inMemory = (type: string) => ({
+    headers: new Headers({ 'content-type': type }),
+    blob: async () => new Blob(['<svg/>'], { type }),
+  });
+  fetchImage
+    .mockReset()
+    .mockResolvedValueOnce(inMemory('image/svg+xml'))
+    .mockResolvedValueOnce(inMemory('image/png'));
+  const [url, setUrl] = createSignal('blob:svg');
+  const view = render(() => (
+    <MarkdownImage
+      {...unsetMedia}
+      srcType="local"
+      key="a"
+      url={url()}
+      alt="A"
+    />
+  ));
+  const shown = () => view.container.querySelector('img')!.getAttribute('src');
+  await waitFor(() =>
+    expect(shown()).toBe(`data:image/svg+xml;base64,${btoa('<svg/>')}`)
+  );
+
+  // Another kind holds none, and its address stays short however large it is.
+  setUrl('blob:png');
+  await waitFor(() => expect(fetchImage).toHaveBeenCalledWith('blob:png'));
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  expect(shown()).toBe('blob:png');
+});
