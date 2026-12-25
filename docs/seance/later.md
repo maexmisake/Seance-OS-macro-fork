@@ -109,6 +109,11 @@ Macro runs these in its cloud, and its own local setup leaves them out too.
   behind that are the stored files and the mailbox, where nobody signs in. Look first at
   what its sandbox can reach.
 - **Slides:** take `enable-slides` out of `FLAGPIG_OFF` as well.
+- **Task statuses of your own** (Settings → Tasks): Macro is still building them. Once one
+  status was added or changed, tasks went missing from the board, the Gantt view had an
+  ID as a heading, and "Set status" and the filter knew only the seven built-in ones. Try
+  these again after an update from Macro, then take `enable-custom-task-statuses` out of
+  `FLAGPIG_OFF`. Tasks made before the workspace have a list of their own, called "Yours".
 - **Changing an uploaded Excel file itself** (`excel-editing`): Macro's editor for this
   was new when our copy was taken, and not ready. Files do not open in it: it waits for
   their location to name the sync service, which never happens

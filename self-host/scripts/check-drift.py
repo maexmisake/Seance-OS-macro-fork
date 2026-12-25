@@ -30,7 +30,7 @@ SKIPPED_SETTINGS = {
     "SYNC_SERVICE_OTEL_EXPORTER_OTLP_ENDPOINT": "no tracing here",
 }
 # Added on purpose, as in Macro's cloud.
-OWN_QUEUES = {"notification-dlq": "takes an email that failed five times"}
+OWN_QUEUES = {"notification-dlq": "takes a message that failed five times"}
 
 problems = []
 

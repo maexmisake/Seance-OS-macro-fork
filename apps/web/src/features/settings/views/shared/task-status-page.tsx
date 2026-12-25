@@ -1,7 +1,6 @@
 import { t } from '@app/lib/i18n';
 import { usePending } from '@app/observability/flow';
 import { startUiOperation } from '@app/observability/ui-operation';
-import { hasFeature } from '@core/constant/seanceScope';
 import { fireAndForget } from '@core/util/fireAndForget';
 import { createAutomaticReloadHold } from '@core/util/reloadForNewerBuild';
 import { Button, Skeleton } from '@ui';
@@ -170,19 +169,16 @@ export function TaskStatusSettingsPage(props: {
               adapter={props.adapter}
               target="team"
               page={page}
-              label={hasFeature('teams') ? team.name : undefined}
+              label={team.name}
               teamId={team.id}
             />
-            {/* Without teams, every task is in the private one. */}
-            <Show when={hasFeature('teams')}>
-              <StatusSection
-                card={props.card}
-                adapter={props.adapter}
-                target="personal"
-                page={page}
-                label={t('settingsTasks.yours')}
-              />
-            </Show>
+            <StatusSection
+              card={props.card}
+              adapter={props.adapter}
+              target="personal"
+              page={page}
+              label={t('settingsTasks.yours')}
+            />
           </>
         )}
       </Show>

@@ -274,9 +274,10 @@ services:
       PORT: 8486
       FLAGPIG_OVERRIDES: /data/overrides.json
       # Off: Macro's new database screen, which is read-only so far (the old one
-      # is complete), suggestions made by AI, and the canvas's slides mode.
+      # is complete), task statuses of your own, which most lists do not know yet,
+      # suggestions made by AI, and the canvas's slides mode.
       # Separated by commas, without spaces.
-      FLAGPIG_OFF: enable-database-v2,enable-suggestions,enable-routine-suggestions,enable-slides
+      FLAGPIG_OFF: enable-database-v2,enable-custom-task-statuses,enable-suggestions,enable-routine-suggestions,enable-slides
     volumes:
       - flagpig:/data
     networks: [services]

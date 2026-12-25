@@ -55,8 +55,8 @@ The first three lines are settled. Don't reopen them.
 Left out along the way, because they need something that is deferred, missing or not
 ready: making slides, Photoshop, Figma and Illustrator files (uploaded ones open),
 changing an uploaded Excel file itself (it opens, and a spreadsheet can be made from it),
-GIF search, uploading a whole folder at once, and webhooks (addresses through which
-another app adds rows to a database).
+task statuses of your own besides Macro's seven, GIF search, uploading a whole folder at
+once, and webhooks (addresses through which another app adds rows to a database).
 
 Deferred means out of sight, not deleted. Three switches do it. Turning one back shows
 the feature again;
