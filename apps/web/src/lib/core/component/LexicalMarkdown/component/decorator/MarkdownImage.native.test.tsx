@@ -341,11 +341,11 @@ it('shows an SVG just put in, which can hold a script, from an address without r
     blob: vi.fn(async () => new Blob(['<svg/>'], { type })),
   });
   const png = inMemory('image/png');
-  const pngKind = vi.spyOn(png.headers, 'get');
   fetchImage
     .mockReset()
     .mockResolvedValueOnce(inMemory('image/svg+xml'))
-    .mockResolvedValueOnce(png);
+    .mockResolvedValueOnce(png)
+    .mockRejectedValueOnce(new TypeError('Failed to fetch'));
   const [url, setUrl] = createSignal('blob:svg');
   const view = render(() => (
     <MarkdownImage
@@ -357,13 +357,18 @@ it('shows an SVG just put in, which can hold a script, from an address without r
     />
   ));
   const shown = () => view.container.querySelector('img')!.getAttribute('src');
+  // Not for a moment from the address in memory.
+  expect(shown()).toBeFalsy();
   await waitFor(() =>
     expect(shown()).toBe(`data:image/svg+xml;base64,${btoa('<svg/>')}`)
   );
 
   // Another kind holds none, and its address stays short however large it is.
   setUrl('blob:png');
-  await waitFor(() => expect(pngKind).toHaveBeenCalled());
+  await waitFor(() => expect(shown()).toBe('blob:png'));
   expect(png.blob).not.toHaveBeenCalled();
-  expect(shown()).toBe('blob:png');
+
+  // One that is gone goes to the <img>, which reports it as broken.
+  setUrl('blob:gone');
+  await waitFor(() => expect(shown()).toBe('blob:gone'));
 });

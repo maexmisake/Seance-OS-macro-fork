@@ -17,29 +17,35 @@ import {
 export const svgDataUrl = async (svg: Blob) =>
   `data:image/svg+xml;base64,${await blobToBase64(svg)}`;
 
-/** `src` for an `<img>`, or {@link svgDataUrl} in place of an SVG in memory. */
+/**
+ * `src` for an `<img>`, or {@link svgDataUrl} in place of an SVG in memory.
+ * Until it is known whether it is one, the result is `''`.
+ */
 export function createSafeImageSrc(src: Accessor<string>): Accessor<string> {
-  const [svgUrl, setSvgUrl] = createSignal('');
+  const inMemory = (url: string) => url.startsWith('blob:');
+  const [safeUrl, setSafeUrl] = createSignal('');
 
   createEffect(
     on(src, (url) => {
-      setSvgUrl('');
-      if (!url.startsWith('blob:')) return;
+      setSafeUrl('');
+      if (!inMemory(url)) return;
 
       let current = true;
       onCleanup(() => (current = false));
+      const safe = async () => {
+        const file = await platformFetch(url);
+        const isSvg = file.headers.get('content-type')?.startsWith('image/svg');
+        return isSvg ? svgDataUrl(await file.blob()) : url;
+      };
       fireAndForget(
-        (async () => {
-          const file = await platformFetch(url);
-          if (!file.headers.get('content-type')?.startsWith('image/svg'))
-            return;
-          const safe = await svgDataUrl(await file.blob());
-          if (current) setSvgUrl(safe);
-        })(),
+        safe()
+          // It is gone from memory. The <img> then reports it as broken.
+          .catch(() => url)
+          .then((shown) => current && setSafeUrl(shown)),
         'safe-image-src'
       );
     })
   );
 
-  return () => svgUrl() || src();
+  return () => (inMemory(src()) ? safeUrl() : src());
 }
