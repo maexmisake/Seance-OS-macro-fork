@@ -20,17 +20,33 @@ const mocks = vi.hoisted(() => ({
   replace: vi.fn(),
   failure: vi.fn(),
   download: vi.fn(),
+  downloadStored: vi.fn(),
   owned: vi.fn(),
+  fileType: 'xlsx',
 }));
 vi.mock('@core/block', () => ({ useBlockId: () => 'original-upload' }));
-vi.mock('@core/signal/load', () => ({
-  blockMetadataSignal: {
-    get: () => ({
-      documentVersionId: 7,
-      fileType: 'xlsx',
-      projectId: 'folder',
-    }),
-  },
+// Like the real signal, it has a getter only while the view is being set up or
+// drawn: a click handler belongs to no block.
+vi.mock('@core/signal/load', async () => {
+  const { getOwner } = await import('solid-js');
+  const metadata = () => ({
+    documentVersionId: 7,
+    fileType: mocks.fileType,
+    projectId: 'folder',
+  });
+  return {
+    blockMetadataSignal: {
+      get get() {
+        return getOwner() ? metadata : undefined;
+      },
+    },
+  };
+});
+vi.mock('@core/util/createFileDownload', () => ({
+  startFileDownload: mocks.downloadStored,
+}));
+vi.mock('@queries/storage/document-download', () => ({
+  storedDocumentDownloadSource: (id: string) => ({ id }),
 }));
 vi.mock('@core/signal/permissions', () => ({
   useIsDocumentOwner: () => mocks.owned,
@@ -69,11 +85,25 @@ vi.mock('@ui', () => ({
   ),
 }));
 vi.mock('./SpreadsheetEditor', () => ({
-  SpreadsheetEditor: (props: { store: SpreadsheetStore }) => (
+  SpreadsheetEditor: (props: {
+    store: SpreadsheetStore;
+    onExportOffice: () => void;
+    onExportXlsx: (bytes: Uint8Array) => void;
+  }) => (
     <div>
       <span>{props.store.cells().A1?.value}</span>
       <button type="button" disabled={!props.store.canEdit()}>
         Edit cell
+      </button>
+      <button
+        type="button"
+        onClick={() =>
+          props.store.isOfficeWorkbook()
+            ? props.onExportOffice()
+            : props.onExportXlsx(new Uint8Array([1]))
+        }
+      >
+        Download as Excel
       </button>
     </div>
   ),
@@ -101,13 +131,13 @@ const imported = {
   ],
   warnings: ['Charts are not imported.'],
 };
-function mount() {
+function mount(props: Parameters<typeof UploadedWorkbook>[0] = {}) {
   const client = new QueryClient();
   clients.push(client);
   return render(() => (
     <QueryClientProvider client={client}>
       <Suspense fallback={<div>Outer fallback</div>}>
-        <UploadedWorkbook />
+        <UploadedWorkbook {...props} />
       </Suspense>
     </QueryClientProvider>
   ));
@@ -117,7 +147,9 @@ beforeEach(() => {
   mocks.load.mockResolvedValue(imported);
   mocks.create.mockResolvedValue('native-copy');
   mocks.save.mockResolvedValue(undefined);
+  mocks.downloadStored.mockResolvedValue(undefined);
   mocks.owned.mockReturnValue(true);
+  mocks.fileType = 'xlsx';
 });
 afterEach(() => {
   cleanup();
@@ -199,4 +231,31 @@ it('shows import failures without offering conversion, and allows retry', async 
   expect(mocks.create).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
   await screen.findByText('=SUM(B1:C1)');
+});
+it('downloads an Excel file as it was uploaded, even one that cannot be read', async () => {
+  mocks.load.mockRejectedValueOnce(new Error('Unsupported workbook'));
+  const onDownloadReady = vi.fn();
+  mount({ onDownloadReady });
+  await screen.findByText('Unsupported workbook');
+  const [fromMenu] = onDownloadReady.mock.calls[0];
+  expect(fromMenu('csv')).toBe(false);
+  expect(fromMenu('xlsx')).toBe(true);
+  expect(mocks.downloadStored).toHaveBeenLastCalledWith({
+    id: 'original-upload',
+  });
+  fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+  fireEvent.click(
+    await screen.findByRole('button', { name: 'Download as Excel' })
+  );
+  expect(mocks.downloadStored).toHaveBeenCalledTimes(2);
+  expect(mocks.download).not.toHaveBeenCalled();
+});
+it('makes an Excel file from an uploaded CSV file', async () => {
+  mocks.fileType = 'csv';
+  mount();
+  fireEvent.click(
+    await screen.findByRole('button', { name: 'Download as Excel' })
+  );
+  expect(mocks.download).toHaveBeenCalledOnce();
+  expect(mocks.downloadStored).not.toHaveBeenCalled();
 });

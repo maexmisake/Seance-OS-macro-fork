@@ -29,11 +29,8 @@ import { blockElementSignal } from '@core/signal/blockElement';
 import { blockHandleSignal, blockMetadataSignal } from '@core/signal/load';
 import { useCanEdit, useGetPermissions } from '@core/signal/permissions';
 import { getDisplayName, tryMacroId } from '@core/user';
-import { startFileDownload } from '@core/util/createFileDownload';
 import { useBlockDocumentName } from '@core/util/currentBlockDocumentName';
-import { fireAndForget } from '@core/util/fireAndForget';
 import { downloadFile } from '@filesystem/download';
-import { storedDocumentDownloadSource } from '@queries/storage/document-download';
 import { downloadOfficeExport } from '@queries/storage/office-runtime';
 import { createMediaQuery } from '@solid-primitives/media';
 import { createSignal, onCleanup, onMount, Show } from 'solid-js';
@@ -42,10 +39,7 @@ import { SpreadsheetBlockSkeleton } from './components/spreadsheet-block-skeleto
 import { spreadsheetChatContext } from './core/chat-context';
 import { clipboardTargetInScope } from './core/clipboard-scope';
 import type { SpreadsheetData } from './definition';
-import {
-  createSpreadsheetDownload,
-  type SpreadsheetDownloadFormat,
-} from './primitives/create-spreadsheet-download';
+import { createSpreadsheetDownload } from './primitives/create-spreadsheet-download';
 import type { SpreadsheetStore } from './primitives/create-spreadsheet-store';
 import { createSpreadsheetStore } from './primitives/create-spreadsheet-store';
 import { createSpreadsheetSession } from './queries/spreadsheet-session';
@@ -112,18 +106,7 @@ function SpreadsheetBlockContent(props: { share?: string }) {
     const value = loaded();
     return value && 'syncSource' in value ? value : undefined;
   };
-  // An uploaded Excel file without `excel-editing`.
-  const uploaded = () => !!loaded() && !data();
   const sheetDownload = createSpreadsheetDownload();
-  const download = (format: SpreadsheetDownloadFormat) => {
-    // The file as it was uploaded, not written anew from the preview.
-    if (uploaded() && format === 'xlsx')
-      fireAndForget(
-        startFileDownload(storedDocumentDownloadSource(documentId)),
-        'spreadsheet-download'
-      );
-    else sheetDownload.download(format);
-  };
   // The open sheet's store, so the header's Ask Macro sends the selection
   // the editor's button does.
   const [sheetStore, setSheetStore] = createSignal<SpreadsheetStore>();
@@ -143,7 +126,7 @@ function SpreadsheetBlockContent(props: { share?: string }) {
               documentId={documentId}
               name={() => name() ?? ''}
               openShare={openShare}
-              download={download}
+              download={sheetDownload.download}
               chatContext={chatContext}
             />
           }
@@ -152,7 +135,7 @@ function SpreadsheetBlockContent(props: { share?: string }) {
             documentId={documentId}
             name={() => name() ?? ''}
             openShare={openShare}
-            download={download}
+            download={sheetDownload.download}
             chatContext={chatContext}
           />
         </Show>
@@ -161,11 +144,12 @@ function SpreadsheetBlockContent(props: { share?: string }) {
           keyed
           fallback={
             <Show
-              when={uploaded()}
+              when={loaded()}
               fallback={
                 <SpreadsheetSkeleton frame="editor" ribbon={!isMobile()} />
               }
             >
+              {/* An uploaded Excel file, without `excel-editing`. */}
               <UploadedWorkbook onDownloadReady={sheetDownload.register} />
             </Show>
           }

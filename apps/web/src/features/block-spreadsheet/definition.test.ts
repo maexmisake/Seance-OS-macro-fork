@@ -39,8 +39,8 @@ vi.mock('./SpreadsheetBlock', () => ({ default: () => null }));
 
 import { definition } from './definition';
 
-const stored = { type: 'presignedUrl', content: { state: 'ready' } };
-const live = { type: 'syncServiceContent', content: { state: 'ready' } };
+const location = (type: string, fileType: string) =>
+  ok({ type, content: { state: 'ready' }, metadata: { fileType } });
 const file = (fileType: string) => ({
   documentMetadata: { documentId: 'doc', fileType },
   userAccessLevel: 'owner',
@@ -51,12 +51,12 @@ const load = () =>
 beforeEach(() => vi.resetAllMocks());
 
 it.each([
-  ['xlsx', stored],
-  ['xlsm', stored],
+  ['xlsx', 'presignedUrl'],
+  ['xlsm', 'presignedUrl'],
   // Opened once while `excel-editing` was on.
-  ['xlsx', live],
-])('shows an uploaded %s file as it is stored', async (fileType, location) => {
-  mocks.location.mockResolvedValue(ok(location));
+  ['xlsx', 'syncServiceContent'],
+])('shows an uploaded %s file as it is stored', async (fileType, type) => {
+  mocks.location.mockResolvedValue(location(type, fileType));
   mocks.metadata.mockResolvedValue(ok(file(fileType)));
   expect((await load())._unsafeUnwrap()).toEqual(file(fileType));
   expect(mocks.openOffice).not.toHaveBeenCalled();
@@ -64,17 +64,19 @@ it.each([
 });
 
 it('leaves an uploaded file alone when its details cannot be read', async () => {
-  mocks.location.mockResolvedValue(ok(stored));
+  mocks.location.mockResolvedValue(location('presignedUrl', 'xlsx'));
   mocks.metadata.mockResolvedValue(err([{ code: 'SERVER_ERROR' }]));
-  mocks.context.mockResolvedValue(err([{ code: 'INVALID' }]));
   expect((await load()).isErr()).toBe(true);
   expect(mocks.openOffice).not.toHaveBeenCalled();
+  expect(mocks.context).not.toHaveBeenCalled();
 });
 
 it('opens a spreadsheet made in the app in its live editor', async () => {
-  mocks.location.mockResolvedValue(ok(live));
-  mocks.metadata.mockResolvedValue(ok(file('spreadsheet')));
+  mocks.location.mockResolvedValue(
+    location('syncServiceContent', 'spreadsheet')
+  );
   mocks.context.mockResolvedValue(ok(file('spreadsheet')));
   mocks.liveRoom.mockReturnValue({ source: 'room', doInitialSync: 'sync' });
   expect((await load())._unsafeUnwrap()).toMatchObject({ syncSource: 'room' });
+  expect(mocks.metadata).not.toHaveBeenCalled();
 });

@@ -68,18 +68,19 @@ export const definition = defineBlock({
     const excelEditing = hasFeature('excel-editing');
     let triedOfficeOpen = !excelEditing;
     const location = await fetchDocumentLocation({ documentId: source.id });
-    if (!excelEditing && location.isOk()) {
+    if (
+      !excelEditing &&
+      location.isOk() &&
+      location.value.metadata.fileType !== 'spreadsheet'
+    ) {
+      // An uploaded Excel file: `UploadedWorkbook` shows it as it is stored.
       const file = await loadResult(
         storageServiceClient.getDocumentMetadata({ documentId: source.id })
       );
-      // An uploaded Excel file: `UploadedWorkbook` shows it as it is stored.
-      if (
-        file.isOk() &&
-        file.value.documentMetadata.fileType !== 'spreadsheet'
-      ) {
-        const { documentMetadata, userAccessLevel } = file.value;
-        return ok({ documentMetadata, userAccessLevel });
-      }
+      return file.map(({ documentMetadata, userAccessLevel }) => ({
+        documentMetadata,
+        userAccessLevel,
+      }));
     }
     if (
       excelEditing &&

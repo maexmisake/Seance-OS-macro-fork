@@ -30,11 +30,10 @@ function documentDownloadSource(
   // whichever block opens them.
   if (fileType === 'docx') return exportedDocxDownloadSource(id, name);
   if (fileType === 'pptx') return exportedPptxDownloadSource(id, name);
-  if (
-    hasFeature('excel-editing') &&
-    (fileType === 'xlsx' || fileType === 'xlsm')
-  ) {
-    return exportedSpreadsheetDownloadSource(id, name, fileType);
+  if (fileType === 'xlsx' || fileType === 'xlsm') {
+    return hasFeature('excel-editing')
+      ? exportedSpreadsheetDownloadSource(id, name, fileType)
+      : storedDocumentDownloadSource(id);
   }
   return (
     match<BlockName, DownloadSource | undefined>(

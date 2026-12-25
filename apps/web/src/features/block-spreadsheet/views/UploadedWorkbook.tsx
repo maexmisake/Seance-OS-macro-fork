@@ -5,9 +5,11 @@ import { hasFeature } from '@core/constant/seanceScope';
 import { isMobile } from '@core/mobile/isMobile';
 import { blockMetadataSignal } from '@core/signal/load';
 import { useIsDocumentOwner } from '@core/signal/permissions';
+import { startFileDownload } from '@core/util/createFileDownload';
 import { useBlockDocumentName } from '@core/util/currentBlockDocumentName';
 import { fireAndForget } from '@core/util/fireAndForget';
 import { downloadFile } from '@filesystem/download';
+import { storedDocumentDownloadSource } from '@queries/storage/document-download';
 import { createQuery } from '@tanstack/solid-query';
 import { Button } from '@ui';
 import {
@@ -41,6 +43,9 @@ type PreviewProps = Pick<
   'onDownloadReady'
 >;
 
+const downloadStored = (id: string) =>
+  startFileDownload(storedDocumentDownloadSource(id));
+
 /** Read-only preview and conversion for uploaded CSV and Excel files. */
 export default function UploadedWorkbook(props: PreviewProps) {
   const id = useBlockId();
@@ -54,6 +59,12 @@ export default function UploadedWorkbook(props: PreviewProps) {
       importWorkbookFile
     )
   );
+  // Until the editor below registers its own, and when the file cannot be read.
+  props.onDownloadReady?.((format) => {
+    if (format !== 'xlsx') return false;
+    fireAndForget(downloadStored(id), 'uploaded-workbook');
+    return true;
+  });
   return (
     <Show
       when={query.isSuccess ? query.data : undefined}
@@ -161,11 +172,18 @@ function UploadedWorkbookPreview(
     workbook: WorkbookFileData;
   }
 ) {
+  const id = useBlockId();
   const panel = useSplitPanelOrThrow();
   const owned = useIsDocumentOwner();
+  // Taken here: in a click handler the signal no longer knows its block.
+  const metadata = blockMetadataSignal.get;
   const name = useBlockDocumentName('Imported spreadsheet');
   const source = props.source;
-  const store = createSpreadsheetStore({ source, canEdit: () => false });
+  const store = {
+    ...createSpreadsheetStore({ source, canEdit: () => false }),
+    // An Excel file is downloaded as it was uploaded, not written anew.
+    isOfficeWorkbook: () => metadata()?.fileType?.toLowerCase() !== 'csv',
+  };
   const actions = createDraftActions({
     snapshot: () => source.doc()?.export({ mode: 'snapshot' }),
     context: () => ({}),
@@ -173,8 +191,7 @@ function UploadedWorkbookPreview(
       createSpreadsheetDocument({
         title: name(),
         // Next to the file, unless its folder belongs to someone else.
-        projectId:
-          (owned() && blockMetadataSignal.get()?.projectId) || undefined,
+        projectId: (owned() && metadata()?.projectId) || undefined,
         source: 'spreadsheet-upload',
       }),
     saveDocument: saveSpreadsheetDraft,
@@ -223,6 +240,7 @@ function UploadedWorkbookPreview(
         store={store}
         name={name()}
         onDownloadReady={props.onDownloadReady}
+        onExportOffice={() => downloadStored(id)}
         onExportXlsx={(bytes) =>
           downloadFile(
             new Blob([bytes.slice().buffer], {
