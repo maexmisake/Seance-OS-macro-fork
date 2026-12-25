@@ -84,7 +84,7 @@ async function open({ id, owner, version, job }: WordUpload, missed: number) {
   const file = Buffer.from(await upload.arrayBuffer());
   await documents.write(`${owner}/${id}/original.docx`, file);
   // After some minutes it is the file, unless the sync service is away: then no
-  // file opens. Asked before the try, as it may come back during it.
+  // file opens. Asked before and after the try, as it may come or go during it.
   const lastTry = missed > 7 && (await syncIsUp());
   const opened = await fetch(
     `${env.OVERRIDE_DOCUMENT_STORAGE_SERVICE_URL}/documents/${id}/office/open`,
@@ -104,7 +104,8 @@ async function open({ id, owner, version, job }: WordUpload, missed: number) {
   // password-protected one gets that answer too.
   if (
     opened.status === 400 ||
-    (opened.status === 500 && (failure !== "damaged" || lastTry))
+    (opened.status === 500 &&
+      (failure !== "damaged" || (lastTry && (await syncIsUp()))))
   ) {
     await sql`
       UPDATE "Document"

@@ -15,8 +15,8 @@ let status = 200;
 let opened: { url: string; init: RequestInit }[] = [];
 /** What the sync service answers when asked how it is. */
 let sync = 200;
-/** Whether it comes back while a file is being opened. */
-let recovers = false;
+/** What that turns to while a file is being opened. */
+let turnsTo: number | undefined;
 /** What the app hears about its jobs. */
 let heard: object[] = [];
 
@@ -29,6 +29,11 @@ async function second() {
   const round = new Promise<void>((resolve) => (slept = resolve));
   wake();
   await round;
+}
+
+/** As many rounds as it takes until a file is tried again. */
+async function nextTry() {
+  for (const tries = opened.length; opened.length === tries; ) await second();
 }
 
 const topics = new Set<string>();
@@ -106,7 +111,7 @@ globalThis.fetch = (async (url: string, init: RequestInit) => {
     return new Response(null, { status: sync });
   }
   opened.push({ url, init });
-  if (recovers) sync = 200;
+  sync = turnsTo ?? sync;
   return new Response(null, { status });
 }) as typeof fetch;
 
@@ -125,6 +130,7 @@ beforeEach(() => {
   status = 200;
   opened = [];
   sync = 200;
+  turnsTo = undefined;
   heard = [];
 });
 
@@ -230,18 +236,18 @@ test("keeps a file that failed, and tries it less and less often", async () => {
   assert.equal(written.length, 0);
   assert.ok(files.has(`docx-upload/${OWNER}/fails/7.docx`));
 
-  // Nor is it the file's fault when the service comes back during the last try.
-  recovers = true;
-  for (let i = 0; i < 1024; i++) {
-    sync = 502;
-    await second();
+  // Nor is it the file's fault when the service comes or goes during the try.
+  for ([sync, turnsTo] of [
+    [502, 200],
+    [200, 502],
+  ]) {
+    await nextTry();
+    assert.equal(written.length, 0);
   }
-  recovers = false;
-  assert.equal(written.length, 0);
 
   // With it, and minutes later, it is the file.
-  sync = 200;
-  for (let i = 0; i < 2048; i++) await second();
+  [sync, turnsTo] = [200, 200];
+  await nextTry();
   assert.deepEqual(written.at(-1)!.values, ["damaged", "fails"]);
   assert.ok(!files.has(`docx-upload/${OWNER}/fails/7.docx`));
 });
