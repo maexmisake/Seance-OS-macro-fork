@@ -1,6 +1,7 @@
 import { exportedPdfDownloadSource } from '@block-pdf/queries/pdf-download';
 import type { BlockName } from '@core/block';
 import { fileTypeToResolvedBlockName } from '@core/constant/allBlocks';
+import { hasFeature } from '@core/constant/seanceScope';
 import {
   type DownloadSource,
   startFileDownload,
@@ -29,7 +30,10 @@ function documentDownloadSource(
   // whichever block opens them.
   if (fileType === 'docx') return exportedDocxDownloadSource(id, name);
   if (fileType === 'pptx') return exportedPptxDownloadSource(id, name);
-  if (fileType === 'xlsx' || fileType === 'xlsm') {
+  if (
+    hasFeature('excel-editing') &&
+    (fileType === 'xlsx' || fileType === 'xlsm')
+  ) {
     return exportedSpreadsheetDownloadSource(id, name, fileType);
   }
   return (

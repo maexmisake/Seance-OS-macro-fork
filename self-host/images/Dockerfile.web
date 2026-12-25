@@ -74,8 +74,9 @@ ENV MODE=development NODE_ENV=production \
 # name out and rebuild. apps/web/src/lib/core/constant/seanceScope.ts says what
 # each name covers.
 ENV VITE_SEANCE_OFF="account-managers agents api-keys auto-tagging automations billing bots \
-calendar calls channels collaboration crm design-files downloads email folder-upload forms \
-integrations machines mcp-server memory reviews scheduling sharing skills teams usage whatsapp"
+calendar calls channels collaboration crm design-files downloads email excel-editing \
+folder-upload forms integrations machines mcp-server memory reviews scheduling sharing skills \
+teams usage whatsapp"
 RUN --mount=type=cache,id=seance-one-at-a-time,target=/run/one-at-a-time,sharing=locked \
   cd apps/web && bun run --bun build
 

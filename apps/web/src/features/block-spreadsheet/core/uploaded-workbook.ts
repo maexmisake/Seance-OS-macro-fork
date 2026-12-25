@@ -1,3 +1,4 @@
+import { hasFeature } from '@core/constant/seanceScope';
 import { csvImportEdits } from './sheet-operations';
 import {
   SPREADSHEET_ROWS,
@@ -6,7 +7,9 @@ import {
 import type { WorkbookFileData } from './workbook-file-types';
 
 export function isUploadedWorkbook(fileType: string | null | undefined) {
-  return /^csv$/i.test(fileType ?? '');
+  return (hasFeature('excel-editing') ? /^csv$/i : /^(csv|xlsx|xlsm)$/i).test(
+    fileType ?? ''
+  );
 }
 
 /** CSV carries values, not executable formulas or cell types. Keep identifiers

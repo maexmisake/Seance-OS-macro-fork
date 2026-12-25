@@ -33,6 +33,9 @@ const FEATURES = [
   'design-files',
   'downloads',
   'email',
+  // Editing an uploaded Excel file itself. Without it the file opens read-only
+  // and is edited as a copy, a normal spreadsheet.
+  'excel-editing',
   // Uploading a whole folder. Files always upload, several at once too.
   'folder-upload',
   'forms',

@@ -1,14 +1,12 @@
 import { defineBlock, type ExtractLoadType, LoadErrors } from '@core/block';
+import { hasFeature } from '@core/constant/seanceScope';
 import { lazy } from '@core/util/lazy';
 import { catchToResult, type ResultError } from '@core/util/result';
 import {
   fetchDocumentLocation,
   invalidateDocumentLocation,
 } from '@queries/storage/document-location';
-import {
-  fetchFileDocumentOpenContext,
-  fetchSyncDocumentOpenContext,
-} from '@queries/storage/documentLoad/sync-document-context';
+import { fetchSyncDocumentOpenContext } from '@queries/storage/documentLoad/sync-document-context';
 import { openOfficeDocument } from '@queries/storage/office-runtime';
 import { DocumentContentState } from '@service-storage/generated/schemas/documentContentState';
 import { createSyncServiceSource } from '@service-sync/source';
@@ -45,8 +43,11 @@ export const definition = defineBlock({
   defaultFilename: 'New Spreadsheet',
   accepted: {
     spreadsheet: 'application/x-macro-spreadsheet',
-    xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-    xlsm: 'application/vnd.ms-excel.sheet.macroEnabled.12',
+    // Without it `block-unknown` opens them, in the read-only UploadedWorkbook.
+    ...(hasFeature('excel-editing') && {
+      xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      xlsm: 'application/vnd.ms-excel.sheet.macroEnabled.12',
+    }),
   },
   component: lazy(() => import('./SpreadsheetBlock')),
   loading: SpreadsheetBlockSkeleton,
@@ -58,11 +59,10 @@ export const definition = defineBlock({
     if (intent === 'preload') return ok({ type: 'preload', origin: source });
 
     // Check current location first (cached/deduped with fetchSyncDocumentOpenContext).
-    // Native spreadsheets are already syncServiceContent/ready so they pay zero extra
-    // round-trips. Pending or legacy S3 .xlsx/.xlsm upgrade immediately via
-    // openOfficeDocument without waiting 15s in waitForDocumentSyncServiceReady.
+    // Native spreadsheets and already-upgraded .xlsx/.xlsm are already syncServiceContent/ready
+    // so they pay zero extra round-trips. Pending or legacy S3 .xlsx/.xlsm upgrade immediately
+    // via openOfficeDocument without waiting 15s in waitForDocumentSyncServiceReady.
     let triedOfficeOpen = false;
-    let fetchContext = fetchSyncDocumentOpenContext;
     const location = await fetchDocumentLocation({ documentId: source.id });
     if (
       location.isOk() &&
@@ -73,16 +73,13 @@ export const definition = defineBlock({
       const opened = await catchToResult(() => openOfficeDocument(source.id));
       if (opened.isOk()) {
         await invalidateDocumentLocation({ documentId: source.id });
-        // An uploaded workbook's location names its stored file for good, even
-        // now that sync-service has the content, so it can't be waited for.
-        fetchContext = fetchFileDocumentOpenContext;
       } else {
         const mapped = mapOfficeOpenFailure(opened.error);
         if (mapped) return mapped;
       }
     }
 
-    let context = await fetchContext(source.id);
+    let context = await fetchSyncDocumentOpenContext(source.id);
     if (
       !triedOfficeOpen &&
       context.isErr() &&
@@ -93,7 +90,7 @@ export const definition = defineBlock({
       const opened = await catchToResult(() => openOfficeDocument(source.id));
       if (opened.isOk()) {
         await invalidateDocumentLocation({ documentId: source.id });
-        context = await fetchFileDocumentOpenContext(source.id);
+        context = await fetchSyncDocumentOpenContext(source.id);
       } else {
         const mapped = mapOfficeOpenFailure(opened.error);
         if (mapped) return mapped;

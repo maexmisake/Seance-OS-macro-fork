@@ -21,8 +21,9 @@ Macro runs these in its cloud, and its own local setup leaves them out too.
 ## V1, still rough
 
 - Nothing measures or limits storage. A full disk comes without a warning.
-- An Excel file that nothing can read, such as one with a password, only says that
-  something went wrong and to try again. A Word file says why.
+- An uploaded Excel file opens to look at. "Edit in Macro" makes a spreadsheet from it
+  and leaves the file as it is. Why not the file itself: see `excel-editing` below.
+- Search finds a spreadsheet by its name, not by what is in its cells.
 - People cannot be found in the command palette: opening one opens a direct message,
   and those belong to channels.
 - GIF search is off with the other outside companies: it sent what you typed to one,
@@ -84,6 +85,14 @@ Macro runs these in its cloud, and its own local setup leaves them out too.
   behind that are the stored files and the mailbox, where nobody signs in. Look first at
   what its sandbox can reach.
 - **Slides:** take `enable-slides` out of `FLAGPIG_OFF` as well.
+- **Changing an uploaded Excel file itself** (`excel-editing`): Macro's editor for this
+  was new when our copy was taken, and not ready. Files do not open in it: it waits for
+  their location to name the sync service, which never happens
+  (`block-spreadsheet/definition.ts`; `fetchFileDocumentOpenContext` does not wait).
+  Once it was made to open them, formulas filled down in Excel were empty cells, so
+  totals were wrong. By reading the code: named ranges are unknown, inserting a row
+  leaves the formatting behind, and the downloaded file keeps its old totals. Look
+  again after an update from Macro, with files made in Excel.
 - **Anything that needs another company:** take its `=http://localhost:9` lines out of
   `services.env`. Signing in through one also needs `fusionauth` on the network
   `services` again (`docker-compose.yml`).
@@ -165,9 +174,10 @@ Macro runs these in its cloud, and its own local setup leaves them out too.
 - Its local setup never finishes setting a channel picture. Nothing announces the
   files that reach `static-file-storage`, and the services read the setting
   `STATIC_FILE_SERVICE_S3_EVENT_QUEUE_URL` only with `OVERRIDE_` in front.
-- An uploaded Excel file could not be opened. The app waited for its location to name
-  the sync service, and it names the stored file for good. Fixed here, in
-  `block-spreadsheet/definition.ts`.
+- What is wrong with its new editor for uploaded Excel files: `excel-editing`, above.
+- A healthy Word file crashed the reader when an "&" stood shortly before an accented
+  letter, a dash or a curly quote, as in "R&D team’s". Fixed here, in
+  `docx_engine/src/xml/escape.rs`.
 - With its local setup, Home's list takes seconds once there are about a hundred items:
   the database there lacks `jit = off`, which its cloud has. Set here.
 - With its local setup, "Make a copy" of an uploaded file made an empty one, and
