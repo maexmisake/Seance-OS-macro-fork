@@ -125,8 +125,15 @@ Macro runs these in its cloud, and its own local setup leaves them out too.
   `ai-editing-worker`. Together they use about 1.3 of the 6.6 GB of memory. Tried on a
   fresh installation with all six stopped: signing up, every page and kind of item,
   uploads, search inside files and passwords still worked, and no other service asked
-  for them. Not tried: starting without them, though nothing lists them in
-  `depends_on`. Their addresses in the `Caddyfile` can go too.
+  for them. The one exception is the next point. Not tried: starting without them,
+  though nothing lists them in `depends_on`. Their addresses in the `Caddyfile` can go
+  too.
+- Deleting an account (Settings, Account) also asks `email-service` and
+  `agent-harness-service`. Without one of them it stops halfway: the sign-in is gone,
+  the rest stays, and nothing tries again. Take those steps out first
+  (`delete_user_data` in `services/authentication_service/src/service/user/delete_user.rs`).
+  If it did happen: signing up again with the same address and deleting once more
+  finishes it.
 - `event-stream-service` is probably one more: it tells webhooks, MCP and other programs
   what happens. With it stopped, every page and making every kind of item still worked.
 - `code-execution-service` runs code written by AI and is the only container with
