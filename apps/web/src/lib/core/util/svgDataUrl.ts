@@ -1,6 +1,5 @@
 import {
   blobToBase64,
-  detectRasterFormat,
   readBlobBytes,
 } from '@core/component/OfficeImageDrop/office-image-drop-core';
 import { fireAndForget } from '@core/util/fireAndForget';
@@ -42,10 +41,12 @@ export function createSafeImageSrc(src: Accessor<string>): Accessor<string> {
         if (/^image\/(?!svg)/.test(type)) return url;
         // A picture dragged in from a website has the type that site gave it.
         const blob = await file.blob();
-        const bitmap = detectRasterFormat(await readBlobBytes(blob));
-        return bitmap
-          ? `data:image/${bitmap};base64,${await blobToBase64(blob)}`
-          : svgDataUrl(blob);
+        const text = new TextDecoder().decode(await readBlobBytes(blob));
+        // An SVG is text that starts with a tag. The browser recognizes every
+        // other kind of picture itself, whichever one the address names.
+        return /^\s*</.test(text)
+          ? svgDataUrl(blob)
+          : `data:image/png;base64,${await blobToBase64(blob)}`;
       };
       fireAndForget(
         safe()
