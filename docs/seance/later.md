@@ -11,7 +11,7 @@ Macro runs these in its cloud, and its own local setup leaves them out too.
 | What you notice | What is missing |
 | --- | --- |
 | "Upload folder" is not offered. Files upload, several at once too | Something that unpacks it: `services/upload_extractor_lambda_trigger_service` and `services/upload_extractor_service`. Smallest fix: one local worker that reads a queue, as the upload finalizer has, fed by the bucket `bulk-upload-staging`. Then take `folder-upload` out of `VITE_SEANCE_OFF` |
-| Old Word, Excel and PowerPoint files (`.doc`, `.xls`, `.ppt`) can be downloaded but not opened. Importing an `.xls` into a spreadsheet advises "Edit in Macro", which fails for the same reason | `services/convert_service`, which needs LibreOffice. Its requests already wait on `convert-service-queue` |
+| Old Word, Excel and PowerPoint files (`.doc`, `.xls`, `.ppt`) can be downloaded but not opened. Importing an `.xls` into a spreadsheet advises "Edit in Macro", which fails for the same reason | `services/convert_service`, which needs LibreOffice. Its requests already wait on `convert-service-queue`. For search to read the PDFs it makes, `announce_content` in the upload finalizer's `local_sqs.rs` has to accept `converted.pdf` as well |
 | A PDF downloads without the marks made on it | The service behind the `pdf_export` job, which is not in Macro's repository |
 | Trash never empties itself (Macro deletes after 30 days) | `services/deleted_item_poller_service`, every 4 hours. Old notifications also stay: `infra/stacks/notification-service/retention.ts`, hourly |
 | No reminders. Only an email can have one, so this waits for Email | `{"operation":"sweep"}` on `reminder-dispatch-queue` once a minute. Calendar needs the same on `calendar-reminder-dispatch-queue` |
@@ -49,11 +49,6 @@ Macro runs these in its cloud, and its own local setup leaves them out too.
   cover the formula line and the sheet tabs.
 - In the 20 languages besides English, a few texts still call an item shared or
   mention chats and teams.
-- An account from before milestone 3 that skipped its workspace cannot make one any
-  more, so it has no Passwords. Only a test account is known to be like that.
-- An account that joined someone else's workspace in milestone 2 is still in it. It sees
-  the tasks, projects and shared passwords made there since, and no page of the app can
-  take it out.
 - Deleting an account leaves the names of its folders in the search index
   (`search_processing_service/src/process/user.rs` has no step for them). Nobody else can
   find them there.
@@ -70,9 +65,9 @@ Macro runs these in its cloud, and its own local setup leaves them out too.
 - **Sharing or teams:** new tasks and projects are visible to the whole team unless
   you say otherwise, new tags are personal, and the switches for both are hidden. Pick
   one rule before a second person joins. Until then nobody can be invited from the
-  app, though an old invitation link still works. A workspace takes in nobody by the
-  ending of their email address either (`email_code_signup.rs`,
-  `create_user_webhook.rs`).
+  app, though an old invitation link still works, and no page can take a member out
+  again. A workspace takes in nobody by the ending of their email address either
+  (`email_code_signup.rs`, `create_user_webhook.rs`).
 - **Channels:** an account from before milestone 3 still has a starred chat with Macro's
   support staff, and an unread message in it. Remove that chat then. Its people are
   still contacts of that account; `queries/contacts/directory-list.ts` keeps them out of
