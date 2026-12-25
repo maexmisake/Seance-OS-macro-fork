@@ -338,12 +338,14 @@ describe('markdown images among text and in links', () => {
 it('shows an SVG just put in, which can hold a script, from an address without rights', async () => {
   const inMemory = (type: string) => ({
     headers: new Headers({ 'content-type': type }),
-    blob: async () => new Blob(['<svg/>'], { type }),
+    blob: vi.fn(async () => new Blob(['<svg/>'], { type })),
   });
+  const png = inMemory('image/png');
+  const pngKind = vi.spyOn(png.headers, 'get');
   fetchImage
     .mockReset()
     .mockResolvedValueOnce(inMemory('image/svg+xml'))
-    .mockResolvedValueOnce(inMemory('image/png'));
+    .mockResolvedValueOnce(png);
   const [url, setUrl] = createSignal('blob:svg');
   const view = render(() => (
     <MarkdownImage
@@ -361,7 +363,7 @@ it('shows an SVG just put in, which can hold a script, from an address without r
 
   // Another kind holds none, and its address stays short however large it is.
   setUrl('blob:png');
-  await waitFor(() => expect(fetchImage).toHaveBeenCalledWith('blob:png'));
-  await new Promise((resolve) => setTimeout(resolve, 20));
+  await waitFor(() => expect(pngKind).toHaveBeenCalled());
+  expect(png.blob).not.toHaveBeenCalled();
   expect(shown()).toBe('blob:png');
 });
