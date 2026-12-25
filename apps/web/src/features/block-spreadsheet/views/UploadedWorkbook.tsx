@@ -4,12 +4,19 @@ import { toast } from '@core/component/Toast/Toast';
 import { hasFeature } from '@core/constant/seanceScope';
 import { isMobile } from '@core/mobile/isMobile';
 import { blockMetadataSignal } from '@core/signal/load';
+import { useIsDocumentOwner } from '@core/signal/permissions';
 import { useBlockDocumentName } from '@core/util/currentBlockDocumentName';
 import { fireAndForget } from '@core/util/fireAndForget';
 import { downloadFile } from '@filesystem/download';
 import { createQuery } from '@tanstack/solid-query';
 import { Button } from '@ui';
-import { createSignal, For, onCleanup, Show } from 'solid-js';
+import {
+  type ComponentProps,
+  createSignal,
+  For,
+  onCleanup,
+  Show,
+} from 'solid-js';
 import { SpreadsheetSkeleton } from '../components/SpreadsheetSkeleton';
 import {
   prepareSpreadsheetImport,
@@ -29,8 +36,13 @@ import { uploadedWorkbookQuery } from '../queries/uploaded-workbook';
 import { spreadsheetMentions } from '../spreadsheet-mentions';
 import { SpreadsheetEditor } from './SpreadsheetEditor';
 
-/** Used by both the old /unknown URLs and CSV blocks, including channel splits. */
-export default function UploadedWorkbook() {
+type PreviewProps = Pick<
+  ComponentProps<typeof SpreadsheetEditor>,
+  'onDownloadReady'
+>;
+
+/** Read-only preview and conversion for uploaded CSV and Excel files. */
+export default function UploadedWorkbook(props: PreviewProps) {
   const id = useBlockId();
   const query = createQuery(() =>
     uploadedWorkbookQuery(
@@ -70,14 +82,21 @@ export default function UploadedWorkbook() {
         </Show>
       }
     >
-      {(workbook) => <UploadedWorkbookImport workbook={workbook} />}
+      {(workbook) => (
+        <UploadedWorkbookImport
+          workbook={workbook}
+          onDownloadReady={props.onDownloadReady}
+        />
+      )}
     </Show>
   );
 }
 
 /** Write the workbook into a local document in steps, so a large file
  * leaves the page responsive, then show it. */
-function UploadedWorkbookImport(props: { workbook: WorkbookFileData }) {
+function UploadedWorkbookImport(
+  props: PreviewProps & { workbook: WorkbookFileData }
+) {
   const source = createLocalSpreadsheetSource();
   const [ready, setReady] = createSignal(false);
   const [error, setError] = createSignal('');
@@ -127,16 +146,23 @@ function UploadedWorkbookImport(props: { workbook: WorkbookFileData }) {
         </Show>
       }
     >
-      <UploadedWorkbookPreview source={source} workbook={props.workbook} />
+      <UploadedWorkbookPreview
+        source={source}
+        workbook={props.workbook}
+        onDownloadReady={props.onDownloadReady}
+      />
     </Show>
   );
 }
 
-function UploadedWorkbookPreview(props: {
-  source: ReturnType<typeof createLocalSpreadsheetSource>;
-  workbook: WorkbookFileData;
-}) {
+function UploadedWorkbookPreview(
+  props: PreviewProps & {
+    source: ReturnType<typeof createLocalSpreadsheetSource>;
+    workbook: WorkbookFileData;
+  }
+) {
   const panel = useSplitPanelOrThrow();
+  const owned = useIsDocumentOwner();
   const name = useBlockDocumentName('Imported spreadsheet');
   const source = props.source;
   const store = createSpreadsheetStore({ source, canEdit: () => false });
@@ -146,6 +172,9 @@ function UploadedWorkbookPreview(props: {
     createDocument: () =>
       createSpreadsheetDocument({
         title: name(),
+        // Next to the file, unless its folder belongs to someone else.
+        projectId:
+          (owned() && blockMetadataSignal.get()?.projectId) || undefined,
         source: 'spreadsheet-upload',
       }),
     saveDocument: saveSpreadsheetDraft,
@@ -193,6 +222,7 @@ function UploadedWorkbookPreview(props: {
         mentions={spreadsheetMentions}
         store={store}
         name={name()}
+        onDownloadReady={props.onDownloadReady}
         onExportXlsx={(bytes) =>
           downloadFile(
             new Blob([bytes.slice().buffer], {

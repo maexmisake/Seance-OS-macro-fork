@@ -197,8 +197,6 @@ export function fileTypeToBlockName(
     if (isFeatureEnabled(enableDocxEditor)) return 'write';
     if (ENABLE_DOCX_TO_PDF) return icon ? 'write' : 'pdf';
   }
-  // Without `excel-editing` these open in `unknown`, but they are spreadsheets.
-  if (icon && /^xls[xm]$/.test(blockOrFiletype)) return 'spreadsheet';
 
   if (isBlockAlias(blockOrFiletype)) {
     return blockOrFiletype;

@@ -20,12 +20,20 @@ const mocks = vi.hoisted(() => ({
   replace: vi.fn(),
   failure: vi.fn(),
   download: vi.fn(),
+  owned: vi.fn(),
 }));
 vi.mock('@core/block', () => ({ useBlockId: () => 'original-upload' }));
 vi.mock('@core/signal/load', () => ({
   blockMetadataSignal: {
-    get: () => ({ documentVersionId: 7, fileType: 'xlsx' }),
+    get: () => ({
+      documentVersionId: 7,
+      fileType: 'xlsx',
+      projectId: 'folder',
+    }),
   },
+}));
+vi.mock('@core/signal/permissions', () => ({
+  useIsDocumentOwner: () => mocks.owned,
 }));
 vi.mock('@core/util/currentBlockDocumentName', () => ({
   useBlockDocumentName: () => () => 'Imported budget',
@@ -109,6 +117,7 @@ beforeEach(() => {
   mocks.load.mockResolvedValue(imported);
   mocks.create.mockResolvedValue('native-copy');
   mocks.save.mockResolvedValue(undefined);
+  mocks.owned.mockReturnValue(true);
 });
 afterEach(() => {
   cleanup();
@@ -156,6 +165,7 @@ it('loads without suspending its host, exposes import notes, and preserves all d
   }
   expect(mocks.create).toHaveBeenCalledWith({
     title: 'Imported budget',
+    projectId: 'folder',
     source: 'spreadsheet-upload',
   });
   acknowledge();
@@ -168,6 +178,7 @@ it('loads without suspending its host, exposes import notes, and preserves all d
   );
 });
 it('keeps the source preview and retries the same copy after a failed durable save', async () => {
+  mocks.owned.mockReturnValue(false);
   mocks.save.mockRejectedValueOnce(new Error('Disconnected'));
   mount();
   fireEvent.click(await screen.findByRole('button', { name: 'Edit in Macro' }));
@@ -177,6 +188,8 @@ it('keeps the source preview and retries the same copy after a failed durable sa
   fireEvent.click(screen.getByRole('button', { name: 'Edit in Macro' }));
   await waitFor(() => expect(mocks.replace).toHaveBeenCalledOnce());
   expect(mocks.create).toHaveBeenCalledOnce();
+  // Someone else's file: not in their folder.
+  expect(mocks.create.mock.calls[0][0].projectId).toBeUndefined();
 });
 it('shows import failures without offering conversion, and allows retry', async () => {
   mocks.load.mockRejectedValueOnce(new Error('Unsupported workbook'));

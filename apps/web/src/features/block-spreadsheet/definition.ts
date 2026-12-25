@@ -1,4 +1,9 @@
-import { defineBlock, type ExtractLoadType, LoadErrors } from '@core/block';
+import {
+  defineBlock,
+  type ExtractLoadType,
+  LoadErrors,
+  loadResult,
+} from '@core/block';
 import { hasFeature } from '@core/constant/seanceScope';
 import { lazy } from '@core/util/lazy';
 import { catchToResult, type ResultError } from '@core/util/result';
@@ -8,6 +13,7 @@ import {
 } from '@queries/storage/document-location';
 import { fetchSyncDocumentOpenContext } from '@queries/storage/documentLoad/sync-document-context';
 import { openOfficeDocument } from '@queries/storage/office-runtime';
+import { storageServiceClient } from '@service-storage/client';
 import { DocumentContentState } from '@service-storage/generated/schemas/documentContentState';
 import { createSyncServiceSource } from '@service-sync/source';
 import { err, ok } from 'neverthrow';
@@ -43,11 +49,8 @@ export const definition = defineBlock({
   defaultFilename: 'New Spreadsheet',
   accepted: {
     spreadsheet: 'application/x-macro-spreadsheet',
-    // Without it `block-unknown` opens them, in the read-only UploadedWorkbook.
-    ...(hasFeature('excel-editing') && {
-      xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-      xlsm: 'application/vnd.ms-excel.sheet.macroEnabled.12',
-    }),
+    xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    xlsm: 'application/vnd.ms-excel.sheet.macroEnabled.12',
   },
   component: lazy(() => import('./SpreadsheetBlock')),
   loading: SpreadsheetBlockSkeleton,
@@ -62,9 +65,24 @@ export const definition = defineBlock({
     // Native spreadsheets and already-upgraded .xlsx/.xlsm are already syncServiceContent/ready
     // so they pay zero extra round-trips. Pending or legacy S3 .xlsx/.xlsm upgrade immediately
     // via openOfficeDocument without waiting 15s in waitForDocumentSyncServiceReady.
-    let triedOfficeOpen = false;
+    const excelEditing = hasFeature('excel-editing');
+    let triedOfficeOpen = !excelEditing;
     const location = await fetchDocumentLocation({ documentId: source.id });
+    if (!excelEditing && location.isOk()) {
+      const file = await loadResult(
+        storageServiceClient.getDocumentMetadata({ documentId: source.id })
+      );
+      // An uploaded Excel file: `UploadedWorkbook` shows it as it is stored.
+      if (
+        file.isOk() &&
+        file.value.documentMetadata.fileType !== 'spreadsheet'
+      ) {
+        const { documentMetadata, userAccessLevel } = file.value;
+        return ok({ documentMetadata, userAccessLevel });
+      }
+    }
     if (
+      excelEditing &&
       location.isOk() &&
       (location.value.type !== 'syncServiceContent' ||
         location.value.content.state !== DocumentContentState.ready)
