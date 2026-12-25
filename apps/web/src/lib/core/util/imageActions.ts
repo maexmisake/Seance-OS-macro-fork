@@ -61,8 +61,11 @@ function noteUrlFallback() {
  */
 export async function copyImageToClipboard(
   getBlob: () => Promise<Blob | undefined>,
-  fallbackUrl: string
+  imageUrl: string
 ): Promise<boolean> {
+  // A `blob:` address is no link: it ends with this page, and until then an
+  // SVG opened from it runs with the rights of the app.
+  const fallbackUrl = imageUrl.startsWith('blob:') ? '' : imageUrl;
   try {
     const blob = await getBlob();
     if (!blob) throw new Error('No blob');
