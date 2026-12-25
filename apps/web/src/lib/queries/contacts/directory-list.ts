@@ -1,4 +1,4 @@
-import { SELF_HOSTED } from '@core/constant/seanceScope';
+import { hasFeature, SELF_HOSTED } from '@core/constant/seanceScope';
 import type { IUser } from '@core/user/types';
 import type { DateValue } from '@core/util/date';
 import { fireAndForget } from '@core/util/fireAndForget';
@@ -229,11 +229,14 @@ export function createContactDirectoryList(
   } = {}
 ) {
   const eligible = (users: IUser[]) => {
-    // Signing up used to start a chat with Macro's support staff, so older
-    // accounts have them as contacts.
-    const known = SELF_HOSTED
-      ? users.filter((user) => !user.email.endsWith('@macro.com'))
-      : users;
+    // Signing up used to start a chat with Macro's support staff and one of
+    // their agents, so older accounts have them as contacts. An agent's address
+    // ends in `.invalid`.
+    const known = users.filter(
+      ({ email }) =>
+        !(SELF_HOSTED && email.endsWith('@macro.com')) &&
+        (hasFeature('agents') || !email.endsWith('.invalid'))
+    );
     return options.eligible ? known.filter(options.eligible) : known;
   };
   const trace = createContactSearchTrace(

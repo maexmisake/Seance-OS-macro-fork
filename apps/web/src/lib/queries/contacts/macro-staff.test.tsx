@@ -15,11 +15,17 @@ vi.mock('@core/constant/seanceScope', async (original) => ({
   get SELF_HOSTED() {
     return build.selfHosted;
   },
+  hasFeature: () => !build.selfHosted,
 }));
 
 afterEach(cleanup);
 
-const people = ['me@example.com', 'help@macro.com', 'mate@notmacro.com'];
+const people = [
+  'me@example.com',
+  'help@macro.com',
+  'helper@agents.macro.invalid',
+  'mate@notmacro.com',
+];
 
 /** The addresses an account made with Macro's support chat is offered. */
 async function offered(eligible?: (user: { id: string }) => boolean) {
