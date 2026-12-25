@@ -185,7 +185,7 @@ function UploadedWorkbookPreview(
   const store = {
     ...createSpreadsheetStore({ source, canEdit: () => false }),
     // An Excel file is downloaded as it was uploaded, not written anew.
-    isOfficeWorkbook: () => metadata().fileType?.toLowerCase() !== 'csv',
+    isOfficeWorkbook: () => loaded()?.fileType?.toLowerCase() !== 'csv',
   };
   const actions = createDraftActions({
     snapshot: () => source.doc()?.export({ mode: 'snapshot' }),
