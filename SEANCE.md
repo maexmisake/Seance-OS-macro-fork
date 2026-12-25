@@ -52,10 +52,11 @@ What we noticed and left for a later milestone is in
 
 The first three lines are settled. Don't reopen them.
 
-Left out along the way, because they need something that is deferred or missing here:
-making slides, Photoshop, Figma and Illustrator files (uploaded ones open), GIF search,
-uploading a whole folder at once, and webhooks (addresses through which another app adds
-rows to a database).
+Left out along the way, because they need something that is deferred, missing or not
+ready: making slides, Photoshop, Figma and Illustrator files (uploaded ones open),
+changing an uploaded Excel file itself (it opens, and a spreadsheet can be made from it),
+GIF search, uploading a whole folder at once, and webhooks (addresses through which
+another app adds rows to a database).
 
 Deferred means out of sight, not deleted. Three switches do it. Turning one back shows
 the feature again;
@@ -130,11 +131,12 @@ Update between milestones, or when we want a specific fix. Not on a schedule.
    [github-actions.md](docs/seance/github-actions.md#after-every-update-from-macro),
    conflict or not.
 
-   In `apps/web`, take Macro's version and put our check for hidden features back.
-   Hardly any test notices a lost one: the feature just shows again. So compare before
-   and after: `git grep -l seanceScope -- apps/web` must list the same files. Macro may
-   also have added a feature we defer: give it a name in `seanceScope.ts`, or hide it
-   under one that is there.
+   In all other code, take Macro's version and put our changes back.
+   `git diff <pinned commit> origin/main -- <file>` shows them: mostly the check for
+   hidden features, sometimes a fix. Hardly any test notices a lost check: the feature
+   just shows again. So compare before and after: `git grep -l seanceScope -- apps/web`
+   must list the same files. Macro may also have added a feature we defer: give it a
+   name in `seanceScope.ts`, or hide it under one that is there.
 4. Check that `LICENSE.txt` is unchanged, GitHub Actions is still off and the app
    still starts. Then update the pinned commit above and commit.
 5. Open a pull request and merge it with **Create a merge commit**. Squash or
@@ -143,8 +145,8 @@ Update between milestones, or when we want a specific fix. Not on a schedule.
 Never use **Discard commits** in GitHub's "Sync fork" menu: it deletes our work.
 
 Rehearsed in December 2026 with the 1,048-commit batch. With the fork's first edits,
-one file conflicted: `CLAUDE.md`. With milestone 3 it is 55 files besides the workflow
-files, 51 of them in `apps/web/src`.
+one file conflicted: `CLAUDE.md`. With milestone 3 it is about 65 files besides the
+workflow files, most of them in `apps/web/src`.
 
 ## GitHub Actions
 

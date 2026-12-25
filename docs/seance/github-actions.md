@@ -62,5 +62,5 @@ Leave `.github/actions` and `.github/scripts` alone: tests in `tooling/xtask` re
 them.
 
 **Never run `just x workflows` (or `cargo x workflows`).** Macro makes its workflow files
-from Rust code, and this writes all 110 back. Ours is written by hand. For the same reason
+from Rust code, and this writes them back. Ours is written by hand. For the same reason
 the command with `--check` fails here, and so do three tests of `xtask_workflows`.

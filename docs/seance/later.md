@@ -35,7 +35,8 @@ Macro runs these in its cloud, and its own local setup leaves them out too.
 - An old mention of a hidden kind of item leads to Home.
 - A word left out of a search (`spring -tomato`) is looked for inside items, but not
   inside one whose name already matches: that one is still listed.
-- Only documents, tasks and projects show what mentions them.
+- Only documents, tasks and snippets show what mentions them. A project lists only the
+  database records that name it.
 - Databases are in My Drive and in both searches, but not on Home or under Recent.
   They have no tags or properties of their own, and spreadsheets have no details panel.
 - A database's board leaves out records that have nothing in the column it is grouped
@@ -67,6 +68,17 @@ Macro runs these in its cloud, and its own local setup leaves them out too.
   app, though an old invitation link still works. A workspace takes in nobody by the
   ending of their email address either (`email_code_signup.rs`,
   `create_user_webhook.rs`).
+- **MCP server, Machines, Downloads and Scheduling:** what they show still names Macro's
+  own servers. Put this installation's address there first (`mcpConstants.ts`,
+  `runtime-setup-prompt.ts`, `desktop-downloads.ts`, `mentionHandlers.ts`,
+  `BookingLinkMentionNode.ts`). `macrod`, the program for a machine, needs it in its own
+  settings as well.
+- **Email:** two jobs run only in Macro's cloud. Without `services/email_scheduled_service`
+  (every minute), nothing set for later than 15 minutes is sent. Without
+  `services/email_refresh_service` (every hour), Gmail stops telling us about new mail
+  after a week.
+- **AI memory:** nothing fills it while `ENVIRONMENT=local`
+  (`agent_harness_service/src/cognition/server.rs`).
 - **AI and email:** nobody has a plan limit now. Two smaller limits are left, on free
   models and on a second mailbox; they depend on the role `self_serve`.
 - **AI:** new tasks go to OpenAI again (to find duplicates) once `OPENAI_BASE_URL` is
@@ -92,10 +104,15 @@ Macro runs these in its cloud, and its own local setup leaves them out too.
   Once it was made to open them, formulas filled down in Excel were empty cells, so
   totals were wrong. By reading the code: named ranges are unknown, inserting a row
   leaves the formatting behind, and the downloaded file keeps its old totals. Look
-  again after an update from Macro, with files made in Excel.
+  again after an update from Macro, with files made in Excel. Don't switch it on and off
+  again: a file opened in it then shows as it was uploaded, and a copy made of that file
+  shows nothing (`copy_synced_office` in `documents/core/src/service.rs`).
 - **Anything that needs another company:** take its `=http://localhost:9` lines out of
-  `services.env`. Signing in through one also needs `fusionauth` on the network
-  `services` again (`docker-compose.yml`).
+  `services.env`, and put your own key in place of the `local-...` one. Never write a real
+  key into `services.env`, which is public on GitHub: write it in `self-host/.env` and
+  `NAME=${NAME:-local-...}` in `services.env`, as `SEANCE_PORT` does it. Signing in
+  through another company also needs `fusionauth` on the network `services` again
+  (`docker-compose.yml`).
 
 ## Milestone 4: fewer containers
 
@@ -178,6 +195,9 @@ Macro runs these in its cloud, and its own local setup leaves them out too.
 - A healthy Word file crashed the reader when an "&" stood shortly before an accented
   letter, a dash or a curly quote, as in "R&D team’s". Fixed here, in
   `docx_engine/src/xml/escape.rs`.
+- A Word file with a flat drawn line whose text wrapping is "Top and Bottom" never
+  finished opening, and held up every other Word file in that browser tab. Fixed here, in
+  `docx_engine/src/layout/flow/body/floats.rs`.
 - With its local setup, Home's list takes seconds once there are about a hundred items:
   the database there lacks `jit = off`, which its cloud has. Set here.
 - With its local setup, "Make a copy" of an uploaded file made an empty one, and
