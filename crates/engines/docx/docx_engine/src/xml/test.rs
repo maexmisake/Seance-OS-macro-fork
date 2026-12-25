@@ -77,6 +77,16 @@ fn decodes_entities_and_utf16() {
 }
 
 #[test]
+fn an_entity_right_before_accents_and_curly_quotes() {
+    let src = doc("<w:p w:x=\"R&amp;D team’s\">Geld &amp; Geschäft</w:p>");
+    let t = XmlTree::parse(src.as_bytes(), "t").unwrap();
+    let body = t.w_child(t.root(), "body").unwrap();
+    let p = t.w_child(body, "p").unwrap();
+    assert_eq!(t.w_attr(p, "x"), Some("R&D team’s"));
+    assert_eq!(t.text(p), "Geld & Geschäft");
+}
+
+#[test]
 fn on_off_values() {
     assert!(parse_on_off(None));
     assert!(parse_on_off(Some("1")));

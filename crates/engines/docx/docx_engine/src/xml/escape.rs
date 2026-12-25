@@ -34,7 +34,9 @@ pub(super) fn unescape(s: &str, attribute: bool) -> String {
             continue;
         }
         let tail = &rest[i..];
-        let Some(semi) = tail[..tail.len().min(12)].find(';') else {
+        // Bytes, because byte 12 can lie inside a character.
+        let head = &tail.as_bytes()[..tail.len().min(12)];
+        let Some(semi) = head.iter().position(|&b| b == b';') else {
             out.push('&');
             rest = &rest[i + 1..];
             continue;
