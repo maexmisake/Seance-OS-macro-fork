@@ -175,6 +175,15 @@ impl S3Client {
 
     /// Deletes all document instances stored under an owner's document
     pub async fn delete_document(&self, owner: &Owner, document_id: &str) -> anyhow::Result<()> {
+        if macro_env::self_hosted() {
+            delete::delete_staged_word_files(
+                &self.inner,
+                &self.docx_upload_bucket,
+                owner,
+                document_id,
+            )
+            .await?;
+        }
         delete::delete_document(
             &self.inner,
             &self.document_storage_bucket,

@@ -4,7 +4,7 @@ use s3::types::{Delete, ObjectIdentifier};
 use s3_key::build_cloud_storage_bucket_document_prefix;
 use tracing::instrument;
 
-#[instrument(skip(client))]
+#[instrument(skip(client, objects))]
 pub(in crate::service::s3) async fn delete_objects(
     client: &s3::Client,
     bucket: &str,
@@ -56,6 +56,20 @@ pub(in crate::service::s3) async fn delete_objects(
     }
 
     Ok(())
+}
+
+/// A permanent deletion still knows the owner after the database row is gone.
+pub(crate) async fn delete_staged_word_files(
+    client: &s3::Client,
+    bucket: &str,
+    owner: &Owner,
+    document_id: &str,
+) -> anyhow::Result<()> {
+    if cfg!(feature = "local") {
+        return Ok(());
+    }
+    let prefix = build_cloud_storage_bucket_document_prefix(owner, document_id);
+    delete_prefix_objects(client, bucket, &format!("{prefix}/")).await
 }
 
 /// Deletes all document instances stored under an owner's document
@@ -118,7 +132,7 @@ async fn delete_office_asset_files(
     delete_prefix_objects(client, bucket, &prefix).await
 }
 
-#[instrument(skip(client))]
+#[instrument(skip(client, prefix))]
 async fn delete_prefix_objects(
     client: &s3::Client,
     bucket: &str,

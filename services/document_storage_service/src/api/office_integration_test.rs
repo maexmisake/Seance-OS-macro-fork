@@ -349,6 +349,33 @@ async fn s3_put_or_copy(
     (StatusCode::OK, [(ETAG, HeaderValue::from_static("\"ok\""))]).into_response()
 }
 
+#[tokio::test]
+#[cfg(not(feature = "local"))]
+async fn purging_word_staging_leaves_other_documents_and_owners_alone() {
+    use s3_key::build_docx_staging_bucket_document_key;
+
+    let server = FakeS3Server::start().await;
+    let owner = Owner::from_principal_str(OWNER_ID).unwrap();
+    let other = Owner::from_principal_str("macro|other@example.com").unwrap();
+    let staged = build_docx_staging_bucket_document_key(&owner, "doc", 1);
+    let neighbor = build_docx_staging_bucket_document_key(&owner, "doc2", 1);
+    let unrelated = build_docx_staging_bucket_document_key(&other, "doc", 1);
+    for key in [&staged, &neighbor, &unrelated] {
+        server.put_raw(key, "application/octet-stream", vec![1]);
+    }
+    crate::service::s3::delete::delete_staged_word_files(
+        &server.client(),
+        TEST_BUCKET,
+        &owner,
+        "doc",
+    )
+    .await
+    .unwrap();
+    assert!(server.get_raw(&staged).is_none());
+    assert!(server.get_raw(&neighbor).is_some());
+    assert!(server.get_raw(&unrelated).is_some());
+}
+
 async fn s3_list(
     State(state): State<Arc<FakeS3State>>,
     Path(bucket): Path<String>,
