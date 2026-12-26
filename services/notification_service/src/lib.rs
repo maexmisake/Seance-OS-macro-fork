@@ -106,7 +106,7 @@ async fn serve(port: Option<usize>) -> anyhow::Result<()> {
         redis::Client::open(config.redis_uri.as_ref()).expect("failed to create redis client");
 
     #[cfg(feature = "push_notification_event_handler")]
-    {
+    if !macro_env::self_hosted() {
         let event_notif_repo =
             ::notification_outbound::repository::DbNotificationRepository::new(db.clone());
         let event_sns_manager =

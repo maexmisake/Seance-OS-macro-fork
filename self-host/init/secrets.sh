@@ -28,22 +28,14 @@ value() { cat "values/$1"; }
 
 for name in postgres_password fusionauth_db_password fusionauth_admin_password \
   fusionauth_api_key fusionauth_client_secret jwt_secret internal_key \
-  document_permission internal_call url_signing account_link_state \
-  teammates_operator pipedream_webhook; do
+  document_permission internal_call url_signing account_link_state; do
   keep "$name" openssl rand -hex 32
 done
 keep mcp_credentials openssl rand -base64 32
 keep api_token.key openssl genpkey -quiet -algorithm RSA -pkeyopt rsa_keygen_bits:2048
 keep api_token.pub openssl pkey -in values/api_token.key -pubout
-keep attachment_links.key openssl genpkey -quiet -algorithm RSA -pkeyopt rsa_keygen_bits:2048
-if [ ! -s values/preview_ssh.key ]; then
-  rm -f values/preview_ssh.tmp*
-  ssh-keygen -q -t ed25519 -N '' -C seance-previews -f values/preview_ssh.tmp
-  mv values/preview_ssh.tmp values/preview_ssh.key
-fi
 
-# The services' own certificate authority, and one certificate for each service
-# in tooling/xtask/crates/xtask_local/src/local/internal_rpc.rs.
+# The installation's certificate authority and the three V1 RPC identities.
 # shortcut: the certificates last ten years and nothing renews them; delete
 # /secrets/rpc and /secrets/values/rpc_ca.* to make new ones.
 keep rpc_ca.key openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:P-256
@@ -94,9 +86,6 @@ export DOCUMENT_PERMISSIONS_SECRET='$(value document_permission)'
 export INTERNAL_CALL_SECRET='$(value internal_call)'
 export URL_SIGNING_HMAC='$(value url_signing)'
 export ACCOUNT_LINK_STATE_SECRET='$(value account_link_state)'
-export TEAMMATES_OPERATOR_KEY='$(value teammates_operator)'
-export PIPEDREAM_WEBHOOK_SECRET='$(value pipedream_webhook)'
-export PIPEDREAM_WEBHOOK_URI='http://localhost:8080/pipedream/mcp/webhook?secret=$(value pipedream_webhook)'
 export FUSIONAUTH_API_KEY='$(value fusionauth_api_key)'
 export FUSIONAUTH_API_KEY_SECRET_KEY='$(value fusionauth_api_key)'
 export FUSIONAUTH_CLIENT_SECRET_KEY='$(value fusionauth_client_secret)'
@@ -104,8 +93,6 @@ export JWT_SECRET_KEY='$(value jwt_secret)'
 export MCP_CREDENTIALS_KEY_SECRET_NAME='$(value mcp_credentials)'
 export MACRO_API_TOKEN_PRIVATE_SECRET_KEY='$(value api_token.key)'
 export MACRO_API_TOKEN_PUBLIC_KEY='$(value api_token.pub)'
-export EMAIL_SERVICE_CLOUDFRONT_SIGNER_PRIVATE_KEY='$(value attachment_links.key)'
-export PREVIEW_SSH_HOST_KEY='$(value preview_ssh.key)'
 EOF
 
 # Read by the sign-in server; init/kickstart.json picks its values out of here.

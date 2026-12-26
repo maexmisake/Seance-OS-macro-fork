@@ -1,12 +1,5 @@
 {
   "queues": {
-    "slack-import-dlq": {
-      "MessageRetentionPeriod": "1209600"
-    },
-    "slack-import-queue": {
-      "VisibilityTimeout": "900",
-      "RedrivePolicy": "{\"deadLetterTargetArn\": \"arn:aws:sqs:us-east-1:000000000000:slack-import-dlq\", \"maxReceiveCount\": 5}"
-    },
     "notification-dlq": {
       "MessageRetentionPeriod": "1209600"
     },
@@ -14,6 +7,31 @@
       "RedrivePolicy": "{\"deadLetterTargetArn\": \"arn:aws:sqs:us-east-1:000000000000:notification-dlq\", \"maxReceiveCount\": 5}"
     },
     "notification-ingress-queue": {},
+    "delete-chat-handler-queue": {},
+    "contacts-dlq": {
+      "MessageRetentionPeriod": "1209600"
+    },
+    "contacts-queue": {
+      "RedrivePolicy": "{\"deadLetterTargetArn\": \"arn:aws:sqs:us-east-1:000000000000:contacts-dlq\", \"maxReceiveCount\": 5}"
+    },
+    "convert-service-queue": {},
+    "delete-document-handler-queue": {},
+    "document-upload-finalizer-queue": {},
+    "word-upload-queue": {
+      "VisibilityTimeout": "300"
+    },
+    "document-text-extractor-lambda-queue": {},
+    "search-event-queue": {},
+    "static-file-s3-event-notification-queue": {}
+  },
+  "deferred_queues": {
+    "slack-import-dlq": {
+      "MessageRetentionPeriod": "1209600"
+    },
+    "slack-import-queue": {
+      "VisibilityTimeout": "900",
+      "RedrivePolicy": "{\"deadLetterTargetArn\": \"arn:aws:sqs:us-east-1:000000000000:slack-import-dlq\", \"maxReceiveCount\": 5}"
+    },
     "push-delivery-queue": {},
     "webhook-event-queue.fifo": {},
     "email-service-backfill-queue": {},
@@ -22,12 +40,6 @@
       "VisibilityTimeout": "60",
       "DelaySeconds": "10"
     },
-    "delete-chat-handler-queue": {},
-    "contacts-queue": {},
-    "convert-service-queue": {},
-    "delete-document-handler-queue": {},
-    "document-upload-finalizer-queue": {},
-    "document-text-extractor-lambda-queue": {},
     "email-service-scheduled-queue": {},
     "email-service-gmail-inbox-sync-queue": {},
     "email-service-gmail-inbox-retry-queue": {},
@@ -39,10 +51,8 @@
     "email-service-link-maintenance-queue": {
       "VisibilityTimeout": "300"
     },
-    "search-event-queue": {},
     "email-sfs-delete-queue": {},
     "email-service-sfs-mapper-queue": {},
-    "static-file-s3-event-notification-queue": {},
     "reminder-dispatch-queue": {},
     "calendar-reminder-dispatch-queue": {},
     "calendar-service-backfill-queue": {}

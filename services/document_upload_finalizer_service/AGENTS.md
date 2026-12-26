@@ -5,10 +5,10 @@ type, upgrades legacy Office and `.xlsm` files (`documents_core::legacy_office_u
 and initializes markdown content. Production runs through the EventBridge adapter, local
 development through a LocalStack SQS poller (`src/bin/local_worker.rs`); both normalize
 into `app::ObjectCreated` and call `DocumentUploadFinalizer` (`src/app.rs`, ports in
-`src/ports.rs`, adapters in `src/outbound.rs`). The self-hosted queue also receives
-Word staging events. `src/outbound/word.rs` keeps the original, asks document
-storage to open it and removes the staged copy after processing.
-Text and citation extraction is
+`src/ports.rs`, adapters in `src/outbound.rs`). A separate self-hosted queue takes
+Word staging events so a slow import cannot block uploads. `src/outbound/word.rs`
+keeps the original, asks document storage to open it and removes the staged copy
+after processing. Text and citation extraction is
 `document_text_extractor`; the DOCX unzip/BOM pipeline is `docx_unzip_handler`.
 
 ## Recipes

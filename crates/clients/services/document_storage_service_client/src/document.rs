@@ -129,8 +129,8 @@ impl DocumentStorageServiceClient {
             .post(format!("{}/documents/{document_id}/office/open", self.url))
             .headers(headers)
             .header(MACRO_INTERNAL_USER_ID_HEADER_KEY, owner)
-            // Leave time to acknowledge the message before its 30s visibility timeout.
-            .timeout(std::time::Duration::from_secs(25))
+            // The Word queue reserves the file for five minutes.
+            .timeout(std::time::Duration::from_secs(180))
             .send()
             .await?;
 

@@ -234,6 +234,16 @@ maybe_env_vars! {
     struct SnsApnsVoipPlatformArn;
 }
 
+// These consumers belong to features with no producers in the V1 workspace.
+fn spawn_full_stack_worker(
+    tracker: &TaskTracker,
+    worker: impl Future<Output = ()> + Send + 'static,
+) {
+    if !macro_env::self_hosted() {
+        tracker.spawn(worker);
+    }
+}
+
 /// Build the service from the environment and serve until shutdown.
 // Not a `pub async fn`: see CS-73.
 pub fn run() -> impl Future<Output = anyhow::Result<()>> {
@@ -1356,10 +1366,13 @@ async fn run_server() -> anyhow::Result<()> {
         passwords_agent_state.service.clone(),
         consumer_cancellation_token.clone(),
     ));
-    consumer_tracker.spawn(crate::passwords_cleanup::deliver_credential_requests(
-        passwords_agent_state.service.clone(),
-        consumer_cancellation_token.clone(),
-    ));
+    spawn_full_stack_worker(
+        &consumer_tracker,
+        crate::passwords_cleanup::deliver_credential_requests(
+            passwords_agent_state.service.clone(),
+            consumer_cancellation_token.clone(),
+        ),
+    );
     let agent_approvals_state = agent_approvals_inbound::router::ApprovalRouterState {
         service: Arc::new(agent_approvals_core::service::AgentApprovalService {
             repository: Arc::new(
@@ -1382,10 +1395,13 @@ async fn run_server() -> anyhow::Result<()> {
         }),
         authorization: authorization_state.clone(),
     };
-    consumer_tracker.spawn(crate::agent_approvals_delivery::run(
-        agent_approvals_state.service.clone(),
-        consumer_cancellation_token.clone(),
-    ));
+    spawn_full_stack_worker(
+        &consumer_tracker,
+        crate::agent_approvals_delivery::run(
+            agent_approvals_state.service.clone(),
+            consumer_cancellation_token.clone(),
+        ),
+    );
     consumer_tracker.spawn(crate::passwords_cleanup::resume_vault_setup(
         passwords_state.service.clone(),
         consumer_cancellation_token.clone(),
@@ -1429,7 +1445,7 @@ async fn run_server() -> anyhow::Result<()> {
         call_inbound::axum_router::RateLimitedCallStarts(call_public_rate_limiter.clone()),
     ));
 
-    consumer_tracker.spawn({
+    spawn_full_stack_worker(&consumer_tracker, {
         let service = call_service.clone();
         let cancellation_token = consumer_cancellation_token.clone();
         async move {
@@ -1525,10 +1541,13 @@ async fn run_server() -> anyhow::Result<()> {
         webhook_http_client.clone(),
         mcp_events_rollout,
     );
-    consumer_tracker.spawn(crate::mcp_subscription_sweep::run(
-        webhook_core::mcp::service::McpSubscriptionSweeper::new(mcp_subscription_repository),
-        consumer_cancellation_token.clone(),
-    ));
+    spawn_full_stack_worker(
+        &consumer_tracker,
+        crate::mcp_subscription_sweep::run(
+            webhook_core::mcp::service::McpSubscriptionSweeper::new(mcp_subscription_repository),
+            consumer_cancellation_token.clone(),
+        ),
+    );
     let webhook_delivery_repository =
         webhook_outbound::PgWebhookDeliveryRepository::new(db.clone());
     let webhook_delivery_service = webhook_core::delivery::WebhookEventDeliveryServiceImpl::new(
@@ -1540,18 +1559,20 @@ async fn run_server() -> anyhow::Result<()> {
         webhook_delivery_service,
     )
     .with_mcp_delivery(mcp_event_delivery_service);
-    let webhook_worker_task = tokio::spawn(async move {
-        tracing::info!("starting webhook event worker");
-        webhook_worker.run().await;
-    });
-    tokio::spawn(async move {
-        match webhook_worker_task.await {
-            Ok(()) => tracing::error!("webhook event worker exited unexpectedly"),
-            Err(error) => {
-                tracing::error!(error = ?error, "webhook event worker exited unexpectedly");
+    if !macro_env::self_hosted() {
+        let webhook_worker_task = tokio::spawn(async move {
+            tracing::info!("starting webhook event worker");
+            webhook_worker.run().await;
+        });
+        tokio::spawn(async move {
+            match webhook_worker_task.await {
+                Ok(()) => tracing::error!("webhook event worker exited unexpectedly"),
+                Err(error) => {
+                    tracing::error!(error = ?error, "webhook event worker exited unexpectedly");
+                }
             }
-        }
-    });
+        });
+    }
 
     let (timeline_publisher, timeline_delivery) = crate::service::activity::TimelinePublisher::new(
         conn_gateway_client.clone(),
@@ -1669,11 +1690,16 @@ async fn run_server() -> anyhow::Result<()> {
 
     // Links archived calls to the CRM records of the people on them.
     let crm_call_link_brokers = config.kafka_brokers.as_ref().to_string();
-    consumer_tracker.spawn({
+    spawn_full_stack_worker(&consumer_tracker, {
         let cancellation_token = consumer_cancellation_token.clone();
         let consumer = crm_inbound::call_archived::CallArchivedConsumer::new(
             crm_core::call_links::CallRecordLinker::new(
-                call_core::service::CallRecordQueryServiceImpl::new(PgCallRepo::new(db.clone(), std::sync::Arc::new(channels_outbound::channel_name::PgChannelNames::new(db.clone())))),
+                call_core::service::CallRecordQueryServiceImpl::new(PgCallRepo::new(
+                    db.clone(),
+                    std::sync::Arc::new(channels_outbound::channel_name::PgChannelNames::new(
+                        db.clone(),
+                    )),
+                )),
                 crm_outbound::call_link::PgCallCrmLinker::new(
                     db.clone(),
                     (*system_properties_service).clone(),
@@ -1728,7 +1754,7 @@ async fn run_server() -> anyhow::Result<()> {
     // Pushes each created, renamed, re-pictured or deleted bot to the people
     // who see it, so open views show its current name and picture.
     let bot_profile_brokers = config.kafka_brokers.as_ref().to_string();
-    consumer_tracker.spawn({
+    spawn_full_stack_worker(&consumer_tracker, {
         let cancellation_token = consumer_cancellation_token.clone();
         let consumer = bots_inbound::profile_consumer::BotProfileConsumer::new(
             bots_core::profile_fanout::BotProfileFanout::new(
@@ -1961,7 +1987,7 @@ async fn run_server() -> anyhow::Result<()> {
     };
 
     let teammate_dms_brokers = config.kafka_brokers.as_ref().to_string();
-    consumer_tracker.spawn({
+    spawn_full_stack_worker(&consumer_tracker, {
         let cancellation_token = consumer_cancellation_token.clone();
         let channels = (*channels_service).clone();
         async move {
@@ -2683,7 +2709,7 @@ async fn run_server() -> anyhow::Result<()> {
     // fails startup; subscribers read the mailbox again whenever they
     // resubscribe.
     let agent_mail_realtime = Arc::new(agent_mail_realtime_core::AgentMailRealtime::default());
-    consumer_tracker.spawn({
+    spawn_full_stack_worker(&consumer_tracker, {
         let service = Arc::clone(&agent_mail_realtime);
         let brokers = config.kafka_brokers.as_ref().to_string();
         let cancellation_token = consumer_cancellation_token.clone();
@@ -2861,7 +2887,7 @@ async fn run_server() -> anyhow::Result<()> {
         config.enable_ai_usage_enforcement,
         config.ai_pricing(),
     );
-    consumer_tracker.spawn({
+    spawn_full_stack_worker(&consumer_tracker, {
         let service = ai_usage_realtime.clone();
         let db = db.clone();
         let cancellation_token = consumer_cancellation_token.clone();
@@ -2970,14 +2996,17 @@ async fn run_server() -> anyhow::Result<()> {
         }
     });
 
-    consumer_tracker.spawn(crate::imported_channel_updates::run(
-        db.clone(),
-        SoupRealtimeServiceImpl::new(
-            EntityAccessExpander::new(entity_access_service.as_ref().clone()),
-            KafkaSoupRealtimePublisher::new(macro_event_broker.clone()),
+    spawn_full_stack_worker(
+        &consumer_tracker,
+        crate::imported_channel_updates::run(
+            db.clone(),
+            SoupRealtimeServiceImpl::new(
+                EntityAccessExpander::new(entity_access_service.as_ref().clone()),
+                KafkaSoupRealtimePublisher::new(macro_event_broker.clone()),
+            ),
+            consumer_cancellation_token.clone(),
         ),
-        consumer_cancellation_token.clone(),
-    ));
+    );
 
     let favorites_mutation_service = Arc::new(FavoritesMutationServiceImpl::new(
         favorites_service.clone(),
@@ -2997,10 +3026,13 @@ async fn run_server() -> anyhow::Result<()> {
             service_urls::AppServiceUrl::new()?,
         ),
     ));
-    consumer_tracker.spawn(crate::account_manager_notices::run(
-        account_manager_service.clone(),
-        consumer_cancellation_token.clone(),
-    ));
+    spawn_full_stack_worker(
+        &consumer_tracker,
+        crate::account_manager_notices::run(
+            account_manager_service.clone(),
+            consumer_cancellation_token.clone(),
+        ),
+    );
     let user_api_key_service = Arc::new(UserApiKeyServiceImpl::new(PgUserApiKeysRepo::new(
         db.clone(),
     )));
@@ -3086,7 +3118,7 @@ async fn run_server() -> anyhow::Result<()> {
         )
     };
 
-    consumer_tracker.spawn({
+    spawn_full_stack_worker(&consumer_tracker, {
         let cancellation_token = consumer_cancellation_token.clone();
         async move {
             tracing::info!("starting reminder dispatch worker");
@@ -3111,7 +3143,7 @@ async fn run_server() -> anyhow::Result<()> {
         CalendarReminderDispatchWorker::new(dispatch_service, queue)
     };
 
-    consumer_tracker.spawn({
+    spawn_full_stack_worker(&consumer_tracker, {
         let cancellation_token = consumer_cancellation_token.clone();
         let enabled = config.calendar_reminder_dispatch_enabled;
         async move {

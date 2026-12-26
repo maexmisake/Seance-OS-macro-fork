@@ -44,6 +44,11 @@ SKIPPED_ROUTES = {
     "/scheduled-action": "routines",
 }
 SKIPPED_SETTINGS = {
+    "PREVIEW_SSH_HOST_KEY": "no agent previews",
+    "TEAMMATES_OPERATOR_KEY": "no teammate runtime",
+    "PIPEDREAM_WEBHOOK_SECRET": "no connector webhooks",
+    "PIPEDREAM_WEBHOOK_URI": "no connector webhooks",
+    "EMAIL_SERVICE_CLOUDFRONT_SIGNER_PRIVATE_KEY": "no mailbox attachments",
     "RUST_MIN_STACK": "only unoptimized builds need it",
     "COMPUTERS_AGENT_EFFECTS": "there are no agent computers here",
     "OTEL_EXPORTER_OTLP_ENDPOINT": "no tracing here",
@@ -51,8 +56,12 @@ SKIPPED_SETTINGS = {
     "OVERRIDE_TELEMETRY_INTAKE_URL": "no tracing here",
     "SYNC_SERVICE_OTEL_EXPORTER_OTLP_ENDPOINT": "no tracing here",
 }
-# Added on purpose, as in Macro's cloud.
-OWN_QUEUES = {"notification-dlq": "takes a message that failed five times"}
+# Local additions, including the two dead-letter queues used in Macro's cloud.
+OWN_QUEUES = {
+    "notification-dlq": "takes a message that failed five times",
+    "contacts-dlq": "holds a cleanup that still cannot run after five tries",
+    "word-upload-queue": "slow imports must not block other uploads",
+}
 
 problems = []
 
@@ -112,7 +121,7 @@ for route in routes:
 # Queues, buckets, tables and keys: made by init/provision.py, and named in the
 # settings the way the services expect.
 expected = {"queues": set(OWN_QUEUES), "buckets": set(), "tables": set()}
-wanted = {}
+wanted = {"WORD_UPLOAD_QUEUE_URL": "http://localstack:4566/000000000000/word-upload-queue"}
 lists = resources[resources.index("pub const QUEUES"):]
 # Macro's list leaves out the OVERRIDE_ that this setting is only read with.
 lists = lists.replace('"STATIC_FILE_SERVICE_S3', '"OVERRIDE_STATIC_FILE_SERVICE_S3')
@@ -131,8 +140,14 @@ for kind, minimum in (("Bucket", 8), ("Table", 3)):
         expected[kind.lower() + "s"].add(name)
         wanted[key] = name
 for kind, names in expected.items():
-    need(names == set(created[kind]),
-         f"init/resources.json: {kind} differ: {sorted(names ^ set(created[kind]))}")
+    enabled = set(created[kind])
+    if kind == "queues":
+        deferred = set(created["deferred_queues"])
+        need(not enabled & deferred, "init/resources.json: queue both active and deferred")
+        need(set(OWN_QUEUES) <= enabled, "init/resources.json: missing self-hosted queue")
+        enabled |= deferred
+    need(names == enabled,
+         f"init/resources.json: {kind} differ: {sorted(names ^ enabled)}")
 aliases = {value for value in constants.values() if value.startswith("alias/")}
 made = {*created["kms"]["encrypt"], *created["kms"]["sign"]}
 need(aliases == made, f"init/resources.json: keys differ: {sorted(aliases ^ made)}")

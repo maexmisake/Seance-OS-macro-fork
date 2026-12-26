@@ -26,10 +26,11 @@ from bootstrap import LocalOpenBao, bootstrap_root, provision_team  # noqa: E402
 
 RESOURCES = json.loads((APP / "resources.json").read_text())
 WORD_BUCKET = "docx-upload"
-FINALIZER = "document-upload-finalizer-queue"
-UPLOAD_BUCKETS = {
-    FINALIZER: ("doc-storage", WORD_BUCKET),
-    "static-file-s3-event-notification-queue": ("static-file-storage",),
+WORD_QUEUE = "word-upload-queue"
+UPLOAD_QUEUES = {
+    "doc-storage": "document-upload-finalizer-queue",
+    WORD_BUCKET: WORD_QUEUE,
+    "static-file-storage": "static-file-s3-event-notification-queue",
 }
 
 
@@ -78,6 +79,7 @@ def create_buckets(s3):
 
 def create_queues(sqs):
     urls = {}
+    # Leave queues for deferred services alone, including any messages already stored.
     for name in RESOURCES["queues"]:
         fifo = {"FifoQueue": "true"} if name.endswith(".fifo") else {}
         try:
@@ -92,7 +94,7 @@ def create_queues(sqs):
 
 def announce_uploads(s3, sqs, queue_urls):
     """Storage tells the service behind each queue that a file arrived."""
-    for queue, buckets in UPLOAD_BUCKETS.items():
+    for bucket, queue in UPLOAD_QUEUES.items():
         queue_arn = f"arn:aws:sqs:us-east-1:000000000000:{queue}"
         policy = {
             "Version": "2012-10-17",
@@ -101,25 +103,22 @@ def announce_uploads(s3, sqs, queue_urls):
                 "Principal": "*",
                 "Action": "sqs:SendMessage",
                 "Resource": queue_arn,
-                "Condition": {"ArnEquals": {
-                    "aws:SourceArn": [f"arn:aws:s3:::{bucket}" for bucket in buckets],
-                }},
+                "Condition": {"ArnEquals": {"aws:SourceArn": f"arn:aws:s3:::{bucket}"}},
             }],
         }
         sqs.set_queue_attributes(
             QueueUrl=queue_urls[queue], Attributes={"Policy": json.dumps(policy)}
         )
-        for bucket in buckets:
-            s3.put_bucket_notification_configuration(
-                Bucket=bucket,
-                NotificationConfiguration={"QueueConfigurations": [{
-                    "Id": queue,
-                    "QueueArn": queue_arn,
-                    "Events": ["s3:ObjectCreated:*"],
-                }]},
-                # Or it sends a test message, which the services log as an error.
-                SkipDestinationValidation=True,
-            )
+        s3.put_bucket_notification_configuration(
+            Bucket=bucket,
+            NotificationConfiguration={"QueueConfigurations": [{
+                "Id": queue,
+                "QueueArn": queue_arn,
+                "Events": ["s3:ObjectCreated:*"],
+            }]},
+            # Or it sends a test message, which the services log as an error.
+            SkipDestinationValidation=True,
+        )
 
     # Uploads interrupted before the upgrade have no queue event. The worker
     # checks ownership and readiness again, so redelivery is harmless.
@@ -129,7 +128,7 @@ def announce_uploads(s3, sqs, queue_urls):
                 "eventName": "ObjectCreated:Put",
                 "s3": {"bucket": {"name": WORD_BUCKET}, "object": {"key": quote_plus(item["Key"])}},
             }
-            sqs.send_message(QueueUrl=queue_urls[FINALIZER], MessageBody=json.dumps({"Records": [event]}))
+            sqs.send_message(QueueUrl=queue_urls[WORD_QUEUE], MessageBody=json.dumps({"Records": [event]}))
 
 
 def create_tables(dynamodb):
