@@ -3,6 +3,7 @@ import {
   agentsRoute,
   appRoute,
   baseRoute,
+  debugRoutes,
   driveRootDocumentRoute,
   driveSplitRoute,
   driveTabRoute,
@@ -46,6 +47,7 @@ const routes = createRoutesManifest({
         { ...tasksSplitRoute, children: [tasksTimeRoute] },
         agentsRoute,
         settingsRoute,
+        ...debugRoutes.map(({ route }) => route),
         legacyContentRoute,
         notFoundRoute,
       ],
@@ -87,6 +89,8 @@ it.each([
   '/tasks/time/team',
   '/channel/channel-1',
   '/component/email-compose',
+  '/component/ui',
+  '/debug/icon-gallery',
 ])('opens Home for %s, whose feature is left out', async (path) => {
   expect(await destination(path)).toBe('/home');
 });

@@ -375,7 +375,7 @@ export default function FigBlock(props: { share?: string; present?: string }) {
   return (
     <div class="size-full border-edge-frame border-t">
       <DocumentBlockContainer loadingFallback={<FigOpening />}>
-        <div class="flex size-full min-h-0 min-w-0 flex-col overflow-hidden">
+        <div class="flex size-full min-h-0 min-w-0 flex-col overflow-hidden touch:pt-(--mobile-content-inset-top) touch:pb-(--mobile-content-inset-bottom)">
           <Show
             when={isTouchDevice()}
             fallback={<FigHeader openShare={openShare} download={download} />}

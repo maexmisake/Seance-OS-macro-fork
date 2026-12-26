@@ -147,7 +147,11 @@ export function MobilePageCreateButton() {
           />
         }
       >
-        <Match when={foregroundView() === 'home'}>
+        <Match
+          when={
+            foregroundView() === 'home' || foregroundView() === 'notifications'
+          }
+        >
           <MobileCreateMenu items={quickActions()} />
         </Match>
         <Match when={foregroundView() === 'calendar'}>

@@ -19,6 +19,7 @@ import {
 import { blockNameToDefaultFile } from '@core/constant/allBlocks';
 import { fireAndForget } from '@core/util/fireAndForget';
 import { onElementConnect } from '@core/util/onElementConnect';
+import { holdPageForEdit } from '@core/util/reloadForNewerBuild';
 import { createRenameDssEntityMutation } from '@entity';
 import { useDocTags } from '@property/tags';
 import { EntityType } from '@service-properties/generated/schemas/entityType';
@@ -26,7 +27,6 @@ import { debounce } from '@solid-primitives/scheduled';
 import { useQueryClient } from '@tanstack/solid-query';
 import { Skeleton } from '@ui';
 import { $getRoot, COMMAND_PRIORITY_NORMAL, KEY_ESCAPE_COMMAND } from 'lexical';
-import { ResultAsync } from 'neverthrow';
 import {
   createEffect,
   createMemo,
@@ -113,6 +113,7 @@ export function TitleEditor(props: { autoFocusOnMount?: boolean } = {}) {
   const titlePlaceholderFallback = blockNameToDefaultFile(entityBlockName);
 
   let pendingRename: TitleRename | undefined;
+  let releasePending: (() => void) | undefined;
   // Renames this title sent that have not settled. Until they settle, the
   // saved name can lag behind the title, so it must not replace the title.
   let renamesInFlight = 0;
@@ -146,21 +147,24 @@ export function TitleEditor(props: { autoFocusOnMount?: boolean } = {}) {
         variables.newName === name || variables.entity.name === name
     );
 
-  const saveTitle = async (next: TitleRename) => {
-    const saved = await ResultAsync.fromPromise(
-      renameDocumentMutation.mutateAsync({
+  const saveTitle = async (next: TitleRename, release?: () => void) => {
+    try {
+      const saved = await renameDocumentMutation.mutateAsync({
         entity: {
           type: 'document',
           id: blockId,
           name: next.oldName,
         },
         newName: next.newName,
-      }),
-      (error) => error
-    );
-    renamesInFlight -= 1;
-    // A failed rename leaves the title as typed; the mutation reports it.
-    if (saved.isErr() || !saved.value.success) return;
+      });
+      if (!saved.success) return;
+    } catch {
+      // A failed rename leaves the title as typed. The mutation reports it.
+      return;
+    } finally {
+      renamesInFlight -= 1;
+      release?.();
+    }
     // A rename made elsewhere while this one was in flight was held back.
     const name = untrack(savedName);
     if (name !== undefined && !isTitleRenameName(name)) showSavedName();
@@ -168,16 +172,24 @@ export function TitleEditor(props: { autoFocusOnMount?: boolean } = {}) {
 
   const flushPendingRename = () => {
     const next = pendingRename;
+    const release = releasePending;
     pendingRename = undefined;
-    if (!next || !canEdit()) return;
+    releasePending = undefined;
+    if (!next || !canEdit()) return release?.();
     renamesInFlight += 1;
-    fireAndForget(saveTitle(next), 'block-md-title');
+    fireAndForget(saveTitle(next, release), 'block-md-title');
   };
 
   const scheduleRename = (next: TitleRename | undefined) => {
     pendingRename = next;
-    if (next) debouncedFlushRename();
-    else debouncedFlushRename.clear();
+    if (next) {
+      releasePending ??= holdPageForEdit();
+      debouncedFlushRename();
+    } else {
+      debouncedFlushRename.clear();
+      releasePending?.();
+      releasePending = undefined;
+    }
   };
 
   const debouncedFlushRename = debounce(flushPendingRename, 400);
@@ -244,6 +256,10 @@ export function TitleEditor(props: { autoFocusOnMount?: boolean } = {}) {
 
   function onBlur() {
     trimWhitespace(editor, { trailing: true });
+    // A late preview of a previous rename must not replace the next one.
+    const previous = titleRenames().findLast((rename) => !rename.failed);
+    if (!previous || previous.variables.newName === untrack(savedName))
+      flushPendingRename();
   }
 
   const [rootConnected, setRootConnected] = createSignal(false);

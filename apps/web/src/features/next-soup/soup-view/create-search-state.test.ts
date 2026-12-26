@@ -167,7 +167,7 @@ it('narrows name matches to the types the operators leave', () => {
   ).toEqual([]);
 });
 
-it('leaves out name matches that hold a word a minus leaves out', () => {
+it('defers document exclusions to full text while still checking local database names', () => {
   vi.useFakeTimers();
   const task = (id: string, name: string) => ({
     data: {
@@ -181,6 +181,8 @@ it('leaves out name matches that hold a word a minus leaves out', () => {
   pool.mockReturnValue([
     task('task-1', 'Budget Review'),
     task('task-2', 'budget plan'),
+    { data: { id: 'db-1', type: 'database', name: 'Budget Review' } },
+    { data: { id: 'db-2', type: 'database', name: 'Budget totals' } },
   ]);
   const [text, setText] = createSignal('');
   const parts = () => searchQueryParts(text());
@@ -202,6 +204,6 @@ it('leaves out name matches that hold a word a minus leaves out', () => {
   setText('budget -REVIEW');
   vi.advanceTimersByTime(20);
 
-  expect(search.featuredIds()).toEqual(['task-2']);
+  expect(search.featuredIds()).toEqual(['db-2']);
   dispose();
 });

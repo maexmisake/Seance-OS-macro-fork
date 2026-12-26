@@ -55,6 +55,23 @@ describe('untilAborted', () => {
     ).rejects.toBe('done');
   });
 
+  it('observes a failed read even when sign-out already cancelled it', async () => {
+    const unhandled: unknown[] = [];
+    const record = (reason: unknown) => unhandled.push(reason);
+    process.on('unhandledRejection', record);
+    try {
+      const read = Promise.reject(new Error('retired read'));
+      await expect(
+        untilAborted(read, AbortSignal.abort('signed out'))
+      ).rejects.toBe('signed out');
+      // Node reports unhandled rejections at the end of the turn.
+      await new Promise<void>((resolve) => setImmediate(resolve));
+      expect(unhandled).toEqual([]);
+    } finally {
+      process.off('unhandledRejection', record);
+    }
+  });
+
   it('settles as the work does and stops listening', async () => {
     const controller = new AbortController();
     const add = vi.spyOn(controller.signal, 'addEventListener');

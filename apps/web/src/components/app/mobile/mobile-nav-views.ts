@@ -7,6 +7,7 @@
 export const MOBILE_NAV_VIEW_IDS = [
   'search',
   'home',
+  'notifications',
   'calendar',
   'mail',
   'channels',

@@ -1,4 +1,5 @@
 import { toast } from '@core/component/Toast/Toast';
+import { SELF_HOSTED } from '@core/constant/seanceScope';
 import { isPlatform } from '@core/util/platform';
 import { downloadFile } from '@filesystem/download';
 import type { PDFDocumentProxy } from 'pdfjs-dist/types/src/display/api';
@@ -52,6 +53,13 @@ export async function downloadPdfDocument(
   // Comments live outside the modification data, so they are handled separately.
   if (!auth.hasModifications && !auth.hasComments) {
     await downloadFile(blob, fileNameWithExtension);
+    return;
+  }
+  if (SELF_HOSTED) {
+    await downloadFile(blob, fileNameWithExtension);
+    toast.alert(
+      'The original PDF excludes workspace annotations and comments.'
+    );
     return;
   }
 

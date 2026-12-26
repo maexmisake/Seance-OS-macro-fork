@@ -82,6 +82,7 @@ const browserPage: ReloadPage = {
 };
 
 const holds = new Set<symbol>();
+const editHolds = new Set<() => void>();
 const releaseListeners = new Set<() => void>();
 let scheduled = false;
 let nativeHoldSyncing = false;
@@ -93,6 +94,16 @@ let nativeHoldSyncing = false;
  */
 export function hasAutomaticReloadHolds(): boolean {
   return holds.size > 0;
+}
+
+/** Only edits and recovery copies should trigger the sign-out warning. */
+export function hasUnsavedPageEdits(): boolean {
+  return editHolds.size > 0;
+}
+
+/** Once signed out, cancelling the browser redirect cannot recover that login's drafts. */
+export function releasePageEditHolds(): void {
+  for (const release of editHolds) release();
 }
 
 /**
@@ -134,6 +145,26 @@ export function holdAutomaticReload(): () => void {
     // listener's work neither joins its tracking nor runs under its owner.
     for (const listener of [...releaseListeners]) queueMicrotask(listener);
   };
+}
+
+/**
+ * Until an edit is written, the page does not reload by itself into a newer
+ * build, and a reload or close asks first. The release can run twice.
+ */
+export function holdPageForEdit() {
+  const releaseReload = holdAutomaticReload();
+  const warn = (event: BeforeUnloadEvent) => {
+    event.preventDefault();
+    event.returnValue = '';
+  };
+  window.addEventListener('beforeunload', warn);
+  const release = () => {
+    if (!editHolds.delete(release)) return;
+    releaseReload();
+    window.removeEventListener('beforeunload', warn);
+  };
+  editHolds.add(release);
+  return release;
 }
 
 /**
@@ -303,4 +334,5 @@ export function resetReloadForNewerBuildForTests(): void {
   scheduled = false;
   nativeHoldSyncing = false;
   holds.clear();
+  releasePageEditHolds();
 }

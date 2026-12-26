@@ -1,3 +1,4 @@
+import { SELF_HOSTED } from '@core/constant/seanceScope';
 import type { ArtifactLibrary } from '@macro-inc/graphics/loro';
 import editBridgeSource from './artifact-runtime/edit-bridge.js?raw';
 import { stampSourcePaths } from './artifact-source-edit';
@@ -32,9 +33,11 @@ export const artifactCsp = (imageOrigins: readonly string[] = []) =>
   [
     "default-src 'none'",
     "script-src 'unsafe-inline'",
-    `style-src 'unsafe-inline' ${FONT_STYLES_ORIGIN}`,
+    SELF_HOSTED
+      ? "style-src 'unsafe-inline'"
+      : `style-src 'unsafe-inline' ${FONT_STYLES_ORIGIN}`,
     ['img-src data: blob:', ...imageOrigins].join(' '),
-    `font-src data: ${FONT_FILES_ORIGIN}`,
+    SELF_HOSTED ? 'font-src data:' : `font-src data: ${FONT_FILES_ORIGIN}`,
     'media-src data: blob:',
     "base-uri 'none'",
     "form-action 'none'",

@@ -5,8 +5,8 @@
 # (tooling/xtask/crates/xtask_local/src/local/proxy.rs and inventory.rs).
 # After taking an update, scripts/check-drift.py lists routes missing here.
 #
-# Plain HTTP on purpose: compose publishes this port to this computer only, and
-# browsers treat localhost as secure.
+# This listener stays on loopback. An optional private HTTPS proxy must
+# authenticate the device and forward the original Host unchanged.
 {
 	auto_https off
 	admin off
@@ -14,19 +14,34 @@
 	order error first
 }
 
-# Answers under these names only, or a website could point its own name at this
-# computer.
-http://localhost, http://127.0.0.1 {
-	# Nobody signs in to the file store, the mailbox and the switches, so only
-	# Seance's own pages may ask. A browser names the page that asks in `Origin`: a
-	# website in another tab, or an HTML file opened in Seance, which counts as "null".
+:80 {
+	# An address other than the local default must be a bare HTTPS origin.
+	@misconfigured `{env.SEANCE_URL} != {env.SEANCE_LOCAL} && !{env.SEANCE_URL}.matches('^https://[a-z0-9.-]+(:[0-9]+)?$')`
+	error @misconfigured 503
+	@unknown {
+		not host localhost 127.0.0.1
+		expression `'https://' + {hostport} != {env.SEANCE_URL}`
+	}
+	error @unknown 403
+	# A link may open the app. Requests from other sites, even images and
+	# sign-in links without an Origin, must not operate the services.
+	@foreign {
+		header_regexp Sec-Fetch-Site ^(cross-site|same-site)$
+		not path / /app /app/*
+	}
+	error @foreign 403
 	@other_page {
 		header Origin *
-		not header Origin http://{hostport}
-		not header Origin http://localhost:{port}
-		not header Origin http://127.0.0.1:{port}
+		expression `!(({host} == 'localhost' && {http.request.header.Origin} == {env.SEANCE_LOCAL}) || ('https://' + {hostport} == {env.SEANCE_URL} && {http.request.header.Origin} == {env.SEANCE_URL}))`
 	}
 	error @other_page 403
+	# The app reads feature flags. Only the host can change them or see codes.
+	@private_tools {
+		not host localhost
+		path /mailpit /mailpit/* /flagpig /flagpig/*
+		expression `!(method('GET') && path('/flagpig/api/flags'))`
+	}
+	error @private_tools 403
 	# Two orders fit into the address of a picture, and a picture does not name its
 	# page: one makes the mailbox fetch any address, the other is for the queues. That
 	# one is looked for in the address as written, with its letters spelled out or as
@@ -43,6 +58,7 @@ http://localhost, http://127.0.0.1 {
 	# No website may show Seance inside a page of its own and have you click on it
 	# without knowing.
 	header >X-Frame-Options SAMEORIGIN
+	header >Referrer-Policy no-referrer
 
 	# A stored file can hold a script, even a picture (SVG). Opened in a tab of its own
 	# it would run with the rights of Seance, so there every script is off. The types
@@ -56,13 +72,21 @@ http://localhost, http://127.0.0.1 {
 	header @stored {
 		>X-Content-Type-Options nosniff
 		>Content-Security-Policy {stored_file_rule}
-		# Opened as 127.0.0.1, Seance reads its files from localhost. The browser must not
-		# use a copy for that which it only got to show.
+		# Keep display-only and cross-origin responses separate in browser caches.
 		>Vary Origin
 		# "Unchanged" (304) names no type, and would lock the copy the browser keeps.
 		match status 2xx 4xx 5xx
 	}
 
+	# Keep signed links, cookies and sockets on the same origin. The local
+	# health check reads index.html directly, even behind an HTTPS proxy.
+	@canonical {
+		host localhost 127.0.0.1
+		path / /app /app/*
+		not path /app/index.html
+		expression `{host} == '127.0.0.1' || {env.SEANCE_URL} != {env.SEANCE_LOCAL}`
+	}
+	redir @canonical "{env.SEANCE_URL}{uri}" 302
 	redir / "/app/?{query}" 302
 	redir /app /app/ 308
 	handle_path /app/* {
@@ -78,7 +102,10 @@ http://localhost, http://127.0.0.1 {
 	}
 
 	handle_path /auth/* {
-		reverse_proxy authentication-service:8080
+		reverse_proxy authentication-service:8080 {
+			# The development service normally has a separate browser origin.
+			header_down Set-Cookie "(?i); *SameSite=None" "; SameSite=Strict"
+		}
 	}
 	handle_path /contacts/* {
 		reverse_proxy workspace:8082

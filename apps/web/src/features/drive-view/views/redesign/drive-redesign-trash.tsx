@@ -1,7 +1,6 @@
 import { t } from '@app/lib/i18n';
 import { EntityIcon } from '@core/component/EntityIcon';
 import { toast } from '@core/component/Toast/Toast';
-import { hasFeature } from '@core/constant/seanceScope';
 import { fireAndForget } from '@core/util/fireAndForget';
 import { formatRelativeTimestamp, MultiSelectCheckbox } from '@entity';
 import ArrowCounterClockwiseIcon from '@icon/system/regular/arrow-counter-clockwise.svg';
@@ -28,8 +27,7 @@ import {
 } from '../../core/drive-trash';
 
 function trashIconTarget(item: DriveTrashItem): string {
-  if (item.itemType === 'project') return 'project';
-  if (item.itemType === 'chat') return 'chat';
+  if (item.itemType !== 'document') return item.itemType;
   return item.fileType || 'md';
 }
 
@@ -107,11 +105,14 @@ export function DriveRedesignTrash() {
   const deleteForever = async (targets: readonly DriveTrashItem[]) => {
     if (targets.length === 0 || busy()) return;
     const captured = currentQueryAccount();
+    const message = t('drive.emptyTrashConfirmDescription', {
+      count: targets.length,
+    });
     const confirmed = await confirmDialog({
       title: t('drive.deleteForeverConfirmTitle', { count: targets.length }),
-      body: hasFeature('agents')
-        ? t('drive.deleteForeverConfirmDescription')
-        : `${t('drive.emptyTrashConfirmDescription', { count: targets.length })} ${t('drive.trashFolderCascadeWarning')}`,
+      body: targets.some((item) => item.itemType === 'project')
+        ? `${message} ${t('drive.trashFolderCascadeWarning')}`
+        : message,
       confirmLabel: t('drive.deleteForever'),
       tone: 'danger',
     });

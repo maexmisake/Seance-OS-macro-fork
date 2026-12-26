@@ -3,6 +3,7 @@ import { SearchState } from '@app/features/command/mobile/mobileSearchState';
 import { unreadLabel } from '@app/features/notifications-inbox/core/inbox-unread';
 import { t } from '@app/lib/i18n';
 import { useSettingsState } from '@core/constant/SettingsState';
+import { SELF_HOSTED } from '@core/constant/seanceScope';
 import { useUserId } from '@core/context/user';
 import { triggerFocusInput } from '@core/directive/focusInput';
 import { hapticImpact } from '@core/mobile/haptics';
@@ -208,8 +209,7 @@ function MobileNavigationDockRow(props: { vertical?: boolean }) {
   const activeView = () =>
     foregroundView() === 'projects' ? 'tasks' : foregroundView();
   const availableViews = useMobileDockViews();
-  // The dock's bell is Home, and opens Notifications when that view is on.
-  const unread = useNavigationUnread({ homeIsNotifications: true });
+  const unread = useNavigationUnread({ homeIsNotifications: !SELF_HOSTED });
   const userId = useUserId();
   const preferences = createMemo(() =>
     createMobileDockOrder(

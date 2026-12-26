@@ -19,7 +19,9 @@ import { createRoot, createSignal } from 'solid-js';
 import {
   createAutomaticReloadHold,
   hasAutomaticReloadHolds,
+  hasUnsavedPageEdits,
   holdAutomaticReload,
+  holdPageForEdit,
   onAutomaticReloadHoldsReleased,
   pendingWebUpdate,
   promptReloadForFailedLoad,
@@ -74,6 +76,19 @@ describe('holdAutomaticReload', () => {
   beforeEach(() => {
     vi.resetAllMocks();
     resetReloadForNewerBuildForTests();
+  });
+
+  it('tracks overlapping page edits separately from other reload holds', () => {
+    const other = holdAutomaticReload();
+    const first = holdPageForEdit();
+    const second = holdPageForEdit();
+    first();
+    first();
+    expect(hasUnsavedPageEdits()).toBe(true);
+    second();
+    expect(hasUnsavedPageEdits()).toBe(false);
+    expect(hasAutomaticReloadHolds()).toBe(true);
+    other();
   });
 
   it('tells the mobile updater until the last hold is released', async () => {

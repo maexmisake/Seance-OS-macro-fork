@@ -1,6 +1,6 @@
 import { t } from '@app/lib/i18n';
 import { toast } from '@core/component/Toast/Toast';
-import { hasFeature } from '@core/constant/seanceScope';
+import { hasFeature, SELF_HOSTED } from '@core/constant/seanceScope';
 import { useTutorialCompleted } from '@core/context/user';
 import { isMobile } from '@core/mobile/isMobile';
 import { isPlatform } from '@core/util/platform';
@@ -22,7 +22,7 @@ export const BrowserNotificationModal = () => {
 
   const shouldShow = createMemo(
     () =>
-      !import.meta.env.DEV &&
+      (!import.meta.env.DEV || SELF_HOSTED) &&
       !isPlatform('ios') &&
       settings.shouldPrompt() &&
       isAuthenticated() &&

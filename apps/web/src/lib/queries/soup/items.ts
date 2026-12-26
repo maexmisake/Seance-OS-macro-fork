@@ -118,11 +118,12 @@ export type SoupItemsQuery = {
   /** GraphQL reads used by revalidation subscribers. */
   readonly revalidationQueries?: readonly QueryRevalidation[];
   fetchNextPage(): Promise<void>;
+  /** A view already shows an input error. Retrying it makes no request. */
   refetch(): Promise<void>;
   /** Discards continuation pages while retaining the initial page. */
   resetToInitialPage(): void;
-  /** Forces the list to refetch from the network. */
-  refresh(): Promise<void>;
+  /** Report input errors to mutations. Flat lists can also require a full answer. */
+  refresh(options?: { requireAnswer: boolean }): Promise<void>;
 };
 
 /** Lists that show no unread state read their rows without notifications. */
@@ -332,10 +333,12 @@ export function useSoupItemsQuery(
       graphqlFlatQuery.resetToInitialPage();
       graphqlGroupedQuery.resetToInitialPage();
     },
-    async refresh() {
+    async refresh(options) {
       const error = inputError();
       if (error) throw error;
-      await query().refresh();
+      const outcome = await query().refresh();
+      if (options?.requireAnswer && outcome !== 'answered')
+        throw new Error('The list could not be confirmed.');
     },
   };
 }

@@ -19,7 +19,8 @@ system.
 
 ### Milestones
 
-Milestones 1–4 are complete. No milestone is currently in progress.
+Milestones 1–4 are complete. Milestone 5 prepares the personal workspace for
+daily use. Branding and interface changes can wait.
 
 1. Establish the fork (done)
 2. Run it in Docker Desktop on Windows (done). How to start, stop and rebuild it is
@@ -27,7 +28,8 @@ Milestones 1–4 are complete. No milestone is currently in progress.
 3. Cut the app down to V1 scope (done)
 4. Consolidate containers and services (done). The [V1 stack](self-host/README.md#what-runs)
    has 18 running containers and two setup jobs.
-5. Stabilize and brand Seance OS V1
+5. Stabilize and prepare V1. [Back up, restore, upgrade and roll back](self-host/README.md#your-data)
+   before considering a move to another computer.
 6. Deploy to Unraid
 7. Introduce agents as teammates
 8. Expand features gradually
@@ -74,6 +76,12 @@ Without them nothing is hidden. Macro's own tests run that way.
 
 Deferring collaborative editing means hiding multi-user editing. It does not mean
 deleting `services/sync_service`: documents are stored through it.
+
+Keep the internal team record, events, contacts, notification delivery and
+document sync running. The personal workspace depends on them. The
+[private access instructions](self-host/README.md#access-from-another-device)
+keep the sign-in mailbox on the host. Changing the live installation requires
+separate approval from merging a pull request.
 
 ## Upstream baseline
 

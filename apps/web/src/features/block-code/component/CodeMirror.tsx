@@ -1,3 +1,5 @@
+import { useBeforeLeave } from '@app/lib/split-router';
+import { PaneContext } from '@app/lib/split-router/solid/context';
 import { indentWithTab, toggleComment } from '@codemirror/commands';
 import {
   closeSearchPanel,
@@ -8,18 +10,31 @@ import {
 } from '@codemirror/search';
 import { Compartment, EditorState, type Extension } from '@codemirror/state';
 import { EditorView, keymap, type Panel } from '@codemirror/view';
+import { toast } from '@core/component/Toast/Toast';
 import { registerHotkey, useHotkeyDOMScope } from '@core/hotkey/hotkeys';
 import { TOKENS } from '@core/hotkey/tokens';
 import { fireAndForget } from '@core/util/fireAndForget';
+import { holdPageForEdit } from '@core/util/reloadForNewerBuild';
+import { downloadFile } from '@filesystem/download';
+import {
+  currentQueryAccount,
+  isCurrentQueryAccount,
+  type QueryAccount,
+} from '@queries/auth/account-scope';
+import { raceTimeout } from '@solid-primitives/promise';
 import { debounce, throttle } from '@solid-primitives/scheduled';
+import { confirmDialog } from '@ui';
 import { basicSetup } from 'codemirror';
 import {
   createEffect,
+  createRoot,
   createSignal,
+  getOwner,
   on,
   onCleanup,
   onMount,
   Show,
+  useContext,
 } from 'solid-js';
 import { Portal } from 'solid-js/web';
 import { loadLanguageFromExtensionWithFallback } from '../util/languageSupport';
@@ -58,39 +73,150 @@ export type CodeMirrorProps = {
   onSave: (text: string) => Promise<void>;
 };
 
+// Parked tabs can be removed without running a navigation guard.
+function offerClosedDraft(
+  text: string,
+  account: QueryAccount,
+  release: () => void
+) {
+  createRoot((dispose) => {
+    onCleanup(release);
+    const download = async () => {
+      if (!isCurrentQueryAccount(account)) return;
+      const file = new Blob([text], { type: 'text/plain;charset=utf-8' });
+      // A browser download can still be cancelled after the handoff.
+      await downloadFile(file, 'Unsaved code.txt');
+    };
+    const id = toast.custom(
+      {
+        title: 'The code file closed without saving.',
+        content: () => 'Check your download before discarding the draft.',
+        dismissLabel: 'Discard draft',
+        actions: [
+          {
+            label: 'Download draft',
+            onClick: () => fireAndForget(download(), 'code-editor'),
+          },
+        ],
+      },
+      { persistent: true, onDismiss: dispose }
+    );
+    createEffect(() => {
+      if (!isCurrentQueryAccount(account)) toast.dismiss(id);
+    });
+  });
+}
+
 export function CodeMirror(props: CodeMirrorProps) {
   let containerRef!: HTMLDivElement;
 
+  const account = currentQueryAccount();
   let latestText = props.text;
   let lastSavedText = props.text;
-  let saving = false;
+  let pendingSave: Promise<void> | undefined;
   let saveQueued = false;
+  let closed = false;
+  let releaseEdit: (() => void) | undefined;
 
-  const saveNow = async () => {
-    if (props.readOnly || latestText === lastSavedText) return;
-    if (saving) {
+  const updateEditHold = () => {
+    const dirty = latestText !== lastSavedText;
+    // Losing write access does not make a local draft safe to discard.
+    if (pendingSave || (!closed && dirty)) {
+      releaseEdit ??= holdPageForEdit();
+    } else if (releaseEdit) {
+      const release = releaseEdit;
+      releaseEdit = undefined;
+      if (closed && dirty && isCurrentQueryAccount(account)) {
+        offerClosedDraft(latestText, account, release);
+      } else release();
+    }
+  };
+
+  const saveNow = async (allowRetry = true): Promise<void> => {
+    // Undo during a save can return to the old text before the newer write
+    // lands. Compare with the saved text only after that write settles.
+    if (pendingSave) {
       saveQueued = true;
       return;
     }
+    if (props.readOnly || latestText === lastSavedText) return;
+    if (account && !isCurrentQueryAccount(account)) return;
 
-    saving = true;
-    const textToSave = latestText;
+    retrySave.clear();
+    const savingText = latestText;
     try {
-      await props.onSave(textToSave);
-      lastSavedText = textToSave;
+      pendingSave = props.onSave(savingText);
+      await pendingSave;
+      lastSavedText = savingText;
     } catch (error) {
       console.error('error saving code document', error);
+      if (!closed) {
+        toast.failure('Could not save changes to the code file.');
+        if (allowRetry && !saveQueued && !props.readOnly) retrySave();
+      }
     } finally {
-      saving = false;
+      pendingSave = undefined;
       if (saveQueued) {
         saveQueued = false;
         fireAndForget(saveNow(), 'code-editor');
       }
+      updateEditHold();
     }
   };
 
+  // Retry the last failed write once. Each accepted save creates a file version.
+  const retrySave = debounce(() => saveNow(false), 5_000);
   const debouncedSave = debounce(saveNow, 500);
   const throttledSave = throttle(saveNow, 5_000);
+
+  if (useContext(PaneContext)) {
+    const owner = getOwner();
+    const finishSaving = async () => {
+      // Blur may have a write in flight with the latest edit queued behind it.
+      await saveNow();
+      while (pendingSave) await pendingSave.catch(() => undefined);
+    };
+    const confirmLeave = async (signal: AbortSignal) => {
+      const draft = latestText;
+      const stillLeaving = () => {
+        if (closed || signal.aborted) return false;
+        if (latestText === draft) return true;
+        toast.alert('File kept open because the text changed.');
+        return false;
+      };
+      await raceTimeout(finishSaving(), 3_000);
+      if (!stillLeaving()) return false;
+      if (!releaseEdit) return true;
+
+      return createRoot(async (dispose) => {
+        signal.addEventListener('abort', dispose, { once: true });
+        try {
+          const leave = await confirmDialog(
+            {
+              title: 'Leave with unsaved changes?',
+              body: 'Your code file has not finished saving. Leaving now could lose your changes.',
+              confirmLabel: 'Leave anyway',
+              cancelLabel: 'Keep editing',
+              tone: 'danger',
+            },
+            { owner: getOwner() }
+          );
+          return leave && stillLeaving();
+        } catch {
+          // A rejected guard would let the router leave the file.
+          return false;
+        } finally {
+          signal.removeEventListener('abort', dispose);
+          dispose();
+        }
+      }, owner);
+    };
+    useBeforeLeave(({ signal }) => !releaseEdit || confirmLeave(signal), {
+      descendants: true,
+      params: true,
+      search: ['inbox'],
+    });
+  }
 
   const readOnlyCompartment = new Compartment();
   const languageCompartment = new Compartment();
@@ -194,6 +320,9 @@ export function CodeMirror(props: CodeMirrorProps) {
 
   onMount(() => {
     attach(containerRef);
+    const flush = () => fireAndForget(saveNow(), 'code-editor');
+    window.addEventListener('online', flush);
+    onCleanup(() => window.removeEventListener('online', flush));
 
     view = new EditorView({
       parent: containerRef,
@@ -204,11 +333,13 @@ export function CodeMirror(props: CodeMirrorProps) {
           keymap.of([indentWithTab]),
           search({ top: true, createPanel: createSearchPanel }),
           readOnlyCompartment.of(readOnlyExtension(props.readOnly)),
+          EditorView.domEventHandlers({ blur: flush }),
           languageCompartment.of([]),
           EditorView.updateListener.of((update) => {
             if (!update.docChanged || applyingExternalText) return;
             latestText = update.state.doc.toString();
             props.onTextChange(latestText);
+            updateEditHold();
             debouncedSave();
             throttledSave();
           }),
@@ -240,6 +371,11 @@ export function CodeMirror(props: CodeMirrorProps) {
     createEffect(() => {
       const externalText = props.text;
       if (!view || externalText === latestText) return;
+      // Loads have no revision. Keep preview and download on the local draft until it saves.
+      if (pendingSave || latestText !== lastSavedText) {
+        props.onTextChange(latestText);
+        return;
+      }
 
       latestText = externalText;
       lastSavedText = externalText;
@@ -265,9 +401,12 @@ export function CodeMirror(props: CodeMirrorProps) {
   });
 
   onCleanup(() => {
+    retrySave.clear();
     debouncedSave.clear();
     throttledSave.clear();
+    closed = true;
     fireAndForget(saveNow(), 'code-editor');
+    updateEditHold();
     view?.destroy();
   });
 

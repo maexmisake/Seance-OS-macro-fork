@@ -32,6 +32,7 @@ export async function materializeCachedGraphqlInitiatives(
             type: 'initiative',
             id: recordKey.slice(recordKey.indexOf(':') + 1),
             name: record.displayName ?? 'Untitled project',
+            folderId: record.folderId ?? undefined,
             ownerId: record.metadata.ownerId ?? '',
             createdAt: record.metadata.createdAt,
             updatedAt: record.metadata.updatedAt,
