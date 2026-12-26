@@ -8,6 +8,9 @@ You need Docker Desktop with 16 GB of memory and about 60 GB of free disk space.
 On Windows the memory is the line `memory=16GB` under `[wsl2]` in the file
 `.wslconfig` in your user folder.
 
+**Already have Seance?** Use [Upgrade an existing installation](#upgrade-an-existing-installation)
+so the old workers stop before the new ones start.
+
 ## Start it
 
 Open PowerShell in this folder (`self-host`) and run:
@@ -17,10 +20,54 @@ docker compose build
 docker compose up -d --wait
 ```
 
-The first command compiles everything from source, which takes 30 to 60 minutes.
-The second one is done when Seance is ready to use, after about a minute.
+The first command builds the app from source. Allow 30 to 60 minutes on the first
+build. The second usually takes about a minute on a fresh installation.
+It waits for the databases, both setup jobs and the app's health checks.
 
 Then open **http://localhost:8090**.
+
+## Upgrade an existing installation
+
+Finish any uploads, close the app and keep your current `.env` file, port and
+Compose project name. Note the revision you are running with `git rev-parse HEAD`
+before updating the checkout. For the last version before milestone 4 it was
+`8d873572ab`.
+
+In `self-host`, run the following commands one at a time. Stop on an error.
+The first removes this project's containers, including retired workers that
+could otherwise take the new app's messages. It keeps the named volumes.
+
+```powershell
+docker compose down --remove-orphans
+docker compose build
+docker compose up -d --wait --remove-orphans
+docker compose ps -a
+```
+
+Expect 18 running containers and two jobs, `secrets` and `provision`, that
+exited with code 0. Reopen the app and reload any old tabs. The data format is
+unchanged. Leave the old `seance_agent-git` volume in place.
+
+### Go back to milestone 3
+
+If `provision` reports agent, routine or mailbox data, this installation still
+needs the previous services to delete an account safely. Keep the data and go
+back. The check looks for any such records, even old ones. Do not clear the
+tables or remove volumes to get past the check.
+
+Milestone 4 tags its local images `v1` so the old images are still available.
+With a clean checkout, run these commands in `self-host`, substituting the
+revision you saved if different. This changes the code you are running.
+
+```powershell
+docker compose down --remove-orphans
+git switch --detach 8d873572ab
+docker compose up -d --no-build --pull never --wait
+```
+
+If Docker no longer has the old images, run `docker compose build` from that
+revision, then `docker compose up -d --wait`. Going back also restores the old
+privileged code runner. Return to the updated branch before your next upgrade.
 
 ## Sign in
 
@@ -44,7 +91,7 @@ Run these in this folder.
 | Start again | `docker compose up -d --wait` |
 | See what is running | `docker compose ps` |
 | Read what one part is saying | `docker compose logs --tail 100 document-storage-service` |
-| Rebuild after the code changed | `docker compose stop`, then both commands under "Start it" |
+| Rebuild after the code changed | Follow [Upgrade an existing installation](#upgrade-an-existing-installation) |
 
 If you don't stop it, it starts by itself whenever Docker Desktop does.
 
@@ -55,7 +102,7 @@ start with `seance_`. They survive stopping, restarting, rebuilding and
 `docker compose down`.
 
 **`docker compose down -v` deletes all of it.** So does removing those volumes
-in Docker Desktop. There is no backup yet.
+in Docker Desktop. Going back to an older image cannot recover a deleted volume.
 
 ## What does not work
 
@@ -74,24 +121,42 @@ files in it instead), opening old Word, Excel and PowerPoint files (`.doc`, `.xl
   line `SEANCE_PORT=8091`, start again and use that number instead. Any free
   number works, except 3000.
 - **Building says "Waiting for memory", or stops with "killed" or "signal: 9".**
-  Something else is using Docker's memory. Stop Seance (`docker compose stop`)
-  and any other containers. A waiting build goes on by itself; start a stopped
-  one again.
-- **The very first start was cut off, and now it never gets ready.** Nothing of
-  yours is stored yet, so start over: `docker compose down -v`, then
-  `docker compose up -d --wait`. Never do this once you have signed in: it
-  deletes everything.
+  Stop Seance and retry when Docker has 12 GB free. A waiting build resumes by
+  itself. To limit concurrent builds, use `docker compose --parallel 1 build`.
+- **Startup was interrupted.** Run `docker compose up -d --wait` again.
+  If setup still fails, check `docker compose logs secrets provision`.
 - **One part keeps restarting.** `docker compose ps -a` shows which, and
   `docker compose logs --tail 100 <its name>` shows why.
+
+## What runs
+
+Only `web` publishes a port, on this computer's loopback address. No container
+runs in privileged mode. Each name below works with `docker compose logs`.
+
+| Containers | Responsibilities |
+| --- | --- |
+| `web`, `flagpig` | App and reverse proxy, feature switches and saved overrides |
+| `authentication-service`, `fusionauth`, `fusionauth-db`, `mailpit` | Accounts, sign-in, separate identity database and local delivery of sign-in codes |
+| `document-storage-service`, `sync-service`, `lexical-service` | Workspace APIs and onboarding, durable edits and history, text conversion |
+| `workspace` | Live connections, notifications, contacts, static files and upload processing in one Rust process |
+| `web-fetch` | Link previews and remote images in one process with no database network or certificate |
+| `search-processing-service`, `search` | Read uploaded files, follow edits and maintain the search index |
+| `postgres`, `redis`, `kafka`, `localstack`, `openbao` | Workspace records, cache and live connections, event delivery, files and queues and signing keys, password vaults |
+
+The [two shared processes](../tooling/self_host/src/bin) reuse Macro's service
+code. Each workspace API keeps its own port and access checks. If a listener
+or the upload worker exits, Docker restarts `workspace` as a unit and the app
+reconnects. Word files have a separate queue so slow imports don't block other
+files. Setup puts interrupted Word uploads back on that queue.
 
 ## For whoever maintains this
 
 - [docker-compose.yml](docker-compose.yml) lists every container,
   [Caddyfile](Caddyfile) every address, [services.env](services.env) every
   setting that is not secret.
-- Passwords and keys are made on the first start by
-  [init/secrets.sh](init/secrets.sh) and live only in the `seance_secrets`
-  volume.
+- [init/secrets.sh](init/secrets.sh) makes the installation's credentials in
+  `seance_secrets`. Keep the vault, file store and both databases with that
+  volume. Stored passwords need the original vault and signing keys.
 - [init/provision.py](init/provision.py) brings the database, storage, queues
   and search up to date before every start.
 - One full build fills the 20 GB that Docker keeps for reuse by default, so the

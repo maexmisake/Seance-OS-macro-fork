@@ -11,11 +11,11 @@ x-defaults: &defaults
     driver: json-file
     options: { max-size: 20m, max-file: "3" }
 
-# Every Macro service: one image, the shared settings and private values, and a
-# start only once the databases are ready.
+# All five Rust services share an image. The v1 tag keeps the previous stack's
+# images available for rollback. Compose supplies the project name, even with -p.
 x-service: &service
   <<: *defaults
-  image: ${COMPOSE_PROJECT_NAME}-services
+  image: ${COMPOSE_PROJECT_NAME}-services:v1
   # Leave time for pending RPCs and events to drain before Docker stops the process.
   stop_grace_period: 45s
   env_file: services.env
@@ -37,6 +37,7 @@ services:
   # Docker, and this is reachable from this computer only.
   web:
     <<: *defaults
+    image: ${COMPOSE_PROJECT_NAME}-web:v1
     build:
       context: ..
       dockerfile: self-host/images/Dockerfile.web
@@ -55,7 +56,7 @@ services:
 
   # Makes the passwords and keys of this installation, the first time.
   secrets:
-    image: ${COMPOSE_PROJECT_NAME}-init
+    image: ${COMPOSE_PROJECT_NAME}-init:v1
     build:
       context: ..
       dockerfile: self-host/init/Dockerfile
@@ -67,7 +68,7 @@ services:
 
   # Brings the database, storage, queues and search up to date.
   provision:
-    image: ${COMPOSE_PROJECT_NAME}-init
+    image: ${COMPOSE_PROJECT_NAME}-init:v1
     env_file: services.env
     command: sh -c '. /secrets/services.env && exec python3 provision.py'
     volumes:
@@ -109,11 +110,13 @@ services:
 
   redis:
     <<: *defaults
+    image: ${COMPOSE_PROJECT_NAME}-redis:v1
     # Even plain keys can have Redis Stack module records in the saved file.
     # Keep the same server and modules, without the package downloads.
     build:
       context: images
       dockerfile_inline: |
+        # syntax=docker/dockerfile:1
         FROM redis/redis-stack-server:7.4.0-v8 AS redis
         FROM scratch
         COPY --from=redis --exclude=var/lib/apt/lists / /
@@ -160,6 +163,7 @@ services:
 
   search:
     <<: *defaults
+    image: ${COMPOSE_PROJECT_NAME}-search:v1
     build: ../infra/local/opensearch
     environment:
       cluster.name: search
@@ -197,6 +201,7 @@ services:
   # The key store behind the Passwords app.
   openbao:
     <<: *defaults
+    image: ${COMPOSE_PROJECT_NAME}-openbao:v1
     build:
       context: ../infra/local/openbao
       dockerfile_inline: |
@@ -236,6 +241,7 @@ services:
   # is the webhook this looks for.
   fusionauth:
     <<: *defaults
+    image: ${COMPOSE_PROJECT_NAME}-fusionauth:v1
     build:
       context: ..
       dockerfile: self-host/init/Dockerfile
@@ -282,7 +288,7 @@ services:
   flagpig:
     <<: *defaults
     init: true
-    image: ${COMPOSE_PROJECT_NAME}-init
+    image: ${COMPOSE_PROJECT_NAME}-init:v1
     command: bun tooling/flagpig/src/main.ts
     environment:
       PORT: 8486
@@ -363,6 +369,7 @@ services:
   # Keeps documents in step between everyone editing them.
   sync-service:
     <<: *defaults
+    image: ${COMPOSE_PROJECT_NAME}-sync-service:v1
     build:
       context: ..
       dockerfile: docker/sync-service.Dockerfile
@@ -399,6 +406,7 @@ services:
   # Turns documents into other formats, and back.
   lexical-service:
     <<: *defaults
+    image: ${COMPOSE_PROJECT_NAME}-lexical-service:v1
     init: true
     build:
       context: ..

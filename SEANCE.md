@@ -24,8 +24,8 @@ Only the current milestone is work. The others are context.
 1. Establish the fork (done)
 2. Run it in Docker Desktop on Windows (done). How to start, stop and rebuild it is
    in [self-host/README.md](self-host/README.md)
-3. **Cut the app down to V1 scope** (current)
-4. Consolidate containers and services
+3. Cut the app down to V1 scope (done)
+4. **Consolidate containers and services** (current)
 5. Stabilize and brand Seance OS V1
 6. Deploy to Unraid
 7. Introduce agents as teammates
@@ -58,15 +58,15 @@ changing an uploaded Excel file itself (it opens, and a spreadsheet can be made 
 task statuses of your own besides Macro's seven, GIF search, uploading a whole folder at
 once, and webhooks (addresses through which another app adds rows to a database).
 
-Deferred means out of sight, not deleted. Three switches do it. Turning one back shows
-the feature again;
-[later.md](docs/seance/later.md#when-a-hidden-feature-comes-back) says what some of
-them need besides.
+The source for deferred features stays in the repository. The three switches below
+control the app. The [self-hosted stack](self-host/README.md#what-runs) builds only
+the services V1 uses. Before bringing a feature back, check its services and queues in
+[later.md](docs/seance/later.md#when-a-hidden-feature-comes-back).
 
 | Switch | What it does |
 | --- | --- |
 | `VITE_SEANCE_OFF` in [Dockerfile.web](self-host/images/Dockerfile.web) | Leaves features out of the app. Take a name out and rebuild. [seanceScope.ts](apps/web/src/lib/core/constant/seanceScope.ts) lists the names; new code asks it with `hasFeature` |
-| `SELF_HOSTED` in [services.env](self-host/services.env) | Services: no plan limits, no Macro support channel, no sample documents, new teams are private |
+| `SELF_HOSTED` in [services.env](self-host/services.env) | Private teams, no plan limits, support channel or sample documents. Document storage handles onboarding. Account cleanup and background work use only V1 services |
 | `FLAGPIG_OFF` in [docker-compose.yml](self-host/docker-compose.yml) | Macro's own switches. Needs no rebuild |
 
 Without them nothing is hidden. Macro's own tests run that way.
