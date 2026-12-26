@@ -1,8 +1,5 @@
 #![recursion_limit = "256"]
-mod api;
 mod config;
-mod domain;
-mod outbound;
 
 use std::sync::Arc;
 
@@ -43,19 +40,12 @@ async fn main() -> anyhow::Result<()> {
     );
     let authorization_state = MacroAuthorizationState::new(Arc::new(authorization_service));
 
-    let http_client = api::proxy::build_http_client().context("failed to build http client")?;
-
-    let state = api::context::ApiContext {
+    image_proxy_service::setup_and_serve(
         authorization_state,
-        environment: config.environment,
-        logo_service: domain::LogoService::new(outbound::FaviconProvider(
-            outbound::remote_image::build_http_client()
-                .context("failed to build favicon client")?,
-        )),
-        http_client,
-        jwt_validation_args: jwt_args,
-    };
-
-    api::setup_and_serve(state, config.port).await?;
+        config.environment,
+        jwt_args,
+        config.port,
+    )
+    .await?;
     Ok(())
 }

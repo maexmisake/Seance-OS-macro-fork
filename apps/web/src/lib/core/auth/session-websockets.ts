@@ -1,3 +1,4 @@
+import { SELF_HOSTED } from '@core/constant/seanceScope';
 import { useIsAuthenticated, useUserId } from '@core/context/user';
 import { fireAndForget } from '@core/util/fireAndForget';
 import { contentHash } from '@core/util/hash';
@@ -39,18 +40,20 @@ export function useSessionWebsockets() {
         activation.setAttr('outcome', 'activated');
         const stopGatewayTrace =
           connectionGatewaySessionTelemetry.activate(activation);
-        const stopStorageTrace = storageSessionTelemetry.activate(activation);
+        const stopStorageTrace = SELF_HOSTED
+          ? undefined
+          : storageSessionTelemetry.activate(activation);
         fireAndForget(
           finishActivationSpan(activation, id),
           'session-websockets'
         );
         ws.reconnect();
-        storageWS.reconnect();
+        if (!SELF_HOSTED) storageWS.reconnect();
         onCleanup(() => {
           stopGatewayTrace();
-          stopStorageTrace();
+          stopStorageTrace?.();
           ws.close();
-          storageWS.close();
+          if (!SELF_HOSTED) storageWS.close();
           // Never send a previous account's queued presence after another login.
           while (ws.buffer?.read() !== undefined) {}
         });

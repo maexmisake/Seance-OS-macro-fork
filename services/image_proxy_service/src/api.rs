@@ -24,7 +24,7 @@ fn mount_at_root_and_prefix(inner: Router) -> Router {
         .nest(GATEWAY_PATH_PREFIX, inner)
 }
 
-pub async fn setup_and_serve(state: ApiContext, port: usize) -> anyhow::Result<()> {
+pub(crate) async fn setup_and_serve(state: ApiContext, port: usize) -> anyhow::Result<()> {
     let env = state.environment;
 
     let listener = tokio::net::TcpListener::bind(format!("0.0.0.0:{}", port))
@@ -51,7 +51,7 @@ async fn serve(listener: tokio::net::TcpListener, state: ApiContext) -> anyhow::
     .context("error starting service")
 }
 
-fn app(state: ApiContext) -> Router {
+pub(crate) fn app(state: ApiContext) -> Router {
     let cors = macro_cors::cors_layer();
     let jwt_validation_args = state.jwt_validation_args.clone();
 

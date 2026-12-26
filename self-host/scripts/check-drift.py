@@ -17,11 +17,38 @@ HERE = ROOT / "self-host"
 LOCAL = ROOT / "tooling/xtask/crates/xtask_local/src/local"
 
 # Left out on purpose.
+DEFERRED = {
+    "agent_harness_service", "calendar_service", "code_execution_service",
+    "email_service", "event_stream_service", "pubsub_workers", "whatsapp_session_service",
+}
+SHARED = {
+    "connection_gateway_service": ("workspace", "connection_gateway"),
+    "contacts_service": ("workspace", "contacts_service"),
+    "document_upload_finalizer_local_worker": ("workspace", "document_upload_finalizer_handler"),
+    "notification_service": ("workspace", "notification_service"),
+    "static_file_service": ("workspace", "static_file_service"),
+    "image_proxy_service": ("web_fetch", "image_proxy_service"),
+    "unfurl_service": ("web_fetch", "unfurl_service"),
+}
 SKIPPED_ROUTES = {
     "/i": "sends usage tracking to outside companies",
     "/lexical": "the services ask lexical-service directly, and the app never does",
+    "/websocket": "the upload queue now handles Word files",
+    "/agent-harness": "agents",
+    "/ai-editing": "agents",
+    "/calendar": "calendar",
+    "/cognition": "only onboarding is served, by document storage",
+    "/email": "mailboxes",
+    "/mcp": "outside clients",
+    "/preview": "agent previews",
+    "/scheduled-action": "routines",
 }
 SKIPPED_SETTINGS = {
+    "PREVIEW_SSH_HOST_KEY": "no agent previews",
+    "TEAMMATES_OPERATOR_KEY": "no teammate runtime",
+    "PIPEDREAM_WEBHOOK_SECRET": "no connector webhooks",
+    "PIPEDREAM_WEBHOOK_URI": "no connector webhooks",
+    "EMAIL_SERVICE_CLOUDFRONT_SIGNER_PRIVATE_KEY": "no mailbox attachments",
     "RUST_MIN_STACK": "only unoptimized builds need it",
     "COMPUTERS_AGENT_EFFECTS": "there are no agent computers here",
     "OTEL_EXPORTER_OTLP_ENDPOINT": "no tracing here",
@@ -29,8 +56,12 @@ SKIPPED_SETTINGS = {
     "OVERRIDE_TELEMETRY_INTAKE_URL": "no tracing here",
     "SYNC_SERVICE_OTEL_EXPORTER_OTLP_ENDPOINT": "no tracing here",
 }
-# Added on purpose, as in Macro's cloud.
-OWN_QUEUES = {"notification-dlq": "takes a message that failed five times"}
+# Local additions, including the two dead-letter queues used in Macro's cloud.
+OWN_QUEUES = {
+    "notification-dlq": "takes a message that failed five times",
+    "contacts-dlq": "holds a contact update after an hour of retries",
+    "word-upload-queue": "slow imports must not block other uploads",
+}
 
 problems = []
 
@@ -59,6 +90,7 @@ queue_names = dict(found(r'pub (\w+) \{\s*local: "([^"]+)"',
                          read(ROOT / "crates/platform/events/macro_queues/src/lib.rs"), 20))
 constants = dict(found(r'const (\w+): &str = "([^"]+)"', resources, 10))
 compose = read(HERE / "docker-compose.yml")
+build = read(HERE / "images/Dockerfile.services")
 caddyfile = read(HERE / "Caddyfile")
 created = json.loads(read(HERE / "init/resources.json"))
 settings = dict(re.findall(r"^([A-Z0-9_]+)=(.*)$", read(HERE / "services.env"), re.M))
@@ -69,9 +101,16 @@ for service in found(r"RustService \{\n(.*?)\n    \},", inventory, 20):
     if "Mode::Local" not in re.search(r"modes: &\[(.*?)\]", service).group(1):
         continue
     binary = re.search(r'cargo_bin: "(\w+)"', service).group(1)
+    if binary in DEFERRED:
+        continue
+    if binary in SHARED:
+        binary, library = SHARED[binary]
+        launcher = read(ROOT / f"tooling/self_host/src/bin/{binary}.rs")
+        need(f"{library}::" in launcher, f"{binary} does not run {library}")
     need(f"/app/out/{binary}\n" in compose, f"docker-compose.yml does not run {binary}")
-    need(re.search(rf"\b{binary}\b", read(HERE / "images/Dockerfile.services")),
+    need(re.search(rf"\b{binary}\b", build),
          f"images/Dockerfile.services does not build {binary}")
+need("/cognition/onboarding" in caddyfile, "Caddyfile has no onboarding route")
 routes = found(r'path_prefix: Some\("([^"]+)"\)', inventory, 10)
 special = re.search(r"\.chain\(\[(.*?)\]\)", read(LOCAL / "proxy.rs"), re.S)
 routes += found(r'"(/[\w-]+)"', special.group(1) if special else "", 8)
@@ -82,7 +121,7 @@ for route in routes:
 # Queues, buckets, tables and keys: made by init/provision.py, and named in the
 # settings the way the services expect.
 expected = {"queues": set(OWN_QUEUES), "buckets": set(), "tables": set()}
-wanted = {}
+wanted = {"WORD_UPLOAD_QUEUE_URL": "http://localstack:4566/000000000000/word-upload-queue"}
 lists = resources[resources.index("pub const QUEUES"):]
 # Macro's list leaves out the OVERRIDE_ that this setting is only read with.
 lists = lists.replace('"STATIC_FILE_SERVICE_S3', '"OVERRIDE_STATIC_FILE_SERVICE_S3')
@@ -101,8 +140,14 @@ for kind, minimum in (("Bucket", 8), ("Table", 3)):
         expected[kind.lower() + "s"].add(name)
         wanted[key] = name
 for kind, names in expected.items():
-    need(names == set(created[kind]),
-         f"init/resources.json: {kind} differ: {sorted(names ^ set(created[kind]))}")
+    enabled = set(created[kind])
+    if kind == "queues":
+        deferred = set(created["deferred_queues"])
+        need(not enabled & deferred, "init/resources.json: queue both active and deferred")
+        need(set(OWN_QUEUES) <= enabled, "init/resources.json: missing self-hosted queue")
+        enabled |= deferred
+    need(names == enabled,
+         f"init/resources.json: {kind} differ: {sorted(names ^ enabled)}")
 aliases = {value for value in constants.values() if value.startswith("alias/")}
 made = {*created["kms"]["encrypt"], *created["kms"]["sign"]}
 need(aliases == made, f"init/resources.json: keys differ: {sorted(aliases ^ made)}")

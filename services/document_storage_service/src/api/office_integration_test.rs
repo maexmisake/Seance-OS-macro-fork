@@ -349,13 +349,69 @@ async fn s3_put_or_copy(
     (StatusCode::OK, [(ETAG, HeaderValue::from_static("\"ok\""))]).into_response()
 }
 
+#[tokio::test]
+#[cfg(not(feature = "local"))]
+async fn a_failed_bucket_does_not_prevent_the_other_purge_or_widen_its_scope() {
+    use s3_key::build_docx_staging_bucket_document_key;
+
+    let server = FakeS3Server::start().await;
+    let owner = Owner::from_principal_str(OWNER_ID).unwrap();
+    let other = Owner::from_principal_str("macro|other@example.com").unwrap();
+    let staged = build_docx_staging_bucket_document_key(&owner, "doc", 1);
+    let neighbor = build_docx_staging_bucket_document_key(&owner, "doc2", 1);
+    let unrelated = build_docx_staging_bucket_document_key(&other, "doc", 1);
+    for key in [&neighbor, &unrelated] {
+        server.put_raw(key, "application/octet-stream", vec![1]);
+    }
+    // The fake serves only TEST_BUCKET.
+    for (storage, staging) in [(TEST_BUCKET, "missing"), ("missing", TEST_BUCKET)] {
+        server.put_raw(&staged, "application/octet-stream", vec![1]);
+        let error = crate::service::s3::delete::delete_document(
+            &server.client(),
+            storage,
+            Some(staging),
+            &owner,
+            "doc",
+        )
+        .await
+        .unwrap_err();
+        assert_eq!(
+            error.to_string().contains("Word staging"),
+            staging == "missing"
+        );
+        assert!(server.get_raw(&staged).is_none());
+        assert!(server.get_raw(&neighbor).is_some());
+        assert!(server.get_raw(&unrelated).is_some());
+    }
+    let error = crate::service::s3::delete::delete_document(
+        &server.client(),
+        "missing-main",
+        Some("missing-stage"),
+        &owner,
+        "doc",
+    )
+    .await
+    .unwrap_err();
+    let diagnostic = format!("{error:#}");
+    assert!(diagnostic.contains("both Word staging and document storage"));
+    assert!(diagnostic.contains("NoSuchBucket"));
+    assert!(diagnostic.contains("missing-stage"));
+    assert!(diagnostic.contains("missing-main"));
+    assert!(!diagnostic.contains(OWNER_ID));
+}
+
 async fn s3_list(
     State(state): State<Arc<FakeS3State>>,
     Path(bucket): Path<String>,
     Query(params): Query<HashMap<String, String>>,
 ) -> impl IntoResponse {
     if bucket != TEST_BUCKET {
-        return StatusCode::NOT_FOUND.into_response();
+        return (
+            StatusCode::NOT_FOUND,
+            [("x-amz-request-id", bucket)],
+            format!("<Error><Code>NoSuchBucket</Code><Message>{OWNER_ID}</Message></Error>"),
+        )
+            .into_response();
     }
     let prefix = params.get("prefix").map(String::as_str).unwrap_or("");
     let matching: Vec<(String, usize)> = state
@@ -1406,6 +1462,7 @@ async fn full_office_runtime_lifecycle_over_real_postgres_fake_sync_and_fake_s3(
     crate::service::s3::delete::delete_document(
         &s3_client,
         TEST_BUCKET,
+        None,
         &owner,
         &xlsm_id.to_string(),
     )

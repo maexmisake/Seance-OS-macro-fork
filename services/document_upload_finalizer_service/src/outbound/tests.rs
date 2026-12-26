@@ -1,4 +1,60 @@
 use super::*;
+use aws_sdk_s3::config::{BehaviorVersion, Credentials, Region, retry::RetryConfig};
+use wiremock::{Mock, MockServer, ResponseTemplate, matchers::method};
+
+pub(super) fn s3_client(server: &MockServer) -> aws_sdk_s3::Client {
+    let config = aws_sdk_s3::config::Builder::new()
+        .behavior_version(BehaviorVersion::latest())
+        .region(Region::new("us-east-1"))
+        .credentials_provider(Credentials::new("test", "test", None, None, "test"))
+        .endpoint_url(server.uri())
+        .force_path_style(true)
+        .retry_config(RetryConfig::disabled())
+        .build();
+    aws_sdk_s3::Client::from_conf(config)
+}
+
+#[tokio::test]
+async fn markdown_errors_keep_the_s3_code_and_request_id_without_the_owner() {
+    let server = MockServer::start().await;
+    let key = "macro|user@example.com/note/42";
+    Mock::given(method("GET"))
+        .respond_with(
+            ResponseTemplate::new(403)
+                .insert_header("x-amz-request-id", "storage-request")
+                .set_body_raw(
+                    format!("<Error><Code>AccessDenied</Code><Message>{key}</Message></Error>"),
+                    "application/xml",
+                ),
+        )
+        .mount(&server)
+        .await;
+    let reader = S3DocumentObjectReader::new(s3_client(&server));
+    let error = reader.read_utf8_object("storage", key).await.unwrap_err();
+    // Plain `Display` is what a span's `err` field records.
+    let diagnostic = error.to_string();
+    assert!(diagnostic.contains("object note/42 in bucket storage"));
+    assert!(diagnostic.contains("AccessDenied"));
+    assert!(diagnostic.contains("storage-request"));
+    assert!(!diagnostic.contains("user@example.com"));
+}
+
+#[test]
+fn rejected_word_archives_keep_the_specific_reason_for_download() {
+    use documents_core::content::DocumentContentFailure::*;
+
+    let encrypted: Vec<u8> = "EncryptedPackage"
+        .encode_utf16()
+        .flat_map(u16::to_le_bytes)
+        .collect();
+    assert_eq!(word::unreadable(&encrypted), PasswordProtected);
+    assert_eq!(word::unreadable(b"PK\x03\x04word/document.xml"), Damaged);
+    assert_eq!(
+        word::unreadable(b"PK\x03\x04xl/workbook.xml"),
+        NotWordDocument
+    );
+    assert_eq!(word::unreadable(b"plain text"), NotWordDocument);
+}
 
 const OWNER: &str = "macro|owner@macro.com";
 const DOCUMENT_ID: &str = "01a0914f-1fde-7873-80ba-6eef315d3b50";

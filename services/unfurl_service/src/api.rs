@@ -14,9 +14,10 @@ mod proxy;
 pub(crate) mod swagger;
 mod unfurl;
 
-pub async fn setup_and_serve<F>(
+pub(crate) async fn setup_and_serve<F>(
     state: ApiContext,
     unfurl_state: UnfurlRouterState<UnfurlServiceImpl<F>>,
+    extra_routes: Router,
     port: usize,
 ) -> anyhow::Result<()>
 where
@@ -28,6 +29,7 @@ where
     let env = state.environment;
     let app = app_router(state, unfurl_state)
         .layer(cors)
+        .merge(extra_routes)
         .merge(SwaggerUi::new("/docs").url("/api-doc/openapi.json", swagger::ApiDoc::openapi()))
         .merge(
             SwaggerUi::new("/unfurl/docs")
@@ -44,9 +46,12 @@ where
         &port
     );
 
-    axum::serve(listener, app.into_make_service())
-        .await
-        .context("error starting service")
+    axum::serve(
+        listener,
+        app.into_make_service_with_connect_info::<std::net::SocketAddr>(),
+    )
+    .await
+    .context("error starting service")
 }
 
 fn api_router<F>(

@@ -130,3 +130,28 @@ describe('createWebSocketJob', () => {
     expect(send).not.toHaveBeenCalled();
   });
 });
+
+it('falls back immediately for PDF jobs without connecting a self-hosted socket', async () => {
+  vi.stubEnv('VITE_SEANCE_OFF', 'agents');
+  vi.stubGlobal('WebSocket', FakeWebSocket);
+  vi.resetModules();
+  server.attempts = 0;
+  try {
+    const { createWebSocketJob } = await import('./websocket');
+    window.dispatchEvent(new Event('online'));
+    document.dispatchEvent(new Event('visibilitychange'));
+    await expect(
+      createWebSocketJob({
+        data: {},
+        action: 'pdf_export',
+        processResult: async () => 'result',
+        handleSuccess: async (result: string) => result,
+      })
+    ).rejects.toThrow(/unavailable/);
+    expect(server.attempts).toBe(0);
+  } finally {
+    vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
+    vi.resetModules();
+  }
+});

@@ -8,6 +8,7 @@ import {
 } from '@core/component/UploadProgress/uploadProgress';
 import { blockAcceptedMimetypeToFileExtension } from '@core/constant/allBlocks';
 import { PaywallKey, usePaywallState } from '@core/constant/PaywallState';
+import { SELF_HOSTED } from '@core/constant/seanceScope';
 import {
   getUploadFileSize,
   nativeUploadChecksum,
@@ -225,7 +226,7 @@ async function uploadWithProgress(
   // Handle docx file upload
   let jobId: string | undefined;
   let docxProcessingPromise: Promise<boolean | undefined> | undefined;
-  if (fileTypeOrExtension === 'docx') {
+  if (fileTypeOrExtension === 'docx' && !SELF_HOSTED) {
     const [uploadJobPromise, processingPromise] = uploadDocx(
       storageWS.underlyingWebsocket
     );
@@ -299,7 +300,11 @@ async function uploadWithProgress(
   // Document upload finalization is owned by the backend S3 ObjectCreated
   // pipeline. The event finalizer marks object-storage documents uploaded and
   // initializes markdown documents in sync-service.
-  if (fileType !== 'docx') {
+  // In self-hosted builds there is no docx_upload websocket job, so docx
+  // uploads wait on document readiness here unless the caller opts out.
+  const shouldWaitForContentReady =
+    fileType !== 'docx' || (SELF_HOSTED && !options?.skipWaitForDocxProcessing);
+  if (shouldWaitForContentReady) {
     const readyLocation = await waitForDocumentContentReady({
       documentId,
       versionId: documentVersionId,
@@ -307,7 +312,10 @@ async function uploadWithProgress(
       console.warn('failed while waiting for document upload readiness', error);
       return undefined;
     });
-    if (readyLocation?.content.state !== 'ready') {
+    if (
+      readyLocation?.content.state !== 'ready' &&
+      readyLocation?.content.state !== 'failed'
+    ) {
       console.warn('document upload did not become ready before timeout', {
         documentId,
         fileType,

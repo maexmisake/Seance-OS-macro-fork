@@ -1,8 +1,7 @@
 # Found on the way, for later milestones
 
-Noticed while getting Seance to run on one computer (milestone 2) and cutting it down
-to V1 (milestone 3), December 2026. Nothing here stops you from using it. Delete an
-entry once it is done.
+Notes from bringing Seance to one computer, choosing the V1 workspace and
+consolidating the services in milestones 2–4. Delete an entry once it is done.
 
 ## Does not work here yet
 
@@ -43,6 +42,9 @@ Macro runs these in its cloud, and its own local setup leaves them out too.
 - A database's board leaves out records that have nothing in the column it is grouped
   by, such as one without a status. Macro means it that way. The table shows them all.
 - After "@", a project is offered twice: as itself and as its folder.
+- An open **All tasks** list in a second tab can miss a newly created task until
+  reload. The live update reached that tab on both milestone 3 and milestone 4.
+  A status change on a task already in the list showed up immediately.
 - Sound files have no player. They can only be downloaded.
 - A phone has a bell but no Home button in its bottom bar. There is room for one
   (`components/app/mobile/mobile-dock-views.ts`). On a spreadsheet, the title and that bar
@@ -61,6 +63,30 @@ Macro runs these in its cloud, and its own local setup leaves them out too.
   `/app/component/ui`.
 
 ## When a hidden feature comes back
+
+The [V1 deployment](../../self-host/README.md#what-runs) leaves the following
+programs in the source tree. They no longer run, build or answer browser requests
+in the default installation.
+
+| Feature | What to restore alongside the app switch |
+| --- | --- |
+| Email and calendar | `email-service`, `email-pubsub-workers`, `calendar-service`, their certificates, queues and workers |
+| Agents and AI editing | `agent-harness-service`, `ai-editing-worker` and any required storage. The old `agent-git` volume is untouched. Code execution needs a separate isolation review |
+| WhatsApp | `whatsapp-session-service` and its session storage |
+| External event subscriptions | `event-stream-service`, webhook delivery and the subscription sweeper. In-app updates already use Kafka, document storage and the connection gateway |
+
+For each, check the image build, Compose, Caddy, service addresses, certificates
+and the drift check. Move the relevant entries from `deferred_queues` to `queues`
+in [resources.json](../../self-host/init/resources.json). Existing queues keep
+their contents subject to normal retention. Check `spawn_full_stack_worker` and
+the `self_hosted()` guards in the service entry points before restarting producers.
+
+**Before enabling mail, agents or routines**, restore cleanup through their
+owning services on both account deletion and signup recovery. Only then relax
+`check_deferred_data` in [provision.py](../../self-host/init/provision.py).
+The old services leave records that do not all disappear with a user profile.
+Document storage now serves `/cognition/onboarding` through the same router and
+tables as the harness. Keep one owner for those routes.
 
 - **Sharing or teams:** new tasks and projects are visible to the whole team unless
   you say otherwise, new tags are personal, and the switches for both are hidden. Pick
@@ -100,9 +126,9 @@ Macro runs these in its cloud, and its own local setup leaves them out too.
   hides some of its errors.
 - **Agents and invitations:** whoever signs up with an address ending in `@macro.com`
   counts as Macro's staff and may do more (`is_macro_staff`).
-- **Agents that run code:** `code-execution-service` shares a network with `web`, and
-  behind that are the stored files and the mailbox, where nobody signs in. Look first at
-  what its sandbox can reach.
+- **Agents that run code:** the old privileged `code-execution-service` could reach
+  the web proxy and through it the mailbox and files. Keep that service off until it
+  can run without that access.
 - **Slides:** take `enable-slides` out of `FLAGPIG_OFF` as well.
 - **Task statuses of your own** (Settings → Tasks): Macro is still building them. Once one
   status was added or changed, tasks went missing from the board, the Gantt view had an
@@ -126,53 +152,79 @@ Macro runs these in its cloud, and its own local setup leaves them out too.
   through another company also needs `fusionauth` on the network `services` again
   (`docker-compose.yml`).
 
-## Milestone 4: fewer containers
+## Deployment limits after milestone 4
 
-- These only serve hidden features: `calendar-service`, `email-service`,
-  `email-pubsub-workers`, `whatsapp-session-service`, `code-execution-service` and
-  `ai-editing-worker`. Together they use about 1.3 of the 6.6 GB of memory. Tried on a
-  fresh installation with all six stopped: signing up, every page and kind of item,
-  uploads, search inside files and passwords still worked, and no other service asked
-  for them. The one exception is the next point. Not tried: starting without them,
-  though nothing lists them in `depends_on`. Their addresses in the `Caddyfile` can go
-  too.
-- Deleting an account (Settings, Account) also asks `email-service` and
-  `agent-harness-service`. Without one of them it stops halfway: the sign-in is gone,
-  the rest stays, and nothing tries again. Take those steps out first
-  (`delete_user_data` in `services/authentication_service/src/service/user/delete_user.rs`).
-  If it did happen: start both, sign up again with the same address and delete once
-  more. That finishes it.
-- `event-stream-service` is probably one more: it tells webhooks, MCP and other programs
-  what happens. With it stopped, every page and making every kind of item still worked.
-- `code-execution-service` runs code written by AI and is the only container with
-  full rights over the machine Docker runs on. Start with it.
-- `agent-harness-service` looks like one of them but is not: it also remembers who has
-  finished signing up. Without it, everybody is asked to set up a workspace again. Move
-  that first (`crates/accounts/onboarding`).
-- `websocket-service` has a real job now: it opens uploaded Word files. The upload
-  finalizer or the storage service could do it, and the container could go.
-- `sync-service` must stay. Every document is stored through it.
-- `sync-service` and `ai-editing-worker` are made for Cloudflare. Here they run in
-  its developer tool, `wrangler dev`.
-- LocalStack stands in for Amazon's storage, queues and keys. Its free edition
-  stopped at version 4.14.0, so it gets no more fixes.
-- About 100 MB of Macro's tutorial videos are still in the web image, and nothing
-  plays them.
+V1 runs [18 containers and two setup jobs](../../self-host/README.md#what-runs).
+The main remaining savings need changes to how data is stored or how services
+prove their identity. No stored files, volumes or keys need moving for this update.
+
+- **Documents.** `sync-service` stores edits and version history in the worker's
+  local storage. A lighter runner than `wrangler dev` must reopen the same rooms,
+  D1 database and snapshots. Test it against an offline copy first. Lexical converts
+  content with Bun and JavaScript libraries that the worker does not provide.
+- **Identity.** Combining the two PostgreSQL servers would require a tested
+  migration from PostgreSQL 16 to 18 and separate database owners. The sign-in
+  server currently gets administrator rights on its own database server. It
+  must never get those rights over the workspace. The local mailbox still
+  delivers the codes used to sign in.
+- **Live changes and search.** Kafka feeds the app's lists, notifications and
+  search. Redis keeps short-lived state and delivers live changes. Plain Redis
+  7.4.7 could not open the existing Redis Stack file because it contains module
+  records. Keep the modules until there is a tested migration. Search still
+  needs its own index and ICU analysis. Its file reader uses native PDF code,
+  so a crash there stays separate from saving documents. The standalone
+  upload worker can run without a document storage key. It warns when it
+  cannot announce a file to search. The installer supplies that key.
+- **Files and passwords.** LocalStack provides S3, SQS, DynamoDB and KMS.
+  Replacing the frozen 4.14 release means preserving object keys and URLs,
+  pending jobs, metadata and the signing key trusted by OpenBao. The vault
+  keeps password data separately. Replacing one emulator with four servers
+  would add upkeep.
+- **Shared processes.** `workspace` has one runtime and separate listeners.
+  Sharing database pools too would need a common limit that leaves enough
+  connections for live updates during uploads. The process watches the upload
+  and contacts workers. Other queue consumers lack individual health checks.
+  A failed listener or supervised worker restarts the whole group.
+  The three services using different RPC identities stay apart. `web-fetch`
+  has outside network access and a smaller set of credentials. The feature
+  switchboard keeps its own writable settings away from the proxy and the
+  services handling documents.
+- **Word imports.** A temporary error leaves the original in staging. Retries
+  slow to one every four minutes. If the message expires, [running setup
+  again](../../self-host/README.md#if-something-is-wrong) requeues staged files.
+  Moving a pending upload to Trash preserves the original. After restore,
+  the next retry can take up to four minutes. If the queue message expired
+  while the file was in Trash, opening it starts the import from the original.
+  A file too large for the editor stays pending in the database, as before.
+  The editor explains the limit and offers the original for download. The
+  upload indicator can stay visible for another 15 seconds. The old job
+  socket's cloud-only PDF operations remain unavailable.
+- **Permanent deletion.** Both the stored files and any remaining Word
+  uploads must be removed before the queue can discard a deletion. If one
+  bucket fails, the worker still tries the other. A prolonged storage outage
+  can outlast queue retention. Check for leftover files after such an outage.
+- **Account cleanup.** If someone reuses a deleted address immediately, the
+  old cleanup job can see the new profile and refuse to delete its contact
+  lists. After 120 failed deliveries
+  (about an hour), `contacts-dlq` holds failed updates, including ones caught
+  in a prolonged outage. Check the cause before replaying any of them. Never
+  replay a deletion against a new account.
 
 ## Milestones 5 and 6: stabilize, then Unraid
 
 - "Macro" is still in the tab title, the sign-in page, the "/" menu, themes and
   messages.
-- There is no backup or restore.
-- Every Macro service except `code-execution-service` can read all private values,
-  including the key that signs the services' certificates. One that was broken into
-  could pose as any other. Give each service only what it needs.
+- There is no built-in backup or restore. Keep a [manual offline copy](../../self-host/README.md#your-data)
+  outside Docker Desktop to survive a reset or disk failure.
+- `web-fetch` receives only the keys it needs. Other services still mount the
+  shared secrets volume, including the key that signs the services' certificates.
+  Give each service only what it needs.
 - The browser still asks other companies for a few things: Google for the fonts of an
   uploaded PowerPoint, Figma or Illustrator file, Loom or Supercut for their player
   when you rest on a link to one, and the sites you link to or keep passwords for.
 - Most services can reach the internet but don't need to. The network `data` has no
-  way out: `web`, `unfurl-service` and `image-proxy-service` need one, the rest could
-  stay in.
+  way out. Keep network access for `web` and `web-fetch` and check the rest
+  before taking it away.
 - The mailbox (`axllent/mailpit:v1.20`) is from 2024 and has known holes. The front door
   keeps other websites away from them, but take a newer version.
 - A website that knows your email address can use up the 100 sign-in tries of a day, and

@@ -27,8 +27,8 @@ fn decode_s3_event_key(key: &str) -> String {
     let form_encoded = key.replace('+', " ");
     urlencoding::decode(&form_encoded)
         .map(|decoded| decoded.into_owned())
-        .unwrap_or_else(|error| {
-            tracing::warn!(%key, error=?error, "failed to URL-decode S3 event key; using raw key");
+        .unwrap_or_else(|_| {
+            tracing::warn!("failed to URL-decode S3 event key; using raw key");
             key.to_string()
         })
 }

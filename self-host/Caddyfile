@@ -81,42 +81,24 @@ http://localhost, http://127.0.0.1 {
 		reverse_proxy authentication-service:8080
 	}
 	handle_path /contacts/* {
-		reverse_proxy contacts-service:8080
+		reverse_proxy workspace:8082
 	}
 	handle_path /dss/* {
 		reverse_proxy document-storage-service:8080
 	}
-	# These two keep their path: the event service answers under /dss itself.
-	handle /dss/events/* {
-		reverse_proxy event-stream-service:8080
-	}
-	handle /dss/webhook/events/stream {
-		reverse_proxy event-stream-service:8080
-	}
-	handle_path /email/* {
-		reverse_proxy email-service:8080
-	}
-	handle_path /calendar/* {
-		reverse_proxy calendar-service:8080
+	@onboarding path /cognition/onboarding /cognition/onboarding/*
+	handle @onboarding {
+		uri strip_prefix /cognition
+		reverse_proxy document-storage-service:8080
 	}
 	handle_path /notification/* {
-		reverse_proxy notification-service:8080
+		reverse_proxy workspace:8081
 	}
 	handle_path /unfurl/* {
-		reverse_proxy unfurl-service:8080
+		reverse_proxy web-fetch:8080
 	}
-	handle_path /image-proxy/* {
-		reverse_proxy image-proxy-service:8080
-	}
-	handle_path /agent-harness/* {
-		reverse_proxy agent-harness-service:8080
-	}
-	@harness path /preview /preview/* /scheduled-action /scheduled-action/* /cognition /cognition/* /mcp /mcp/*
-	handle @harness {
-		reverse_proxy agent-harness-service:8080
-	}
-	handle_path /ai-editing/* {
-		reverse_proxy ai-editing-worker:8933
+	handle /image-proxy/* {
+		reverse_proxy web-fetch:8080
 	}
 
 	# WebSockets. The app connects without a trailing slash, which
@@ -124,12 +106,7 @@ http://localhost, http://127.0.0.1 {
 	@connection_gateway path /connection-gateway /connection-gateway/*
 	handle @connection_gateway {
 		uri strip_prefix /connection-gateway
-		reverse_proxy connection-gateway:8080
-	}
-	@websocket path /websocket /websocket/*
-	handle @websocket {
-		uri strip_prefix /websocket
-		reverse_proxy websocket-service:6969
+		reverse_proxy workspace:8080
 	}
 	@sync path /sync /sync/*
 	handle @sync {
@@ -155,7 +132,7 @@ http://localhost, http://127.0.0.1 {
 	handle_path /static-file/* {
 		route {
 			@service path /api/* /internal/*
-			reverse_proxy @service static-file-service:8080
+			reverse_proxy @service workspace:8083
 			rewrite * /static-file-storage{uri}
 			reverse_proxy localstack:4566
 		}

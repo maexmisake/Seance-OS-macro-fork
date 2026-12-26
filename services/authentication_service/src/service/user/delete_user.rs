@@ -81,6 +81,7 @@ pub async fn delete_user_data(
     gateway: &impl UserDeletionGateway,
     account: &Uuid,
     users: &[MacroUserIdStr<'static>],
+    self_hosted: bool,
 ) -> Result<(), Report> {
     // Two stored profiles whose ids differ only in case share one canonical
     // id, and deleting it removes both rows, so each canonical id runs once.
@@ -89,12 +90,15 @@ pub async fn delete_user_data(
         if !deleted.insert(user.as_ref()) {
             continue;
         }
-        gateway.delete_scheduled_actions(user).await?;
-        tracing::info!(profile, "deleted scheduled actions");
-        gateway.delete_agent_sessions(user).await?;
-        tracing::info!(profile, "deleted agent sessions");
-        gateway.delete_agent_mailbox(user).await?;
-        tracing::info!("deleted agent mailbox");
+        // The self-hosted installer checks that no agent or mail data needs these services.
+        if !self_hosted {
+            gateway.delete_scheduled_actions(user).await?;
+            tracing::info!(profile, "deleted scheduled actions");
+            gateway.delete_agent_sessions(user).await?;
+            tracing::info!(profile, "deleted agent sessions");
+            gateway.delete_agent_mailbox(user).await?;
+            tracing::info!("deleted agent mailbox");
+        }
         gateway.leave_teams(user).await?;
         tracing::info!(profile, "left and cleaned up teams");
         gateway.delete_items(user).await?;

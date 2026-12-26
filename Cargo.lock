@@ -10522,6 +10522,9 @@ dependencies = [
  "office_runtime_core",
  "office_runtime_inbound",
  "office_runtime_outbound",
+ "onboarding_core",
+ "onboarding_inbound",
+ "onboarding_outbound",
  "opc_core",
  "opensearch_client",
  "opentelemetry",
@@ -10783,6 +10786,7 @@ dependencies = [
  "lambda_runtime",
  "lexical_client",
  "macro_aws_config",
+ "macro_db_migrator",
  "macro_entrypoint",
  "macro_env_var",
  "macro_queues",
@@ -10800,6 +10804,7 @@ dependencies = [
  "tokio",
  "tracing",
  "urlencoding",
+ "wiremock",
  "workspace-hack",
 ]
 
@@ -26666,6 +26671,24 @@ name = "self_cell"
 version = "1.3.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "2ab42ca02749e120097e328d91d415325bdf43b1c72c4c8badf37375fe40a813"
+
+[[package]]
+name = "self_host"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "axum",
+ "connection_gateway",
+ "contacts_service",
+ "document_upload_finalizer_handler",
+ "image_proxy_service",
+ "macro_entrypoint",
+ "notification_service",
+ "static_file_service",
+ "tokio",
+ "unfurl_service",
+ "workspace-hack",
+]
 
 [[package]]
 name = "semver"

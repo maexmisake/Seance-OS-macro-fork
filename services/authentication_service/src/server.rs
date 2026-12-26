@@ -890,26 +890,31 @@ async fn run_server() -> anyhow::Result<()> {
     ));
     // Reminds people of team invites they have not answered. Replicas claim
     // disjoint invites, so every replica sweeps.
+    let self_hosted = macro_env::self_hosted();
     let invite_reminders_stop = CancellationToken::new();
     let invite_reminders = TaskTracker::new();
-    invite_reminders.spawn(
-        teams_inbound::invite_reminder_worker::run_invite_reminder_sweep(
-            teams_service.clone(),
-            teams_inbound::invite_reminder_worker::INVITE_REMINDER_SWEEP_INITIAL_DELAY,
-            teams_inbound::invite_reminder_worker::INVITE_REMINDER_SWEEP_INTERVAL,
-            invite_reminders_stop.clone().cancelled_owned(),
-        ),
-    );
+    if !self_hosted {
+        invite_reminders.spawn(
+            teams_inbound::invite_reminder_worker::run_invite_reminder_sweep(
+                teams_service.clone(),
+                teams_inbound::invite_reminder_worker::INVITE_REMINDER_SWEEP_INITIAL_DELAY,
+                teams_inbound::invite_reminder_worker::INVITE_REMINDER_SWEEP_INTERVAL,
+                invite_reminders_stop.clone().cancelled_owned(),
+            ),
+        );
+    }
     invite_reminders.close();
     // Turns into computers the reservations whose purchase request stopped
     // before converting them. Conversion is idempotent, so every replica
     // runs it.
     let computer_workers_stop = CancellationToken::new();
     let computer_workers = TaskTracker::new();
-    computer_workers.spawn(run_computer_reservation_confirm(
-        computer_service.clone(),
-        computer_workers_stop.clone(),
-    ));
+    if !self_hosted {
+        computer_workers.spawn(run_computer_reservation_confirm(
+            computer_service.clone(),
+            computer_workers_stop.clone(),
+        ));
+    }
     // Takes back the agent teammate of a computer released after failing its
     // first start; only where a Firecracker fleet runs.
     if config.computer_agent_effects()? {
@@ -965,19 +970,19 @@ async fn run_server() -> anyhow::Result<()> {
     ));
     let stripe_inbox_stop = CancellationToken::new();
     let stripe_inbox_tasks = TaskTracker::new();
-    let stripe_inbox_wake = Arc::new(tokio::sync::Notify::new());
-    stripe_inbox_tasks.spawn(stripe_inbox_outbound::pg_wake::listen(
-        db.clone(),
-        stripe_inbox_wake.clone(),
-        stripe_inbox_stop.clone(),
-    ));
-    stripe_inbox_tasks.spawn(stripe_inbox_inbound::worker::run_inbox_worker(
-        stripe_inbox.clone(),
-        stripe_inbox_wake,
-        stripe_inbox_stop.clone(),
-    ));
-    // Nobody pays in a self-hosted installation, so Stripe has nothing to compare.
-    if !macro_env::self_hosted() {
+    // A self-hosted installation has no billing events to process or audit.
+    if !self_hosted {
+        let stripe_inbox_wake = Arc::new(tokio::sync::Notify::new());
+        stripe_inbox_tasks.spawn(stripe_inbox_outbound::pg_wake::listen(
+            db.clone(),
+            stripe_inbox_wake.clone(),
+            stripe_inbox_stop.clone(),
+        ));
+        stripe_inbox_tasks.spawn(stripe_inbox_inbound::worker::run_inbox_worker(
+            stripe_inbox.clone(),
+            stripe_inbox_wake,
+            stripe_inbox_stop.clone(),
+        ));
         stripe_inbox_tasks.spawn(stripe_inbox_inbound::worker::run_audit(
             stripe_audit,
             stripe_inbox_inbound::worker::AUDIT_CHECK_INTERVAL,

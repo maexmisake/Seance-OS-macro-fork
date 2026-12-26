@@ -12,20 +12,25 @@ from pathlib import Path
 import subprocess
 import sys
 import textwrap
+from urllib.parse import quote_plus
 from uuid import UUID
 
 import boto3
 from botocore.config import Config
 from confluent_kafka.admin import AdminClient, NewTopic
 import psycopg2
+from psycopg2 import sql
 
 APP = Path("/app")
 sys.path.insert(0, str(APP / "infra/local/openbao"))
 from bootstrap import LocalOpenBao, bootstrap_root, provision_team  # noqa: E402
 
 RESOURCES = json.loads((APP / "resources.json").read_text())
+WORD_BUCKET = "docx-upload"
+WORD_QUEUE = "word-upload-queue"
 UPLOAD_QUEUES = {
     "doc-storage": "document-upload-finalizer-queue",
+    WORD_BUCKET: WORD_QUEUE,
     "static-file-storage": "static-file-s3-event-notification-queue",
 }
 
@@ -41,6 +46,21 @@ def migrate_database():
         check=True,
         stdout=subprocess.DEVNULL,
     )
+
+
+def check_deferred_data():
+    """Refuse an incompatible upgrade before even running migrations."""
+    with psycopg2.connect(os.environ["DATABASE_URL"]) as database, database.cursor() as cursor:
+        cursor.execute("SET LOCAL statement_timeout = '5s'")
+        for table in ("agent_session", "scheduled_action", "agent_mailboxes", "email_links"):
+            # A fresh or interrupted installation may only have some of these tables.
+            cursor.execute("SELECT to_regclass(%s)", (table,))
+            if cursor.fetchone()[0] is None:
+                continue
+            cursor.execute(sql.SQL("SELECT EXISTS (SELECT FROM {})").format(sql.Identifier(table)))
+            if cursor.fetchone()[0]:
+                sys.exit("This installation has agent, routine or mailbox data. "
+                         "Keep the volumes and restart the previous version. See self-host/README.md.")
 
 
 def create_buckets(s3):
@@ -60,6 +80,7 @@ def create_buckets(s3):
 
 def create_queues(sqs):
     urls = {}
+    # Leave queues for deferred services alone, including any messages already stored.
     for name in RESOURCES["queues"]:
         fifo = {"FifoQueue": "true"} if name.endswith(".fifo") else {}
         try:
@@ -99,6 +120,16 @@ def announce_uploads(s3, sqs, queue_urls):
             # Or it sends a test message, which the services log as an error.
             SkipDestinationValidation=True,
         )
+
+    # Uploads interrupted before the upgrade have no queue event. The worker
+    # checks ownership and readiness again, so redelivery is harmless.
+    for page in s3.get_paginator("list_objects_v2").paginate(Bucket=WORD_BUCKET):
+        for item in page.get("Contents", []):
+            event = {
+                "eventName": "ObjectCreated:Put",
+                "s3": {"bucket": {"name": WORD_BUCKET}, "object": {"key": quote_plus(item["Key"])}},
+            }
+            sqs.send_message(QueueUrl=queue_urls[WORD_QUEUE], MessageBody=json.dumps({"Records": [event]}))
 
 
 def create_tables(dynamodb):
@@ -198,6 +229,7 @@ def main():
         create_encryption_keys(kms)
 
     for name, step in (
+        ("account cleanup check", check_deferred_data),
         ("database", migrate_database),
         ("file storage, queues and keys", storage),
         ("event topics", create_topics),

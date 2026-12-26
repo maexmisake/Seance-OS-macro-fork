@@ -1,5 +1,6 @@
 use documents_core::ports::markdown::MarkdownInitializationPort;
 use s3_key::{DocumentKey, UpgradedOfficeFormat};
+use sha2::{Digest, Sha256};
 use shared_types::document::FileType;
 use {
     documents_core::legacy_office_upgrade::LegacyOfficeUpgradeRepoPort,
@@ -20,6 +21,40 @@ pub struct ObjectCreated {
     pub bucket: String,
     /// S3 object key.
     pub key: String,
+}
+
+/// The first segment of an upload key can be an email address.
+pub(crate) fn upload_path(key: &str) -> &str {
+    key.split_once('/')
+        .map(|(_, path)| path)
+        .filter(|path| {
+            path.contains('/')
+                && path
+                    .bytes()
+                    .all(|c| c.is_ascii_alphanumeric() || matches!(c, b'-' | b'_' | b'.' | b'/'))
+        })
+        .unwrap_or("<unknown>")
+}
+
+// Raw parse errors can quote the owner or file name. Correlate by digest instead.
+fn unparseable_key_diagnostic(key: &str, error: &anyhow::Error) -> (&'static str, String) {
+    let reason = if error.is::<std::num::ParseIntError>() {
+        "invalid numeric document version"
+    } else {
+        match key.split_once('/') {
+            Some((s3_key::OFFICE_ASSETS_PREFIX, _)) => "invalid Office asset key",
+            Some((s3_key::TEMP_FILE_PREFIX, _)) => "invalid temporary export key",
+            _ => "unexpected storage key format",
+        }
+    };
+    let mut digest = format!("{:x}", Sha256::digest(key.as_bytes()));
+    digest.truncate(16);
+    (reason, digest)
+}
+
+pub(crate) enum UploadOutcome {
+    Finished,
+    AwaitingRestore,
 }
 
 /// Application use case for finalizing document uploads from object-created events.
@@ -55,7 +90,7 @@ where
     U: LegacyOfficeUpgradeStoragePort,
 {
     /// Handle one object-created event.
-    #[tracing::instrument(skip(self, markdown_initializer), err)]
+    #[tracing::instrument(skip_all, fields(object = tracing::field::Empty), err)]
     pub async fn handle_object_created<M>(
         &self,
         event: ObjectCreated,
@@ -67,10 +102,17 @@ where
         let document_key = match DocumentKey::from_s3_key(&event.key) {
             Ok(document_key) => document_key,
             Err(error) => {
-                tracing::warn!(key=%event.key, error=?error, "skipping unparseable document storage key");
+                let (reason, key_sha256) = unparseable_key_diagnostic(&event.key, &error);
+                tracing::warn!(
+                    bucket = %event.bucket,
+                    reason,
+                    %key_sha256,
+                    "skipping unparseable document storage key"
+                );
                 return Ok(());
             }
         };
+        tracing::Span::current().record("object", upload_path(&event.key));
 
         let is_finalizable_key = matches!(
             document_key,
@@ -79,20 +121,17 @@ where
                 | DocumentKey::UpgradedOffice { .. }
         );
         if !is_finalizable_key {
-            tracing::trace!(key=%event.key, ?document_key, "skipping non-finalizable document storage key");
+            tracing::trace!("skipping non-finalizable document storage key");
             return Ok(());
         }
 
         let document_id = document_key.document_id().ok_or_else(|| {
-            anyhow::anyhow!(
-                "finalizable document key did not include a document id: {}",
-                event.key
-            )
+            anyhow::anyhow!("finalizable document key did not include a document id")
         })?;
 
         let Some(document_context) = self.document_port.get_basic_document(document_id).await?
         else {
-            tracing::warn!(%document_id, key=%event.key, "document storage object exists but document metadata does not");
+            tracing::warn!(%document_id, "document storage object exists but document metadata does not");
             return Ok(());
         };
 
@@ -143,7 +182,7 @@ where
 
         match result {
             Ok(()) => {
-                tracing::info!(%document_id, key=%event.key, "finalized document upload");
+                tracing::info!(%document_id, "finalized document upload");
                 Ok(())
             }
             Err(error) => Err(anyhow::anyhow!(error)),

@@ -329,6 +329,9 @@ macro_event_broker_core = {workspace = true, default-features = false}
 macro_event_broker_outbound = {workspace = true,  default-features = true}
 integration_catalog = { workspace = true }
 integrations_core = { workspace = true }
+onboarding_core = { workspace = true, default-features = false }
+onboarding_inbound = { workspace = true, default-features = false }
+onboarding_outbound = { workspace = true, default-features = false }
 notification_core = {workspace = true, default-features = false}
 notification_inbox_core = {workspace = true, default-features = false}
 notification_inbox_outbound = {workspace = true, default-features = false}

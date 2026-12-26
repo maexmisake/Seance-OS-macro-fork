@@ -1,10 +1,20 @@
 use aws_sdk_s3 as s3;
 use model_owner::Owner;
 use s3::types::{Delete, ObjectIdentifier};
+use s3::{error::ProvideErrorMetadata, operation::RequestId};
 use s3_key::build_cloud_storage_bucket_document_prefix;
 use tracing::instrument;
 
-#[instrument(skip(client))]
+// S3 response bodies and object keys can contain the owner's email address.
+fn purge_error(error: impl ProvideErrorMetadata + RequestId + std::fmt::Display) -> anyhow::Error {
+    anyhow::anyhow!(
+        "{error} (S3 {}, request {})",
+        error.code().unwrap_or("unknown"),
+        error.request_id().unwrap_or("unknown")
+    )
+}
+
+#[instrument(skip(client, objects))]
 pub(in crate::service::s3) async fn delete_objects(
     client: &s3::Client,
     bucket: &str,
@@ -34,24 +44,14 @@ pub(in crate::service::s3) async fn delete_objects(
         .bucket(bucket)
         .delete(delete)
         .send()
-        .await?;
-    if !output.errors().is_empty() {
-        let details: Vec<String> = output
-            .errors()
-            .iter()
-            .map(|e| {
-                format!(
-                    "{}: {} ({})",
-                    e.key().unwrap_or("<unknown>"),
-                    e.code().unwrap_or("<unknown>"),
-                    e.message().unwrap_or("")
-                )
-            })
-            .collect();
+        .await
+        .map_err(purge_error)?;
+    if let Some(first) = output.errors().first() {
         anyhow::bail!(
-            "s3 delete_objects reported {} partial failure(s): {}",
-            details.len(),
-            details.join(", ")
+            "S3 could not delete {} objects (first error {}, request {})",
+            output.errors().len(),
+            first.code().unwrap_or("unknown"),
+            output.request_id().unwrap_or("unknown")
         );
     }
 
@@ -59,10 +59,11 @@ pub(in crate::service::s3) async fn delete_objects(
 }
 
 /// Deletes all document instances stored under an owner's document
-#[instrument(skip(client))]
+#[instrument(skip(client, owner))]
 pub(crate) async fn delete_document(
     client: &s3::Client,
     bucket: &str,
+    word_staging: Option<&str>,
     owner: &Owner,
     document_id: &str,
 ) -> anyhow::Result<()> {
@@ -70,27 +71,30 @@ pub(crate) async fn delete_document(
         return Ok(());
     }
 
-    let mut to_delete: Vec<String> = Vec::new();
-
-    let prefix = build_cloud_storage_bucket_document_prefix(owner, document_id);
-    let resp = client
-        .list_objects_v2()
-        .bucket(bucket)
-        .prefix(prefix)
-        .send()
-        .await?;
-
-    for object in resp.contents() {
-        if let Some(key) = object.key() {
-            to_delete.push(key.to_string());
-        }
+    let prefix = format!(
+        "{}/",
+        build_cloud_storage_bucket_document_prefix(owner, document_id)
+    );
+    // Remove the source first, but a staging outage must not prevent the main purge.
+    let staged = match word_staging {
+        Some(staging) => delete_prefix_objects(client, staging, &prefix).await,
+        None => Ok(()),
+    };
+    let stored = async {
+        delete_prefix_objects(client, bucket, &prefix).await?;
+        delete_artifact_files(client, bucket, document_id).await?;
+        delete_office_asset_files(client, bucket, document_id).await
     }
+    .await;
 
-    if !to_delete.is_empty() {
-        delete_objects(client, bucket, to_delete).await?;
+    // Acknowledging a partial purge would strand private files in staging.
+    match (staged, stored) {
+        (Err(stage), Err(main)) => Err(main.context(format!(
+            "could not purge both Word staging and document storage (staging: {stage})"
+        ))),
+        (Err(stage), Ok(())) => Err(stage.context("could not purge Word staging")),
+        (Ok(()), stored) => stored,
     }
-    delete_artifact_files(client, bucket, document_id).await?;
-    delete_office_asset_files(client, bucket, document_id).await
 }
 
 /// Delete an artifact's version files, kept once per artifact under their
@@ -118,7 +122,7 @@ async fn delete_office_asset_files(
     delete_prefix_objects(client, bucket, &prefix).await
 }
 
-#[instrument(skip(client))]
+#[instrument(skip(client, prefix))]
 async fn delete_prefix_objects(
     client: &s3::Client,
     bucket: &str,
@@ -132,7 +136,8 @@ async fn delete_prefix_objects(
             .prefix(prefix)
             .set_continuation_token(continuation.take())
             .send()
-            .await?;
+            .await
+            .map_err(purge_error)?;
         let keys: Vec<String> = page
             .contents()
             .iter()

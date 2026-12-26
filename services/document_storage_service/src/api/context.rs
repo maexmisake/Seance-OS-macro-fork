@@ -1106,6 +1106,15 @@ pub(crate) type DssGithubPullRequestImagesState = GithubPullRequestImagesRouterS
     AuthorizationService,
 >;
 
+/// Onboarding, served here only on self-hosted installations.
+pub(crate) type DssOnboardingState = onboarding_inbound::axum_router::OnboardingRouterState<
+    onboarding_core::service::OnboardingServiceImpl<
+        onboarding_outbound::pg_onboarding_repo::PgOnboardingRepo,
+        integrations_core::mcp_runtime::Connectors,
+    >,
+    AuthorizationService,
+>;
+
 /// Type alias for the github sync service.
 pub(crate) type GithubSyncServiceType = GithubSyncServiceImpl<
     DocumentService,
@@ -1188,6 +1197,8 @@ pub(crate) struct ApiContext {
     pub agent_approvals_state:
         agent_approvals_inbound::router::ApprovalRouterState<AuthorizationService>,
     pub dictation_state: DssDictationState,
+    /// `None` in the cloud, where the agent harness serves these routes.
+    pub onboarding_state: Option<DssOnboardingState>,
     pub db: PgPool,
     pub readonly_db: ReadOnlyPool,
     pub redis_client: Arc<Redis>,

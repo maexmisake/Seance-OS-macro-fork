@@ -19,7 +19,7 @@ FROM oven/bun:1.3.5 AS bun
 FROM debian:trixie-slim
 RUN apt-get update \
   && apt-get install -y --no-install-recommends \
-    ca-certificates openssl openssh-client \
+    ca-certificates openssl \
     python3-boto3 python3-confluent-kafka python3-psycopg2 \
   && rm -rf /var/lib/apt/lists/*
 COPY --from=bun /usr/local/bin/bun /usr/local/bin/bun

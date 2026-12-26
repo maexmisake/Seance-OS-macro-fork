@@ -15,7 +15,6 @@
 !vendor
 !tooling
 !packages
-!docker/code_execution_service
 !self-host/images/start-service.sh
 !apps/web/patches
 !static_assets

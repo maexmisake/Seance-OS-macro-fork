@@ -178,6 +178,7 @@ impl S3Client {
         delete::delete_document(
             &self.inner,
             &self.document_storage_bucket,
+            macro_env::self_hosted().then_some(self.docx_upload_bucket.as_str()),
             owner,
             document_id,
         )

@@ -1,6 +1,6 @@
 use crate::{
     constants::DEFAULT_TIMEOUT_THRESHOLD,
-    context::{ApiContext, AppState, AuthorizationService},
+    context::{ApiContext, AuthorizationService},
 };
 use anyhow::Result;
 use axum::{
@@ -48,7 +48,7 @@ pub struct QueryParams {
         )
     )]
 #[tracing::instrument(skip(_internal_authorization, ctx))]
-#[axum::debug_handler(state = AppState)]
+#[axum::debug_handler(state = crate::context::AppState)]
 pub async fn get_entity_handler(
     _internal_authorization: MacroAuthorizationExtractor<AuthorizationService, InternalOnly>,
     State(ctx): State<ApiContext>,

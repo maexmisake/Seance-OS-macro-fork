@@ -11,7 +11,9 @@ use sqlx::postgres::PgPoolOptions;
 use sync_service_client::SyncServiceClient;
 
 use crate::app::{DocumentUploadFinalizer, ObjectCreated};
-use crate::outbound::{PgDocumentUploadPort, S3DocumentObjectReader, S3LegacyOfficeUpgradeStorage};
+use crate::outbound::{
+    PgDocumentUploadPort, S3DocumentObjectReader, S3LegacyOfficeUpgradeStorage, WordUploads,
+};
 
 env_vars! {
     struct DatabaseUrl;
@@ -30,6 +32,7 @@ pub struct AppContext {
     >,
     lexical_client: LexicalClient,
     sync_service_client: SyncServiceClient,
+    pub(crate) word: WordUploads,
 }
 
 impl AppContext {
@@ -60,7 +63,7 @@ impl AppContext {
         let registrar =
             OwnedEntityRegistrar::new(OwnerGrantPolicy::new(PgBotsRepo::new(db_pool.clone())));
         let repo = PgDocumentRepo::new(db_pool, registrar);
-        let document_port = PgDocumentUploadPort::new(repo);
+        let document_port = PgDocumentUploadPort::new(repo.clone());
         let s3_client = macro_aws_config::s3_client().await;
         let object_reader = S3DocumentObjectReader::new(s3_client.clone());
         let convert_queue = macro_queues::ConvertQueue::new();
@@ -69,15 +72,21 @@ impl AppContext {
         ))
         .convert_queue(&convert_queue);
         let upgrade_storage = S3LegacyOfficeUpgradeStorage::new(
-            s3_client,
+            s3_client.clone(),
             sqs_client,
-            document_storage_bucket,
-            docx_upload_bucket,
+            document_storage_bucket.clone(),
+            docx_upload_bucket.clone(),
         );
         let finalizer = DocumentUploadFinalizer::new(document_port, object_reader, upgrade_storage);
 
         Ok(Self {
             finalizer,
+            word: WordUploads {
+                repo,
+                s3: s3_client,
+                storage: document_storage_bucket,
+                staging: docx_upload_bucket,
+            },
             lexical_client: LexicalClient::new(internal_api_secret, lexical_service_url),
             sync_service_client: SyncServiceClient::new(sync_service_auth_key, sync_service_url),
         })
