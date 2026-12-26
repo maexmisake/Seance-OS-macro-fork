@@ -214,6 +214,23 @@ it('ignores a load of the in-flight version after a newer edit', async () => {
   expect(hasAutomaticReloadHolds()).toBe(false);
 });
 
+it('never hands the previous account’s draft to a different login on close', () => {
+  const key = authKeys.userInfo.queryKey;
+  queryClient.setQueryData(key, { id: 'first', authenticated: true });
+  onTestFinished(() => {
+    queryClient.removeQueries({ queryKey: key });
+  });
+  const writes: string[] = [];
+  const { unmount } = openEditor(async (text) => {
+    writes.push(text);
+  });
+  expect(warnsBeforeReload()).toBe(true);
+  queryClient.setQueryData(key, { id: 'second', authenticated: true });
+  unmount();
+  expect(writes).toEqual([]);
+  expect(warnsBeforeReload()).toBe(false);
+});
+
 it('holds a failed final save after unmount only for the same login', async () => {
   queryClient.setQueryData(authKeys.userInfo.queryKey, {
     id: 'viewer',

@@ -1,4 +1,5 @@
 import { syncLoginStorage } from '@core/util/cookies';
+import { holdPageForEdit } from '@core/util/reloadForNewerBuild';
 import { createNoopCacheHost } from '@graphql-cache/host/noop-host';
 import { createRetirableCacheHost } from '@graphql-cache/host/retirable-host';
 import type { CacheHost } from '@graphql-cache/host/types';
@@ -258,6 +259,53 @@ describe('logout notification cache isolation', () => {
 });
 
 describe('local draft logout warning', () => {
+  it('can cancel sign-out before losing a pending edit or recovery copy', async () => {
+    client.current = new QueryClient();
+    vi.mocked(authServiceClient.logout).mockClear();
+    const release = holdPageForEdit();
+    const { logout, dispose } = createRoot((dispose) => ({
+      logout: useLogout(),
+      dispose,
+    }));
+    try {
+      await logout();
+      expect(confirmDialog).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          body: expect.stringContaining('unsaved edits'),
+        }),
+        expect.anything()
+      );
+      expect(authServiceClient.logout).not.toHaveBeenCalled();
+    } finally {
+      dispose();
+      release();
+      client.current.clear();
+    }
+  });
+
+  it('finishes signing out after deletion even with unsaved edits', async () => {
+    client.current = new QueryClient();
+    vi.mocked(confirmDialog).mockClear();
+    vi.mocked(authServiceClient.logout).mockClear();
+    const release = holdPageForEdit();
+    const { logout, dispose } = createRoot((dispose) => ({
+      logout: useLogout(),
+      dispose,
+    }));
+    try {
+      vi.stubGlobal('window', { location: { href: '' } });
+      await logout('account-deleted');
+      expect(confirmDialog).not.toHaveBeenCalled();
+      expect(authServiceClient.logout).toHaveBeenCalledOnce();
+    } finally {
+      vi.unstubAllGlobals();
+      dispose();
+      release();
+      vi.mocked(authServiceClient.logout).mockClear();
+      client.current.clear();
+    }
+  });
+
   // The Tauri shell, desktop included: a webview navigation to the identity
   // provider would be handed to the system browser by the navigation plugin,
   // leaving the app itself signed in.

@@ -82,6 +82,7 @@ const browserPage: ReloadPage = {
 };
 
 const holds = new Set<symbol>();
+const editHolds = new Set<() => void>();
 const releaseListeners = new Set<() => void>();
 let scheduled = false;
 let nativeHoldSyncing = false;
@@ -93,6 +94,11 @@ let nativeHoldSyncing = false;
  */
 export function hasAutomaticReloadHolds(): boolean {
   return holds.size > 0;
+}
+
+/** Only edits and recovery copies should trigger the sign-out warning. */
+export function hasUnsavedPageEdits(): boolean {
+  return editHolds.size > 0;
 }
 
 /**
@@ -147,13 +153,13 @@ export function holdPageForEdit() {
     event.returnValue = '';
   };
   window.addEventListener('beforeunload', warn);
-  let held = true;
-  return () => {
-    if (!held) return;
-    held = false;
+  const release = () => {
+    if (!editHolds.delete(release)) return;
     releaseReload();
     window.removeEventListener('beforeunload', warn);
   };
+  editHolds.add(release);
+  return release;
 }
 
 /**
@@ -323,4 +329,5 @@ export function resetReloadForNewerBuildForTests(): void {
   scheduled = false;
   nativeHoldSyncing = false;
   holds.clear();
+  for (const release of editHolds) release();
 }

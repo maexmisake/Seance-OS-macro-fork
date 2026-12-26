@@ -272,6 +272,8 @@ stay in the file. If the file closes and the last save fails, choose
 choosing **Discard draft**. You can download it again while the notice is
 open. The draft is held in memory for that login only. Dismissing the
 notice, signing out or force-closing the browser can lose it.
+If sign-out warns about unsaved edits, choose **Cancel** and finish
+saving or download the draft first. A new login cannot recover it.
 See [remaining limits](../docs/seance/later.md).
 
 ## If something is wrong
