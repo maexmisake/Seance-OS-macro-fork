@@ -223,6 +223,10 @@ where
     F: FnOnce(FusionAuthUserWebhook) -> Fut,
     Fut: Future<Output = Result<(), UserCreateWebhookError>>,
 {
+    // FusionAuth waits for this webhook before committing a new identity.
+    if macro_env::self_hosted() && req.event.user.id != crate::api::local_login::OWNER_ID {
+        return Err(UserCreateWebhookError::Forbidden);
+    }
     signup_policy
         .authorize_public_email(&req.event.user.email)
         .map_err(|denial| {

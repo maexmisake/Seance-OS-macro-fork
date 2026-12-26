@@ -9,8 +9,7 @@ pub struct User<'a> {
     /// The email address of the user
     pub email: Cow<'a, str>,
     /// The password of the user.
-    /// This is mandatory in fusionauth but we do not use it. As such, it's randomly generated at
-    /// creation time and thrown away immediately.
+    /// The email-code flow generates and discards it. A local owner chooses it.
     pub password: Cow<'a, str>,
     /// The username of the user.
     pub username: Option<Cow<'a, str>>,

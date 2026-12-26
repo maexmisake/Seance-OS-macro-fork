@@ -41,7 +41,7 @@ async fn login(
     let status = res.status();
     match status {
         reqwest::StatusCode::OK => {
-            tracing::trace!("passwordless login complete");
+            tracing::trace!("password login complete");
             let body = res
                 .json::<PasswordLoginResponse>()
                 .await
@@ -49,12 +49,7 @@ async fn login(
 
             Ok((body.token.into(), body.refresh_token.into()))
         }
-        reqwest::StatusCode::ACCEPTED => {
-            let body = res.text().await.map_err(FusionAuthClientError::transport)?;
-
-            tracing::warn!(body=%body, "user not registered to application");
-            Err(FusionAuthClientError::UserNotRegistered)
-        }
+        reqwest::StatusCode::ACCEPTED => Err(FusionAuthClientError::UserNotRegistered),
         reqwest::StatusCode::NOT_FOUND => Err(FusionAuthClientError::IncorrectCode),
         _ => {
             let headers = res.headers().clone();
@@ -73,7 +68,7 @@ async fn login(
 
 impl FusionAuthClient {
     /// Performs a password-based login with the given email and password.
-    #[tracing::instrument(skip(self, password), fields(application_id=%self.client_id, fusion_auth_base_url=%self.fusion_auth_base_url))]
+    #[tracing::instrument(skip_all, fields(application_id=%self.client_id, fusion_auth_base_url=%self.fusion_auth_base_url))]
     pub async fn password_login(&self, email: &str, password: &str) -> Result<(String, String)> {
         login(
             &self.auth_client,

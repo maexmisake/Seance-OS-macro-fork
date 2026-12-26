@@ -14,6 +14,9 @@ FusionAuth `user.create` webhook, not the precheck routes. Docs:
 
 ## Gotchas
 
+- With `SELF_HOSTED=true`, `api/local_login.rs` replaces passwordless and
+  provider sign-in. FusionAuth creates one owner through the same transactional
+  webhook. Keep the browser session in the existing HttpOnly cookies.
 - Email sign-in, `/user/agent_setup`, `/link/gmail`, `/link/github` and
   `/jwt/macro_api_token` refuse programs (403), as new credential routes must;
   minting, linking, merge, delete use `AccountHolderOrInternal`. Never gate on

@@ -339,11 +339,14 @@ async fn run_server() -> anyhow::Result<()> {
     let stripe_client = stripe::Client::new(stripe_client_secret);
     tracing::trace!("initialized stripe client");
 
-    // `from_env` routes to local SMTP (Mailpit) when SMTP_HOST is set, else SES.
-    let ses_client = ses_client::Ses::from_env(
-        aws_sdk_sesv2::Client::new(&aws_config),
-        &config.environment.to_string(),
-    );
+    let ses_client = if macro_env::self_hosted() {
+        ses_client::Ses::disabled()
+    } else {
+        ses_client::Ses::from_env(
+            aws_sdk_sesv2::Client::new(&aws_config),
+            &config.environment.to_string(),
+        )
+    };
 
     let jwt_args =
         JwtValidationArgs::new_with_secret_manager(config.environment, &secretsmanager_client)
