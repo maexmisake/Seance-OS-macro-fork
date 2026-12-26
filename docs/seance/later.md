@@ -42,6 +42,9 @@ Macro runs these in its cloud, and its own local setup leaves them out too.
 - A database's board leaves out records that have nothing in the column it is grouped
   by, such as one without a status. Macro means it that way. The table shows them all.
 - After "@", a project is offered twice: as itself and as its folder.
+- An open **All tasks** list in a second tab can miss a newly created task until
+  reload. The live update reached that tab on both milestone 3 and milestone 4.
+  A status change on a task already in the list showed up immediately.
 - Sound files have no player. They can only be downloaded.
 - A phone has a bell but no Home button in its bottom bar. There is room for one
   (`components/app/mobile/mobile-dock-views.ts`). On a spreadsheet, the title and that bar
