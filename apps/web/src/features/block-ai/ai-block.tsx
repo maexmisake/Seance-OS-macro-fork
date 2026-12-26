@@ -314,7 +314,7 @@ export default function AiBlock(props: { share?: string }) {
 
   return (
     <DocumentBlockContainer loadingFallback={<AiSkeleton />}>
-      <div class="flex size-full min-h-0 min-w-0 flex-col overflow-hidden">
+      <div class="flex size-full min-h-0 min-w-0 flex-col overflow-hidden touch:pt-(--mobile-content-inset-top) touch:pb-(--mobile-content-inset-bottom)">
         <Show
           when={isTouchDevice()}
           fallback={<AiHeader openShare={openShare} download={download} />}

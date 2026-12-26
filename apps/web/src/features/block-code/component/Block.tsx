@@ -76,7 +76,13 @@ export default function BlockCode() {
                   onModeChange={setMode}
                 />
               </Show>
-              <div class="relative min-h-0 min-w-0 w-full flex-1 overflow-hidden">
+              <div
+                class="relative min-h-0 min-w-0 w-full flex-1 overflow-hidden"
+                classList={{
+                  'touch:pt-(--mobile-content-inset-top) touch:pb-(--mobile-content-inset-bottom)':
+                    spreadsheet(),
+                }}
+              >
                 <Show
                   when={spreadsheet()}
                   fallback={

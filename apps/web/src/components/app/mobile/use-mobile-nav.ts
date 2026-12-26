@@ -9,6 +9,7 @@ import type { SplitLocation } from '@app/lib/split-router';
 import { paneRoute } from '@app/routes/app-route';
 import { globalSplitManager } from '@app/signal/splitLayout';
 import { useSettingsState } from '@core/constant/SettingsState';
+import { SELF_HOSTED } from '@core/constant/seanceScope';
 import { isNativeMobilePlatform } from '@core/mobile/isNativeMobilePlatform';
 import { type Accessor, createMemo } from 'solid-js';
 import { useSplitLayout } from '../split-layout/layout';
@@ -21,6 +22,7 @@ import { isMobileNavViewId, type MobileNavViewId } from './mobile-nav-views';
  */
 export type MobileDockNavId =
   | ListView
+  | 'notifications'
   | 'calendar'
   | 'projects'
   | 'reviews'
@@ -30,8 +32,8 @@ export type MobileDockNavId =
   | 'settings';
 
 function mobileNavContent(id: Exclude<MobileDockNavId, 'settings'>) {
-  // The bell labelled Notifications opens the Notifications view.
-  if (id === 'home') return { type: 'component' as const, id: 'notifications' };
+  if (!SELF_HOSTED && id === 'home')
+    return { type: 'component' as const, id: 'notifications' };
   if (id === 'projects') {
     return {
       type: 'component' as const,
@@ -103,8 +105,7 @@ export function useForegroundMobileView(): Accessor<
       if (projectRoute) return 'projects';
     }
     if (content.id === 'tasks-projects') return 'projects';
-    // The Notifications view is the dock's bell.
-    if (content.id === 'notifications') return 'home';
+    if (!SELF_HOSTED && content.id === 'notifications') return 'home';
     return isMobileNavViewId(content.id) ? content.id : undefined;
   });
 }
