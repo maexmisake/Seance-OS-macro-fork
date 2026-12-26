@@ -44,6 +44,15 @@ SKIPPED_ROUTES = {
     "/scheduled-action": "routines",
 }
 SKIPPED_SETTINGS = {
+    "SMTP_HOST": "no outbound mail",
+    "SMTP_PORT": "no outbound mail",
+    "GMAIL_LABEL_WRITE_BATCHES_ENABLED": "no mailbox workers",
+    "GMAIL_GCP_QUEUE": "no mailbox workers",
+    "ENABLE_EMAIL_SCHEDULED_QUEUE": "no mailbox workers",
+    "ENABLE_GMAIL_OPS_QUEUE": "no mailbox workers",
+    "IMAP_CREDENTIAL_KMS_KEY_ID": "no mailbox credentials",
+    "EMAIL_SERVICE_CLOUDFRONT_DISTRIBUTION_URL": "no mailbox attachments",
+    "EMAIL_SERVICE_CLOUDFRONT_SIGNER_PUBLIC_KEY_ID": "no mailbox attachments",
     "AUTHENTICATION_SERVICE_SECRET_KEY": "only the agent harness uses this alias",
     "FUSIONAUTH_API_KEY": "only the mailbox backfill uses this alias",
     "INTERNAL_CALL_SECRET": "no call transcription",
@@ -136,12 +145,15 @@ for name, bindings in found(r"Queue \{[^{}]*?name: ([\w:]+),\s*bindings: &\[(.*?
         if "::" in key:
             key = "OVERRIDE" + re.sub(r"(?=[A-Z])", "_", key.split("::")[1]).upper()
         address = f"http://localstack:4566/000000000000/{queue}"
-        wanted[key.strip('"')] = queue if form == "Name" else address
+        key = key.strip('"')
+        if queue not in created["deferred_queues"] or key in settings:
+            wanted[key] = queue if form == "Name" else address
 for kind, minimum in (("Bucket", 8), ("Table", 3)):
     for name, key in found(rf'{kind} \{{[^{{}}]*?name: ([\w"-]+),\s*env_key: "(\w+)"', lists, minimum):
         name = constants.get(name, name.strip('"'))
         expected[kind.lower() + "s"].add(name)
-        wanted[key] = name
+        if name not in created["deferred_buckets"]:
+            wanted[key] = name
 for kind, names in expected.items():
     enabled = set(created[kind])
     if kind == "queues":
@@ -149,10 +161,16 @@ for kind, names in expected.items():
         need(not enabled & deferred, "init/resources.json: queue both active and deferred")
         need(set(OWN_QUEUES) <= enabled, "init/resources.json: missing self-hosted queue")
         enabled |= deferred
+    if kind == "buckets":
+        deferred = set(created["deferred_buckets"])
+        need(not enabled & deferred, "init/resources.json: bucket both active and deferred")
+        enabled |= deferred
     need(names == enabled,
          f"init/resources.json: {kind} differ: {sorted(names ^ enabled)}")
 aliases = {value for value in constants.values() if value.startswith("alias/")}
 made = {*created["kms"]["encrypt"], *created["kms"]["sign"]}
+need(not made.intersection(created["deferred_keys"]), "init/resources.json: key both active and deferred")
+made.update(created["deferred_keys"])
 need(aliases == made, f"init/resources.json: keys differ: {sorted(aliases ^ made)}")
 for key, value in wanted.items():
     need(settings.get(key) == value, f"services.env should have {key}={value}")

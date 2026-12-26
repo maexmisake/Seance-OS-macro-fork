@@ -1,5 +1,5 @@
 # The one address the browser talks to: the app at /app, every service under a
-# path of its own, and the built-in mailbox at /mailpit.
+# path of its own.
 #
 # Derived from Macro's own local proxy
 # (tooling/xtask/crates/xtask_local/src/local/proxy.rs and inventory.rs).
@@ -23,8 +23,7 @@
 		expression `'https://' + {hostport} != {env.SEANCE_URL}`
 	}
 	error @unknown 403
-	# A link may open the app. Requests from other sites, even images and
-	# sign-in links without an Origin, must not operate the services.
+	# A link may open the app. Requests from other sites must not operate the services.
 	@foreign {
 		header_regexp Sec-Fetch-Site ^(cross-site|same-site)$
 		not path / /app /app/*
@@ -35,18 +34,15 @@
 		expression `!(({host} == 'localhost' && {http.request.header.Origin} == {env.SEANCE_LOCAL}) || ('https://' + {hostport} == {env.SEANCE_URL} && {http.request.header.Origin} == {env.SEANCE_URL}))`
 	}
 	error @other_page 403
-	# The app reads feature flags. Only the host can change them or see codes.
+	# The app reads feature flags. Only the host can change them.
 	@private_tools {
 		not host localhost
-		path /mailpit /mailpit/* /flagpig /flagpig/*
+		path /flagpig /flagpig/*
 		expression `!(method('GET') && path('/flagpig/api/flags'))`
 	}
 	error @private_tools 403
-	# Two orders fit into the address of a picture, and a picture does not name its
-	# page: one makes the mailbox fetch any address, the other is for the queues. That
-	# one is looked for in the address as written, with its letters spelled out or as
-	# %41, because `query` lets a malformed address pass and the queues don't mind.
-	@order `path('/mailpit/proxy*') || (path('/local-storage/*', '/static-file/*') && {query}.matches('Action=|%([46][1-9A-Fa-f]|[57][0-9Aa])'))`
+	# Reject queue commands in file URLs, including encoded query keys.
+	@order `path('/local-storage/*', '/static-file/*') && {query}.matches('Action=|%([46][1-9A-Fa-f]|[57][0-9Aa])')`
 	error @order 403
 	# Macro's page for trying out this route loads its program from the internet.
 	@tryout {
@@ -165,18 +161,10 @@
 		}
 	}
 
-	# Tools: feature switches, and the mailbox that catches every email.
+	# Feature switches.
 	redir /flagpig /flagpig/ 308
 	handle_path /flagpig/* {
 		reverse_proxy flagpig:8486
-	}
-	redir /mailpit /mailpit/ 308
-	handle /mailpit/* {
-		reverse_proxy mailpit:8025
-	}
-
-	handle /google-sign-in/* {
-		respond "Google sign-in is not set up here. Go back and sign in with your email address instead." 501
 	}
 
 	respond 404

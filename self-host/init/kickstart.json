@@ -37,19 +37,6 @@
       }
     },
     {
-      "method": "POST",
-      "url": "/api/email/template/33333333-3333-4333-8333-333333333333",
-      "body": {
-        "emailTemplate": {
-          "name": "Passwordless Login",
-          "defaultSubject": "Your Seance OS login code",
-          "defaultHtmlTemplate": "<p>Your Seance OS login code:</p><h1>${code}</h1>",
-          "defaultTextTemplate": "Your Seance OS login code: ${code}",
-          "fromEmail": "no-reply@seance.local"
-        }
-      }
-    },
-    {
       "method": "PATCH",
       "url": "/api/tenant/11111111-1111-4111-8111-111111111111",
       "body": {
@@ -82,19 +69,13 @@
             "refreshTokenTimeToLiveInMinutes": 43200,
             "timeToLiveInSeconds": 3600
           },
-          "emailConfiguration": {
-            "host": "mailpit",
-            "port": 1025,
-            "security": "NONE",
-            "defaultFromEmail": "no-reply@seance.local",
-            "defaultFromName": "Seance OS",
-            "passwordlessEmailTemplateId": "33333333-3333-4333-8333-333333333333"
+          "passwordEncryptionConfiguration": {
+            "encryptionScheme": "salted-pbkdf2-hmac-sha256",
+            "encryptionSchemeFactor": 600000
           },
-          "externalIdentifierConfiguration": {
-            "passwordlessLoginGenerator": {
-              "length": 8,
-              "type": "randomAlphaNumeric"
-            }
+          "passwordValidationRules": {
+            "minLength": 12,
+            "maxLength": 256
           }
         }
       }
@@ -142,9 +123,8 @@
           "lambdaConfiguration": {
             "accessTokenPopulateId": "a7f3e8d2-4b91-4c5a-9e6f-1a2b3c4d5e6f"
           },
-          "passwordlessConfiguration": {
-            "enabled": true
-          }
+          "registrationConfiguration": { "enabled": false },
+          "passwordlessConfiguration": { "enabled": false }
         }
       }
     },
@@ -161,28 +141,6 @@
           "roles": [
             "admin"
           ]
-        }
-      }
-    },
-    {
-      "method": "POST",
-      "url": "/api/identity-provider/55555555-5555-4555-8555-555555555555",
-      "body": {
-        "identityProvider": {
-          "type": "OpenIDConnect",
-          "name": "google_gmail",
-          "enabled": false,
-          "buttonText": "Google",
-          "linkingStrategy": "LinkByEmail",
-          "oauth2": {
-            "authorization_endpoint": "https://accounts.google.com/o/oauth2/v2/auth",
-            "token_endpoint": "https://oauth2.googleapis.com/token",
-            "userinfo_endpoint": "https://openidconnect.googleapis.com/v1/userinfo",
-            "client_id": "not-configured",
-            "client_secret": "not-configured",
-            "clientAuthenticationMethod": "client_secret_basic",
-            "scope": "openid profile email"
-          }
         }
       }
     },

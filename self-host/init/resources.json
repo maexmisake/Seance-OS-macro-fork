@@ -57,8 +57,8 @@
     "calendar-reminder-dispatch-queue": {},
     "calendar-service-backfill-queue": {}
   },
+  "deferred_buckets": ["macro-email-attachments"],
   "buckets": [
-    "macro-email-attachments",
     "doc-storage",
     "docx-upload",
     "static-file-storage",
@@ -100,13 +100,13 @@
       ]
     }
   },
+  "deferred_keys": ["alias/macro-local-imap-credentials"],
   "kms": {
     "encrypt": [
       "alias/macro-local-cursor-api-key",
       "alias/macro-local-codex-oauth",
       "alias/macro-local-mcp-oauth",
       "alias/macro-local-agent-browser-proxy",
-      "alias/macro-local-imap-credentials",
       "alias/macro-local-microsoft-token",
       "alias/macro-local-connector-grants",
       "alias/macro-local-connector-vault",
