@@ -14,7 +14,7 @@ import { useSettingsState } from '@core/constant/SettingsState';
 import { hasFeature, SELF_HOSTED } from '@core/constant/seanceScope';
 import { staticFileIdEndpoint } from '@core/constant/servers';
 import { useSettingsTabAvailable } from '@core/constant/settingsTabsConfig';
-import { useEmail, useUserId } from '@core/context/user';
+import { useLoginName, useUserId } from '@core/context/user';
 import {
   type ProfilePictureItem,
   useProfilePictureUrl,
@@ -302,8 +302,7 @@ function AccountPlanCard() {
 // Not accessible if user is not authenticated
 export function Account() {
   const analytics = useAnalytics();
-  const email = useEmail();
-  const loginName = () => (SELF_HOSTED ? email()?.split('@')[0] : email());
+  const loginName = useLoginName();
   let emailText: HTMLSpanElement | undefined;
   const userId = useUserId();
   const logout = useLogout();

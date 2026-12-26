@@ -7,7 +7,7 @@ import { UserIcon } from '@core/component/UserIcon';
 import { useSettingsState } from '@core/constant/SettingsState';
 import { SELF_HOSTED } from '@core/constant/seanceScope';
 import { useSettingsTabAvailable } from '@core/constant/settingsTabsConfig';
-import { useEmail, useUserId } from '@core/context/user';
+import { useLoginName, useUserId } from '@core/context/user';
 import { TOKENS } from '@core/hotkey/tokens';
 import { isTouchDevice } from '@core/mobile/isTouchDevice';
 import { isDesktopPlatform } from '@core/util/platform';
@@ -96,16 +96,16 @@ export const FooterActions = (props: {
   const { openSettings, openSettingsInSplit, settingsOpen, activeTabId } =
     useSettingsState();
   const userId = useUserId();
-  const email = useEmail();
+  const loginName = useLoginName();
   const userName = useOwnUserName();
 
-  // Prefer the user's real name (first/last); fall back to their email.
+  // Prefer the user's real name (first/last), then the login name.
   const accountName = createMemo(() => {
     const name = userName();
     const parts = [name?.first_name, name?.last_name]
       .map((part) => part?.trim())
       .filter((part): part is string => isRealNamePart(part));
-    return parts.length > 0 ? parts.join(' ') : email();
+    return parts.length > 0 ? parts.join(' ') : loginName();
   });
 
   // An open settings split keeps its section; a fresh open lands on Account.

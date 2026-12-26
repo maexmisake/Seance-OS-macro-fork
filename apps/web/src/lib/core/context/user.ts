@@ -1,4 +1,5 @@
 import type { PermissionId } from '@core/constant/permissions';
+import { SELF_HOSTED } from '@core/constant/seanceScope';
 import { thrownResultErrorHasCode } from '@core/util/result';
 import { type UserInfoData, useUserInfoQuery } from '@queries/auth/user-info';
 import { queryReadyGate } from '@queries/gate';
@@ -107,6 +108,12 @@ export function useUserId() {
 
 export function useEmail() {
   return useUserContext().email;
+}
+
+/** The address backing a local account is only an internal identifier. */
+export function useLoginName() {
+  const email = useEmail();
+  return SELF_HOSTED ? () => email()?.split('@')[0] : email;
 }
 
 export function usePermissions() {
