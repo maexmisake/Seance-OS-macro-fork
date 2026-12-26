@@ -1,5 +1,5 @@
 import { ok } from 'neverthrow';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 
 const postProfilePictures = vi.hoisted(() => vi.fn());
 vi.mock('@service-auth/client', () => ({
@@ -47,6 +47,36 @@ describe('profile picture refresh', () => {
     postProfilePictures.mockImplementation(picturesFor(undefined));
     await refreshProfilePicture(id);
     expect(await getProfilePictureUrl(id)).toBeUndefined();
+  });
+
+  it('loads an uploaded picture through the current workspace after a move', async () => {
+    vi.stubEnv('MODE', 'development');
+    vi.stubEnv('VITE_SEANCE_OFF', 'email');
+    vi.stubEnv('VITE_LOCAL_SERVERS', 'ALL');
+    vi.stubEnv('VITE_LOCAL_BACKEND_ORIGIN', 'same-origin');
+    vi.stubGlobal('location', new URL('https://workspace.test'));
+    vi.resetModules();
+    onTestFinished(() => {
+      vi.unstubAllEnvs();
+      vi.unstubAllGlobals();
+      vi.resetModules();
+    });
+    const profile = await import('./profilePicture');
+    const id = 'macro|moved@example.com';
+    const path = '/static-file/file/00000000-0000-4000-8000-000000000001';
+    postProfilePictures.mockImplementation(
+      picturesFor(`http://localhost:8090${path}`)
+    );
+    const current = `https://workspace.test${path}`;
+    expect(await profile.getProfilePictureUrl(id)).toBe(current);
+    const [picture] = profile.useProfilePictureUrl(id);
+    expect(picture()).toBe(current);
+
+    postProfilePictures.mockImplementation(
+      picturesFor('https://example.com/avatar.png')
+    );
+    await profile.refreshProfilePicture(id);
+    expect(picture()).toBe('https://example.com/avatar.png');
   });
 
   it('ignores malformed payloads', () => {
