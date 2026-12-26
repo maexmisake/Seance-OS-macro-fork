@@ -17,6 +17,7 @@ import { debounce, throttle } from '@solid-primitives/scheduled';
 import { basicSetup } from 'codemirror';
 import {
   createEffect,
+  createMemo,
   createSignal,
   on,
   onCleanup,
@@ -65,16 +66,17 @@ export function CodeMirror(props: CodeMirrorProps) {
 
   let latestText = props.text;
   let lastSavedText = props.text;
-  let saving = false;
+  let savingText: string | undefined;
   let saveQueued = false;
   let closed = false;
   let releaseEdit: (() => void) | undefined;
+  const [canApplyLoad, setCanApplyLoad] = createSignal(true);
 
   const updateEditHold = () => {
-    if (
-      saving ||
-      (!closed && !props.readOnly && latestText !== lastSavedText)
-    ) {
+    const dirty = latestText !== lastSavedText;
+    const saving = savingText !== undefined;
+    setCanApplyLoad(!closed && !saving && !dirty);
+    if (saving || (!closed && !props.readOnly && dirty)) {
       releaseEdit ??= holdPageForEdit();
     } else {
       releaseEdit?.();
@@ -85,22 +87,21 @@ export function CodeMirror(props: CodeMirrorProps) {
   const saveNow = async () => {
     // Undo during a save can return to the old text before the newer write
     // lands. Compare with the saved text only after that write settles.
-    if (saving) {
+    if (savingText !== undefined) {
       saveQueued = true;
       return;
     }
     if (props.readOnly || latestText === lastSavedText) return;
 
-    saving = true;
-    const textToSave = latestText;
+    savingText = latestText;
     try {
-      await props.onSave(textToSave);
-      lastSavedText = textToSave;
+      await props.onSave(savingText);
+      lastSavedText = savingText;
     } catch (error) {
       console.error('error saving code document', error);
       toast.failure('Could not save changes to the code file.');
     } finally {
-      saving = false;
+      savingText = undefined;
       if (saveQueued) {
         saveQueued = false;
         fireAndForget(saveNow(), 'code-editor');
@@ -231,8 +232,8 @@ export function CodeMirror(props: CodeMirrorProps) {
           EditorView.updateListener.of((update) => {
             if (!update.docChanged || applyingExternalText) return;
             latestText = update.state.doc.toString();
-            updateEditHold();
             props.onTextChange(latestText);
+            updateEditHold();
             debouncedSave();
             throttledSave();
           }),
@@ -261,9 +262,19 @@ export function CodeMirror(props: CodeMirrorProps) {
       });
     });
 
+    // Classify each load when it arrives. Replaying the previous saved
+    // version after our write finishes would undo the edit on screen.
+    const incoming = createMemo(() => {
+      const text = props.text;
+      return text === latestText ||
+        text === lastSavedText ||
+        text === savingText
+        ? undefined
+        : text;
+    });
     createEffect(() => {
-      const externalText = props.text;
-      if (!view || externalText === latestText || releaseEdit) return;
+      const externalText = incoming();
+      if (!view || externalText === undefined || !canApplyLoad()) return;
 
       latestText = externalText;
       lastSavedText = externalText;
@@ -285,6 +296,7 @@ export function CodeMirror(props: CodeMirrorProps) {
           readOnlyExtension(props.readOnly)
         ),
       });
+      updateEditHold();
     });
   });
 
