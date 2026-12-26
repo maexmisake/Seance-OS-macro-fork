@@ -79,7 +79,7 @@ export default function BlockCode() {
               <div
                 class="relative min-h-0 min-w-0 w-full flex-1 overflow-hidden"
                 classList={{
-                  'touch:pt-(--mobile-content-inset-top) touch:pb-(--mobile-content-inset-bottom)':
+                  'touch:pt-(--mobile-content-inset-top) touch:pb-(--mobile-content-inset-bottom) touch:[&>*]:[--mobile-content-inset-top:0px]':
                     spreadsheet(),
                 }}
               >
