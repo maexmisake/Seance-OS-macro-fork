@@ -131,7 +131,7 @@ export function createDriveTrashSource(
   const items = createMemo(() => {
     const owner = account()?.userId;
     // Don't offer Empty Trash against a stale or partially failed listing.
-    if (!owner || !enabled() || isLoading() || error()) return [];
+    if (!enabled() || isLoading() || error()) return [];
     const seen = new Set<string>();
     const rows: DriveTrashItem[] = [];
     for (const page of query.data?.pages ?? []) {

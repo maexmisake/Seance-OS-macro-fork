@@ -21,9 +21,8 @@ the on-device cache (`lib/graphql-cache`), Projects (`features/projects`).
 - Model modes with lifecycles (writes in flight, timers) as `@macro-inc/machine`
   machines, never interdependent booleans. Keep typed text outside machine
   states; keep selection in the view (`registerSelection`), never in context.
-- Trash pages files and folders through deleted items and owned databases
-  through the catalog. Check current catalog membership before purging a
-  database. The server also accepts permanent deletion of live databases.
+- Trash uses deleted items and the database catalog. Recheck membership before
+  purging a database because the server also accepts deletion of live ones.
 - Shared with me's All tab runs one Soup query per share source: key section
   loops by bucket (`sharedBuckets`), never group objects, or paging remounts.
 - `SoupEntityContextMenu` defaults to `h-full`: pass `as="div" class="h-auto"`
