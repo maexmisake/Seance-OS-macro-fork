@@ -190,9 +190,9 @@ prove their identity. No stored files, volumes or keys need moving for this upda
 - **Word imports.** A temporary error leaves the original in staging. Retries
   slow to one every four minutes. If the message expires, [running setup
   again](../../self-host/README.md#if-something-is-wrong) requeues staged files.
-  Moving a pending upload to Trash preserves the original. If the queue
-  message expires while the file is in Trash, open it after restoring it
-  to start the editor's import from that original.
+  Moving a pending upload to Trash preserves the original. After restore,
+  the next retry can take up to four minutes. If the queue message expired
+  while the file was in Trash, opening it starts the import from the original.
   A file too large for the editor stays pending in the database, as before.
   The editor explains the limit and offers the original for download. The
   upload indicator can stay visible for another 15 seconds. The old job
