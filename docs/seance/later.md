@@ -52,6 +52,9 @@ Macro runs these in its cloud, and its own local setup leaves them out too.
   in `features/auth` as well as the account with them.
 - Browser notifications require permission and an open app. Some private
   browser sessions deny them. The inbox works independently.
+- Edit a code file in one tab or on one device at a time. Each save replaces
+  the whole file, so the last save wins. Checking the file version before
+  writing belongs with collaborative editing.
 - A forced shutdown or a browser that skips the unsaved-work warning can
   interrupt the last edits. Keep the editor open if the browser cannot
   write to local storage and the server is unreachable. A reload can then

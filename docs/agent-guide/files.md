@@ -431,6 +431,9 @@ per file line, never as Markdown.
   binary types such as `.zip` never download for this check; legacy Office files
   keep their conversion message.
 - `.txt` and other code types open in the code editor instead.
+  For an HTML file, switch between **Code** and **Render** during a slow save.
+  The editor, preview and downloaded copy should all keep the latest edit.
+  After a failed save, keep the file open until the retry succeeds.
 
 ## Downloading files
 
