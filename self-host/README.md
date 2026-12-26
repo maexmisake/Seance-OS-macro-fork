@@ -47,6 +47,8 @@ Avoid port 3000, which the development tools reserve.
 
 The browser stays signed in across restarts. A session expires after 30 days
 without refresh. Use **Settings → Account → Log out** to end it on that device.
+Deleting the owner account removes its workspace and reopens setup on
+localhost. Logging out keeps the account and does not reopen setup.
 The local identity server stores a salted password hash. Seance still uses
 an internal address ending in `@seance.invalid` for permissions. It sends no mail.
 

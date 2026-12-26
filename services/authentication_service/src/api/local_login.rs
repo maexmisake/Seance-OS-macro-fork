@@ -1,5 +1,5 @@
 //! One password account for a self-hosted workspace. FusionAuth owns the
-//! password, its hash and the unique user id, and runs the usual signup hooks.
+//! password and runs the usual signup hooks.
 
 use super::{
     ApiContext, middleware,
@@ -18,8 +18,9 @@ use macro_middleware::tracking::ClientIp;
 use shared_types::response::EmptyResponse;
 use tower_cookies::{CookieManagerLayer, Cookies};
 
-// All setup requests must claim the same unique id, even across restarts.
-pub(super) const OWNER_ID: &str = "05c8071b-32a7-469a-994f-f41d82e2328a";
+// Reserve one unique FusionAuth username, but give each new owner a fresh
+// id so signup recovery can distinguish retries from a deleted account.
+pub(super) const OWNER: &str = "seance-owner";
 
 pub(super) fn router(state: &ApiContext) -> Router<ApiContext> {
     Router::new()
@@ -71,10 +72,10 @@ fn check_origin(headers: &HeaderMap, setup: bool) -> Result<(), StatusCode> {
     Ok(())
 }
 
-async fn has_owner(ctx: &ApiContext) -> Result<bool, StatusCode> {
-    match ctx.auth_client.get_user_status(OWNER_ID).await {
-        Ok(_) => Ok(true),
-        Err(FusionAuthClientError::UserDoesNotExist) => Ok(false),
+async fn owner_id(ctx: &ApiContext) -> Result<Option<String>, StatusCode> {
+    match ctx.auth_client.get_user_id_by_username(OWNER).await {
+        Ok(id) => Ok(Some(id)),
+        Err(FusionAuthClientError::UserDoesNotExist) => Ok(None),
         Err(_) => Err(StatusCode::SERVICE_UNAVAILABLE),
     }
 }
@@ -82,7 +83,7 @@ async fn has_owner(ctx: &ApiContext) -> Result<bool, StatusCode> {
 async fn status(State(ctx): State<ApiContext>) -> Result<impl IntoResponse, StatusCode> {
     Ok((
         [(header::CACHE_CONTROL, "no-store")],
-        Json(serde_json::json!({ "setup_required": !has_owner(&ctx).await? })),
+        Json(serde_json::json!({ "setup_required": owner_id(&ctx).await?.is_none() })),
     ))
 }
 
@@ -100,19 +101,21 @@ async fn setup(
     }
     // Avoid running the transactional workspace webhook twice for racing submissions.
     static SETUP: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
-    let _guard = SETUP
-        .try_lock()
-        .map_err(|_| StatusCode::CONFLICT.into_response())?;
-    if has_owner(&ctx).await.map_err(IntoResponse::into_response)? {
+    let guard = SETUP.lock().await;
+    if owner_id(&ctx)
+        .await
+        .map_err(IntoResponse::into_response)?
+        .is_some()
+    {
         return Err(StatusCode::CONFLICT.into_response());
     }
     let email = local_address(&name);
-    ctx.auth_client
-        .create_user_with_id(
-            OWNER_ID,
+    let id = ctx
+        .auth_client
+        .create_user(
             User {
                 email: email.as_str().into(),
-                username: Some(name.as_str().into()),
+                username: Some(OWNER.into()),
                 password: input.password.as_str().into(),
                 data: None,
             },
@@ -124,7 +127,8 @@ async fn setup(
             FusionAuthClientError::UserAlreadyExists => StatusCode::CONFLICT.into_response(),
             _ => StatusCode::SERVICE_UNAVAILABLE.into_response(),
         })?;
-    sign_in(&ctx, cookies, &email, &input.password).await
+    drop(guard);
+    sign_in(&ctx, cookies, &id, &email, &input.password).await
 }
 
 async fn login(
@@ -135,22 +139,27 @@ async fn login(
 ) -> Result<Response, Response> {
     check_origin(&headers, false).map_err(IntoResponse::into_response)?;
     let name = username(&input.username).map_err(IntoResponse::into_response)?;
-    middleware::rate_limit::login_code::admit(&*ctx.macro_cache_client, OWNER_ID)
+    middleware::rate_limit::login_code::admit(&*ctx.macro_cache_client, OWNER)
         .await
         .map_err(IntoResponse::into_response)?;
-    sign_in(&ctx, cookies, &local_address(&name), &input.password).await
+    let id = owner_id(&ctx)
+        .await
+        .map_err(IntoResponse::into_response)?
+        .ok_or_else(|| StatusCode::UNAUTHORIZED.into_response())?;
+    sign_in(&ctx, cookies, &id, &local_address(&name), &input.password).await
 }
 
 async fn sign_in(
     ctx: &ApiContext,
     cookies: Cookies,
+    owner_id: &str,
     email: &str,
     password: &str,
 ) -> Result<Response, Response> {
     let mut result = ctx.auth_client.password_login(email, password).await;
     // user.create.complete normally registers the owner. It can arrive after setup returns.
     if matches!(result, Err(FusionAuthClientError::UserNotRegistered)) {
-        match ctx.auth_client.register_user(OWNER_ID).await {
+        match ctx.auth_client.register_user(owner_id).await {
             Ok(()) | Err(FusionAuthClientError::UserAlreadyRegistered) => {}
             Err(_) => return Err(StatusCode::SERVICE_UNAVAILABLE.into_response()),
         }
@@ -164,7 +173,7 @@ async fn sign_in(
     })?;
     let claims = validate_macro_access_token(&access, &ctx.jwt_args)
         .map_err(|_| StatusCode::SERVICE_UNAVAILABLE.into_response())?;
-    if claims.fusion_user_id != OWNER_ID || claims.email != email {
+    if claims.fusion_user_id != owner_id || claims.email != email {
         return Err(StatusCode::UNAUTHORIZED.into_response());
     }
     cookies.add(create_access_token_cookie(&access));

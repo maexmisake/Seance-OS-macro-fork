@@ -1,7 +1,7 @@
 use std::{borrow::Cow, net::IpAddr};
 
 use serde_json::json;
-use wiremock::matchers::{body_json, method, path};
+use wiremock::matchers::{body_json, method, path, query_param};
 use wiremock::{Mock, MockServer, ResponseTemplate};
 
 use super::*;
@@ -46,6 +46,37 @@ fn expected_body() -> serde_json::Value {
             "username": null
         }
     })
+}
+
+#[tokio::test]
+async fn username_lookup_distinguishes_an_empty_installation_from_an_outage() {
+    let server = MockServer::start().await;
+    let client = client(server.uri());
+    for (name, status) in [("owner", 200), ("empty", 404), ("down", 503)] {
+        Mock::given(method("GET"))
+            .and(path("/api/user"))
+            .and(query_param("username", name))
+            .respond_with(if status == 200 {
+                success_response()
+            } else {
+                ResponseTemplate::new(status)
+            })
+            .expect(1)
+            .mount(&server)
+            .await;
+    }
+    assert_eq!(
+        client.get_user_id_by_username("owner").await.unwrap(),
+        "created-user-id"
+    );
+    assert!(matches!(
+        client.get_user_id_by_username("empty").await,
+        Err(crate::error::FusionAuthClientError::UserDoesNotExist)
+    ));
+    assert!(matches!(
+        client.get_user_id_by_username("down").await,
+        Err(crate::error::FusionAuthClientError::Upstream { .. })
+    ));
 }
 
 #[tokio::test]
