@@ -1,6 +1,21 @@
+import {
+  createMemoryHistory,
+  createMemoryPaneStore,
+  createSplitRouter,
+} from '@app/lib/split-router';
+import { SplitRouterProvider } from '@app/lib/split-router/solid/context';
+import { PaneScope } from '@app/lib/split-router/solid/pane-scope';
+import {
+  appRoutes,
+  createTestPolicy,
+} from '@app/lib/split-router/tests/fixtures';
 import { EditorView } from '@codemirror/view';
 import { hasAutomaticReloadHolds } from '@core/util/reloadForNewerBuild';
-import { render } from '@solidjs/testing-library';
+import { resetQueryAccountSession } from '@queries/auth/account-scope';
+import { authKeys } from '@queries/auth/keys';
+import { queryClient } from '@queries/client';
+import { fireEvent, render, screen } from '@solidjs/testing-library';
+import { ImperativeDialogHost } from '@ui';
 import { createSignal } from 'solid-js';
 import { expect, it, onTestFinished, vi } from 'vitest';
 import { CodeMirror } from './CodeMirror';
@@ -26,6 +41,56 @@ function openEditor(save: (text: string) => Promise<void>) {
 function warnsBeforeReload() {
   return !window.dispatchEvent(new Event('beforeunload', { cancelable: true }));
 }
+
+it('keeps a failing save in its pane until it finishes or the user agrees to leave', async () => {
+  const router = createSplitRouter({
+    routes: appRoutes,
+    history: createMemoryHistory('/drive'),
+    paneStore: createMemoryPaneStore(),
+    policy: createTestPolicy().policy,
+  });
+  onTestFinished(() => router.dispose());
+  const pane = router.panes()[0]!;
+  const [text, setText] = createSignal('original');
+  const first = Promise.withResolvers<void>();
+  let saving = first.promise;
+  render(() => (
+    <SplitRouterProvider router={router}>
+      <ImperativeDialogHost />
+      <PaneScope pane={pane}>
+        <CodeMirror
+          text={text()}
+          readOnly={false}
+          onTextChange={setText}
+          onSave={() => saving}
+        />
+      </PaneScope>
+    </SplitRouterProvider>
+  ));
+  const view = EditorView.findFromDOM(screen.getByRole('textbox'))!;
+  view.dispatch({ changes: { from: 0, insert: 'pending ' } });
+  view.contentDOM.dispatchEvent(new FocusEvent('blur'));
+  const leaving = router.navigatePane(pane, '/home');
+  first.reject(new Error('offline'));
+  fireEvent.click(await screen.findByRole('button', { name: 'Keep editing' }));
+  expect((await leaving).status).toBe('cancelled');
+  expect(view.state.doc.toString()).toBe('pending original');
+  expect(warnsBeforeReload()).toBe(true);
+
+  const slow = Promise.withResolvers<void>();
+  saving = slow.promise;
+  view.contentDOM.dispatchEvent(new FocusEvent('blur'));
+  view.dispatch({ changes: { from: 0, insert: 'latest ' } });
+  const last = Promise.withResolvers<void>();
+  saving = last.promise;
+  const retry = router.navigatePane(pane, '/home');
+  slow.resolve();
+  await slow.promise;
+  expect(warnsBeforeReload()).toBe(true);
+  last.resolve();
+  expect((await retry).status).toBe('committed');
+  expect(warnsBeforeReload()).toBe(false);
+});
 
 it('protects a read-only draft without writing it or holding a closed editor', () => {
   const writes: string[] = [];
@@ -147,4 +212,22 @@ it('ignores a load of the in-flight version after a newer edit', async () => {
   await next.promise;
   expect(view.state.doc.toString()).toBe('draft two');
   expect(hasAutomaticReloadHolds()).toBe(false);
+});
+
+it('holds a failed final save after unmount only for the same login', async () => {
+  queryClient.setQueryData(authKeys.userInfo.queryKey, {
+    id: 'viewer',
+    authenticated: true,
+  });
+  onTestFinished(() => {
+    queryClient.removeQueries({ queryKey: authKeys.userInfo.queryKey });
+  });
+  const last = Promise.withResolvers<void>();
+  const { unmount } = openEditor(() => last.promise);
+  unmount();
+  last.reject(new Error('offline'));
+  await expect(last.promise).rejects.toThrow('offline');
+  expect(warnsBeforeReload()).toBe(true);
+  await resetQueryAccountSession();
+  expect(warnsBeforeReload()).toBe(false);
 });

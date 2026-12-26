@@ -433,7 +433,8 @@ per file line, never as Markdown.
 - `.txt` and other code types open in the code editor instead.
   For an HTML file, switch between **Code** and **Render** during a slow save.
   The editor, preview and downloaded copy should all keep the latest edit.
-  After a failed save, keep the file open until the retry succeeds.
+  After a failed save, choose **Keep editing** to stay in the file. If the
+  editor closes without saving, **Download draft** saves a plain-text copy.
 
 ## Downloading files
 
