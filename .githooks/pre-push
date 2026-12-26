@@ -1,0 +1,19 @@
+#!/bin/sh
+# Stops a push that would publish a private email address. SEANCE.md says how to
+# install it and why pull requests are merged through it.
+refs=$(cat)
+
+# Every commit GitHub's main does not have yet. Macro's own are public already.
+for new in $(printf '%s\n' "$refs" | cut -d' ' -f2 | grep '[^0]'); do
+  people=$(git log "$new" --not origin/main --remotes=upstream \
+    --format='%h author <%ae>%n%h committer <%ce>%n%(trailers:key=Co-authored-by)') || exit 1
+  private=$(printf '%s\n' "$people" | grep '<' |
+    grep -viE '<([^<>]+@users\.noreply\.github\.com|noreply@(github|anthropic)\.com)>')
+  if [ -n "$private" ]; then
+    printf 'Not pushed: only no-reply addresses may be published.\n%s\n' "$private" >&2
+    exit 1
+  fi
+done
+
+# What Git LFS had here.
+printf '%s\n' "$refs" | git lfs pre-push "$@"

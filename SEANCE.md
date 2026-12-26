@@ -98,10 +98,13 @@ What to know about upstream:
 git remote add -t main --no-tags upstream https://github.com/macro-inc/macro.git
 git remote set-url --push upstream DISABLED
 gh repo set-default maexmisake/Seance-OS-macro-fork
+git config user.email "$(gh api user --jq '"\(.id)+\(.login)@users.noreply.github.com"')"
+cp .githooks/pre-push .git/hooks/pre-push
 ```
 
-The last line matters: on a fork, `gh pr create` can otherwise open the pull
-request on Macro's repository.
+The third line matters: on a fork, `gh pr create` can otherwise open the pull
+request on Macro's repository. The last two keep private email addresses out of this
+public repository: [Merging a pull request](#merging-a-pull-request).
 
 ### Taking an update
 
@@ -147,7 +150,7 @@ Update between milestones, or when we want a specific fix. Not on a schedule.
    hide it under one that is there.
 4. Check that `LICENSE.txt` is unchanged, GitHub Actions is still off and the app
    still starts. Then update the pinned commit above and commit.
-5. Open a pull request and merge it with **Create a merge commit**. Squash or
+5. Open a pull request and [merge it](#merging-a-pull-request). Squash or
    rebase would make git forget the update and repeat every conflict next time.
 
 Never use **Discard commits** in GitHub's "Sync fork" menu: it deletes our work.
@@ -181,7 +184,7 @@ For every agent working here. They come from what slowed V2 down.
 7. Run the checks that cover your change, once. No test campaigns.
 8. Work on a branch and open the pull request against this fork's `main`. Never
    force-push. Never deploy, add secrets or connect one of Macro's hosted
-   services without approval.
+   services without approval. Merge only [as described below](#merging-a-pull-request).
 9. Write "Seance" without an accent, for a reader who is not a developer.
 
 These parts of Macro's guide don't apply here: the `run-ci` label and `CI gate`,
@@ -190,6 +193,26 @@ the contributor licence agreement, PostHog, a postmortem for every fix, and
 Macro's tool servers (its hosted MCP server, PostHog, GoAlert, Datadog and a local
 Grafana) are removed from `.mcp.json`, `.cursor/mcp.json` and `opencode.json`. Only
 the local Chrome debugger is left.
+
+### Merging a pull request
+
+Never use GitHub's merge button, `gh pr merge`, GitHub's API or a merge tool such as
+T3's `pull_request_merge`. GitHub then writes the merge commit itself and can put the
+owner's private email address in it, for everyone to see. That happened with pull
+request 3.
+
+Once the owner approves, merge here and push:
+
+```sh
+git fetch origin && git switch main && git merge --ff-only origin/main
+git merge --no-ff -m "Merge pull request #<number> from <branch>" origin/<branch>
+git push origin main
+```
+
+The push first runs [.githooks/pre-push](.githooks/pre-push). It stops if a new commit
+names an author, committer or co-author with anything but a no-reply address. Correct
+the commit then; never skip the check with `--no-verify`. GitHub marks the pull request
+as merged by itself.
 
 ### On Windows
 
