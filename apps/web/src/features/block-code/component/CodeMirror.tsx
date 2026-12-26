@@ -73,7 +73,8 @@ export function CodeMirror(props: CodeMirrorProps) {
   const updateEditHold = () => {
     const dirty = latestText !== lastSavedText;
     const saving = savingText !== undefined;
-    if (saving || (!closed && !props.readOnly && dirty)) {
+    // Losing write access does not make a local draft safe to discard.
+    if (saving || (!closed && dirty)) {
       releaseEdit ??= holdPageForEdit();
     } else {
       releaseEdit?.();
@@ -293,7 +294,6 @@ export function CodeMirror(props: CodeMirrorProps) {
           readOnlyExtension(props.readOnly)
         ),
       });
-      updateEditHold();
     });
   });
 

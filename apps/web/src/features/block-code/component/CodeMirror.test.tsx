@@ -20,17 +20,48 @@ function openEditor(save: (text: string) => Promise<void>) {
   view.dispatch({
     changes: { from: 0, to: view.state.doc.length, insert: 'draft' },
   });
-  return { view, setReadOnly, text, setText };
+  return { view, setReadOnly, text, setText, unmount: editor.unmount };
 }
 
-it('holds an unsaved draft only while it is editable', () => {
-  const { view, setReadOnly } = openEditor(async () => {});
-  expect(hasAutomaticReloadHolds()).toBe(true);
+function warnsBeforeReload() {
+  return !window.dispatchEvent(new Event('beforeunload', { cancelable: true }));
+}
+
+it('protects a read-only draft without writing it or holding a closed editor', () => {
+  const writes: string[] = [];
+  const { view, setReadOnly, unmount } = openEditor(async (text) => {
+    writes.push(text);
+  });
   setReadOnly(true);
-  expect(hasAutomaticReloadHolds()).toBe(false);
+  view.contentDOM.dispatchEvent(new FocusEvent('blur'));
+  window.dispatchEvent(new Event('online'));
   expect(view.state.doc.toString()).toBe('draft');
-  setReadOnly(false);
+  expect(warnsBeforeReload()).toBe(true);
   expect(hasAutomaticReloadHolds()).toBe(true);
+  unmount();
+  expect(writes).toEqual([]);
+  expect(warnsBeforeReload()).toBe(false);
+  expect(hasAutomaticReloadHolds()).toBe(false);
+});
+
+it('keeps the warning after a failed write until the draft can be saved', async () => {
+  const first = Promise.withResolvers<void>();
+  const writes: string[] = [];
+  const { view, setReadOnly } = openEditor((text) => {
+    writes.push(text);
+    return writes.length === 1 ? first.promise : Promise.resolve();
+  });
+  view.contentDOM.dispatchEvent(new FocusEvent('blur'));
+  setReadOnly(true);
+  first.reject(new Error('write denied'));
+  await expect(first.promise).rejects.toThrow('write denied');
+  expect(warnsBeforeReload()).toBe(true);
+  setReadOnly(false);
+  expect(writes).toEqual(['draft']);
+  view.contentDOM.dispatchEvent(new FocusEvent('blur'));
+  await Promise.resolve();
+  expect(writes).toEqual(['draft', 'draft']);
+  expect(warnsBeforeReload()).toBe(false);
 });
 
 it('keeps the pending write safe through a stale load and a permission change', async () => {
