@@ -1,5 +1,5 @@
 use super::*;
-use aws_sdk_s3::config::{BehaviorVersion, Credentials, Region, retry::RetryConfig};
+use crate::outbound::tests::s3_client;
 use entity_registry_core::OwnerGrantPolicy;
 use entity_registry_db_utils::OwnedEntityRegistrar;
 use macro_db_migrator::MACRO_DB_MIGRATIONS;
@@ -13,18 +13,10 @@ use wiremock::{Mock, MockServer, ResponseTemplate};
 )]
 async fn word_uploads_preserve_recoverable_files_and_discard_stale_copies(pool: sqlx::PgPool) {
     let server = MockServer::start().await;
-    let s3 = aws_sdk_s3::config::Builder::new()
-        .behavior_version(BehaviorVersion::latest())
-        .region(Region::new("us-east-1"))
-        .credentials_provider(Credentials::new("test", "test", None, None, "test"))
-        .endpoint_url(server.uri())
-        .force_path_style(true)
-        .retry_config(RetryConfig::disabled())
-        .build();
     let registrar = OwnedEntityRegistrar::new(OwnerGrantPolicy::new(PgBotsRepo::new(pool.clone())));
     let uploads = WordUploads {
         repo: PgDocumentRepo::new(pool.clone(), registrar),
-        s3: aws_sdk_s3::Client::from_conf(s3),
+        s3: s3_client(&server),
         staging: "staging".into(),
         storage: "storage".into(),
     };

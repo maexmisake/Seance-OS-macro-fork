@@ -1,5 +1,7 @@
 //! Shared S3 UTF-8 object reader adapter.
 
+use aws_sdk_s3::{error::ProvideErrorMetadata, operation::RequestId};
+
 /// Error while reading an S3 object as UTF-8 text.
 #[derive(Clone, Debug, thiserror::Error)]
 pub enum S3Utf8ObjectReadError {
@@ -27,8 +29,8 @@ impl S3Utf8ObjectReader {
     }
 
     /// Read an S3 object body as UTF-8 text.
-    // The key and SDK error can contain the owner's address. The caller logs the safe path.
-    #[tracing::instrument(skip(self, key))]
+    // The object key and S3 response body can contain the owner's address.
+    #[tracing::instrument(err, skip(self, key))]
     pub async fn read_utf8(
         &self,
         bucket: &str,
@@ -45,7 +47,11 @@ impl S3Utf8ObjectReader {
                 if is_no_such_key_error(&error) {
                     S3Utf8ObjectReadError::Missing
                 } else {
-                    S3Utf8ObjectReadError::Read(format!("{error:?}"))
+                    S3Utf8ObjectReadError::Read(format!(
+                        "{error} (S3 {}, request {})",
+                        error.code().unwrap_or("unknown"),
+                        error.request_id().unwrap_or("unknown"),
+                    ))
                 }
             })?;
 
@@ -53,7 +59,7 @@ impl S3Utf8ObjectReader {
             .body
             .collect()
             .await
-            .map_err(|error| S3Utf8ObjectReadError::Read(format!("{error:?}")))?
+            .map_err(|error| S3Utf8ObjectReadError::Read(error.to_string()))?
             .into_bytes();
 
         String::from_utf8(bytes.to_vec())

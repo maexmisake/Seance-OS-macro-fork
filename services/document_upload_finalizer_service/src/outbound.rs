@@ -5,7 +5,7 @@ use aws_sdk_s3::{error::ProvideErrorMetadata, operation::RequestId};
 use documents_core::content::DocumentContent;
 use documents_core::models::DocumentError;
 use documents_outbound::pg_document_repo::PgDocumentRepo;
-use documents_outbound::s3_utf8_object_reader::{S3Utf8ObjectReadError, S3Utf8ObjectReader};
+use documents_outbound::s3_utf8_object_reader::S3Utf8ObjectReader;
 use entity_registry_core::BotFacts;
 use model_owner::Owner;
 use s3_key::{
@@ -46,13 +46,7 @@ impl S3DocumentObjectReader {
 
 impl DocumentObjectReader for S3DocumentObjectReader {
     async fn read_utf8_object(&self, bucket: &str, key: &str) -> Result<String, anyhow::Error> {
-        self.utf8_reader
-            .read_utf8(bucket, key)
-            .await
-            .map_err(|error| match error {
-                S3Utf8ObjectReadError::Read(_) => anyhow::anyhow!("S3 upload read failed"),
-                other => other.into(),
-            })
+        Ok(self.utf8_reader.read_utf8(bucket, key).await?)
     }
 }
 
@@ -189,9 +183,12 @@ fn upgraded_format(target: FileType) -> Result<UpgradedOfficeFormat, DocumentErr
 }
 
 // S3's message and debug output can include the owner's email in the object key.
-fn s3_error(operation: &str, error: impl ProvideErrorMetadata + RequestId) -> anyhow::Error {
+fn s3_error(
+    operation: &str,
+    error: impl ProvideErrorMetadata + RequestId + std::fmt::Display,
+) -> anyhow::Error {
     anyhow::anyhow!(
-        "{operation} failed (S3 {}, request {})",
+        "{operation} failed: {error} (S3 {}, request {})",
         error.code().unwrap_or("unknown"),
         error.request_id().unwrap_or("unknown")
     )
