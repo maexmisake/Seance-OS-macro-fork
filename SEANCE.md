@@ -19,8 +19,8 @@ system.
 
 ### Milestones
 
-Milestones 1–4 are complete. Milestone 5 prepares the personal workspace for
-daily use. Branding and interface changes can wait.
+Milestones 1–5 are complete. V1 runs locally in Docker Desktop. The move to
+Unraid has not started. Branding and interface changes can wait.
 
 1. Establish the fork (done)
 2. Run it in Docker Desktop on Windows (done). How to start, stop and rebuild it is
@@ -28,8 +28,8 @@ daily use. Branding and interface changes can wait.
 3. Cut the app down to V1 scope (done)
 4. Consolidate containers and services (done). The [V1 stack](self-host/README.md#what-runs)
    has 18 running containers and two setup jobs.
-5. Stabilize and prepare V1. [Back up, restore, upgrade and roll back](self-host/README.md#your-data)
-   before considering a move to another computer.
+5. Stabilize and prepare V1 (done). See [upgrades and rollback](self-host/README.md#upgrade-an-existing-installation)
+   and [backup and recovery](self-host/README.md#your-data).
 6. Deploy to Unraid
 7. Introduce agents as teammates
 8. Expand features gradually

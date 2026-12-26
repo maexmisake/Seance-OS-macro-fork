@@ -54,7 +54,9 @@ Macro runs these in its cloud, and its own local setup leaves them out too.
   browser sessions deny them. The inbox works independently.
 - Edit a code file in one tab or on one device at a time. Each save replaces
   the whole file, so the last save wins. Checking the file version before
-  writing belongs with collaborative editing.
+  writing belongs with collaborative editing. If a final save fails after
+  closing the file, [download the draft](../../self-host/README.md#what-does-not-work)
+  before signing out. The next login cannot recover it.
 - A forced shutdown or a browser that skips the unsaved-work warning can
   interrupt the last edits. Keep the editor open if the browser cannot
   write to local storage and the server is unreachable. A reload can then
@@ -114,6 +116,13 @@ tables as the harness. Keep one owner for those routes.
   models and on a second mailbox; they depend on the role `self_serve`.
 - **AI:** new tasks go to OpenAI again (to find duplicates) once `OPENAI_BASE_URL` is
   taken out of `services.env`.
+- **Agent web tools.** Document storage logs a missing `TAVILY_API_KEY` at
+  startup. Leave it unset in V1. The agent tools `WebSearch` and `WebFetch`
+  use it. Workspace search and the separate `web-fetch` service run without it.
+- **Native app updates.** With neither `BUNDLE_UPDATE_POLICY_JSON` nor
+  `BUNDLE_UPDATE_POLICY_FILE` set, authentication logs both missing settings
+  and uses the default policy. Decide how to distribute updates if native
+  apps enter scope. Browser sign-in needs neither setting.
 - **WhatsApp, automatic tagging and AI suggestions:** a word less in `VITE_SEANCE_OFF`
   is not enough. WhatsApp also needs `enable-whatsapp-linked`, at `/flagpig/`. Tagging is
   two routines: "Tag new documents" comes with `automations`, "Tag new email" needs
@@ -165,6 +174,10 @@ prove their identity. No stored files, volumes or keys need moving for this upda
   server currently gets administrator rights on its own database server. It
   must never get those rights over the workspace. The local mailbox still
   delivers the codes used to sign in.
+- **Browser cache.** Signing in or out can log `Cache permission changed`
+  when a read finishes under the previous login. Keep the check that rejects
+  that result. Revisit how it is logged if it obscures real failures.
+  Investigate repeated errors during normal use separately.
 - **Live changes and search.** Kafka feeds the app's lists, notifications and
   search. Redis keeps short-lived state and delivers live changes. Plain Redis
   7.4.7 could not open the existing Redis Stack file because it contains module
@@ -214,6 +227,14 @@ prove their identity. No stored files, volumes or keys need moving for this upda
   with the installation. Rehearse recovery on the target host before moving
   anything. Confirm its disk space, permissions, HTTPS trust, routing and
   restart behavior. No migration has been made.
+- Keep an encrypted copy on another disk. The offline archive contains the
+  vault and its keys. It does not contain Docker images. For offline rollback,
+  save the images separately and check that the export includes the expected
+  tags. Docker can export a digest-pinned image without its tag.
+- Compare restored files while the services are stopped. After startup the
+  identity server records its node and heartbeat, search checks for missing
+  documents and the sync worker can update internal metadata. Compare the
+  workspace records and document contents separately before signing in.
 - Building needs about 14 GB of memory for the largest service. A small
   server should receive matching prebuilt images. Publishing images and
   enabling GitHub Actions still need separate decisions.
