@@ -7,7 +7,10 @@ import { clearPipedreamCallbacks } from '@core/pipedream/connect-callback';
 import { syncLoginStorage } from '@core/util/cookies';
 import { isTauri } from '@core/util/platform';
 import { clearPostLoginRedirect } from '@core/util/postLoginRedirect';
-import { hasUnsavedPageEdits } from '@core/util/reloadForNewerBuild';
+import {
+  hasUnsavedPageEdits,
+  releasePageEditHolds,
+} from '@core/util/reloadForNewerBuild';
 import { clearRegisteredCaches } from '@graphql-cache/lifecycle';
 import { getOrCreateCacheScope, rotateCacheScope } from '@graphql-cache/scope';
 import { type Span, Telemetry } from '@macro-inc/observability';
@@ -333,6 +336,7 @@ export function useLogout() {
     // authenticated. Time-boxed so a hung request can't block logout.
     await raceTimeout(unregisterPushRegistrationsForLogout(), 3000);
     await signOutDevice();
+    releasePageEditHolds();
     analytics.track('sign_out');
     analytics.reset();
 

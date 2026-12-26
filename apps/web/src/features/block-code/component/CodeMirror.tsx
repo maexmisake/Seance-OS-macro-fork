@@ -181,7 +181,7 @@ export function CodeMirror(props: CodeMirrorProps) {
       const stillLeaving = () => {
         if (closed || signal.aborted) return false;
         if (latestText === draft) return true;
-        toast.alert('File kept open because you made another edit.');
+        toast.alert('File kept open because the text changed.');
         return false;
       };
       await raceTimeout(finishSaving(), 3_000);

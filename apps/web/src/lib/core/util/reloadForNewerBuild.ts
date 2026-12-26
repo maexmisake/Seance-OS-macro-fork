@@ -101,6 +101,11 @@ export function hasUnsavedPageEdits(): boolean {
   return editHolds.size > 0;
 }
 
+/** Once signed out, cancelling the browser redirect cannot recover that login's drafts. */
+export function releasePageEditHolds(): void {
+  for (const release of editHolds) release();
+}
+
 /**
  * The mobile updater applies a finished bundle when the app returns to the
  * foreground, without asking this page, so a hold has to reach it too. A new
@@ -329,5 +334,5 @@ export function resetReloadForNewerBuildForTests(): void {
   scheduled = false;
   nativeHoldSyncing = false;
   holds.clear();
-  for (const release of editHolds) release();
+  releasePageEditHolds();
 }
