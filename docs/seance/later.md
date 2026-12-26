@@ -152,7 +152,7 @@ tables as the harness. Keep one owner for those routes.
   through another company also needs `fusionauth` on the network `services` again
   (`docker-compose.yml`).
 
-## Further consolidation after milestone 4
+## Deployment limits after milestone 4
 
 V1 runs [18 containers and two setup jobs](../../self-host/README.md#what-runs).
 The main remaining savings need changes to how data is stored or how services
@@ -172,7 +172,9 @@ prove their identity. No stored files, volumes or keys need moving for this upda
   7.4.7 could not open the existing Redis Stack file because it contains module
   records. Keep the modules until there is a tested migration. Search still
   needs its own index and ICU analysis. Its file reader uses native PDF code,
-  so a crash there stays separate from saving documents.
+  so a crash there stays separate from saving documents. The standalone
+  upload worker can run without a document storage key. It warns when it
+  cannot announce a file to search. The installer supplies that key.
 - **Files and passwords.** LocalStack provides S3, SQS, DynamoDB and KMS.
   Replacing the frozen 4.14 release means preserving object keys and URLs,
   pending jobs, metadata and the signing key trusted by OpenBao. The vault
@@ -197,6 +199,10 @@ prove their identity. No stored files, volumes or keys need moving for this upda
   The editor explains the limit and offers the original for download. The
   upload indicator can stay visible for another 15 seconds. The old job
   socket's cloud-only PDF operations remain unavailable.
+- **Permanent deletion.** Both the stored files and any remaining Word
+  uploads must be removed before the queue can discard a deletion. If one
+  bucket fails, the worker still tries the other. A prolonged storage outage
+  can outlast queue retention. Check for leftover files after such an outage.
 - **Account cleanup.** If someone reuses a deleted address immediately, the
   old cleanup job can see the new profile and refuse to delete its contact
   lists. After 120 failed deliveries
@@ -208,7 +214,8 @@ prove their identity. No stored files, volumes or keys need moving for this upda
 
 - "Macro" is still in the tab title, the sign-in page, the "/" menu, themes and
   messages.
-- There is no backup or restore.
+- There is no built-in backup or restore. Keep a [manual offline copy](../../self-host/README.md#your-data)
+  outside Docker Desktop to survive a reset or disk failure.
 - `web-fetch` receives only the keys it needs. Other services still mount the
   shared secrets volume, including the key that signs the services' certificates.
   Give each service only what it needs.

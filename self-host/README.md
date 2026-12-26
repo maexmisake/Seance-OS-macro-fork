@@ -29,9 +29,10 @@ Then open **http://localhost:8090**.
 ## Upgrade an existing installation
 
 Finish any uploads, close the app and keep your current `.env` file, port and
-Compose project name. Note the revision you are running with `git rev-parse HEAD`
-before updating the checkout. For the last version before milestone 4 it was
-`8d873572ab`.
+Compose project name. Before updating the checkout, note the revision with
+`git rev-parse HEAD`. For the last version before milestone 4 it was `8d873572ab`.
+Stop the previous version with `docker compose stop` in `self-host`. Check that
+all its containers have stopped before taking an [offline copy](#your-data).
 
 In `self-host`, run the following commands one at a time. Stop on an error.
 The first removes this project's containers, including retired workers that
@@ -45,8 +46,10 @@ docker compose ps -a
 ```
 
 Expect 18 running containers and two jobs, `secrets` and `provision`, that
-exited with code 0. Reopen the app and reload any old tabs. The data format is
-unchanged. Leave the old `seance_agent-git` volume in place.
+exited with code 0. Reopen the app and reload any old tabs. Check a saved
+document, a file download, search and the password vault before retiring a
+backup. The data format is unchanged. Leave the old `seance_agent-git` volume
+in place.
 
 ### Go back to milestone 3
 
@@ -104,6 +107,13 @@ start with `seance_`. They survive stopping, restarting, rebuilding and
 
 **`docker compose down -v` deletes all of it.** So does removing those volumes
 in Docker Desktop. Going back to an older image cannot recover a deleted volume.
+
+For an offline copy, save all the project's volumes together while Seance is
+stopped. Keep each volume's name, contents, ownership and permissions. Include
+the secrets, file store, vault and both databases from the same stop. Without
+the original keys, the vault may be unreadable. Protect the copy like the
+workspace itself. A second volume in Docker Desktop will also be lost if you
+reset Docker Desktop.
 
 ## What does not work
 

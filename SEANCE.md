@@ -19,13 +19,14 @@ system.
 
 ### Milestones
 
-Only the current milestone is work. The others are context.
+Milestones 1–4 are complete. No milestone is currently in progress.
 
 1. Establish the fork (done)
 2. Run it in Docker Desktop on Windows (done). How to start, stop and rebuild it is
    in [self-host/README.md](self-host/README.md)
 3. Cut the app down to V1 scope (done)
-4. **Consolidate containers and services** (current)
+4. Consolidate containers and services (done). The [V1 stack](self-host/README.md#what-runs)
+   has 18 running containers and two setup jobs.
 5. Stabilize and brand Seance OS V1
 6. Deploy to Unraid
 7. Introduce agents as teammates
