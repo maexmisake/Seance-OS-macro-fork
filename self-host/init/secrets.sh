@@ -8,7 +8,8 @@
 set -eu
 umask 022
 cd /secrets
-mkdir -p values rpc web-fetch
+mkdir -p values rpc postgres fusionauth-db fusionauth provision workspace \
+  web-fetch sync-service lexical-service
 
 # keep <name> <command...>: the command's output, saved the first time.
 keep() {
@@ -44,6 +45,7 @@ keep rpc_ca.pem openssl req -x509 -new -key values/rpc_ca.key -days 3650 \
   -addext basicConstraints=critical,CA:TRUE,pathlen:0 \
   -addext keyUsage=critical,keyCertSign,cRLSign
 for service in authentication-service document-storage-service search-processing-service; do
+  mkdir -p "$service/rpc/$service"
   [ -s "rpc/$service/ca.pem" ] && continue
   mkdir -p "rpc/$service"
   openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:P-256 \
@@ -61,42 +63,76 @@ done
 database="postgres://macro:$(value postgres_password)@postgres:5432/macrodb"
 internal=$(value internal_key)
 
-# The only secrets mounted in the service that fetches outside URLs.
+# Only this setup job sees values/ and the CA key. Rebuild the read-only
+# directories from the original installation on every start, including upgrades.
+for service in authentication-service document-storage-service search-processing-service; do
+  for file in ca.pem cert.pem key.pem; do
+    save "$service/rpc/$service/$file" < "rpc/$service/$file"
+  done
+done
+save postgres/password < values/postgres_password
+save fusionauth-db/password < values/fusionauth_db_password
+save provision/services.env <<EOF
+export DATABASE_URL='$database'
+EOF
+
+# All four public APIs verify the same browser tokens.
 save web-fetch/services.env <<EOF
 export INTERNAL_API_KEY='$internal'
 export JWT_SECRET_KEY='$(value jwt_secret)'
 export MACRO_API_TOKEN_PUBLIC_KEY='$(value api_token.pub)'
 EOF
 
-# Read by images/start-service.sh, on top of services.env.
-save services.env <<EOF
+save authentication-service/services.env <<EOF
+$(cat web-fetch/services.env)
 export DATABASE_URL='$database'
-export DATABASE_URL_READONLY='$database'
-export MACRO_DB_URL='$database'
-export INTERNAL_API_SECRET_KEY='$internal'
-export INTERNAL_API_KEY='$internal'
-export INTERNAL_AUTH_KEY='$internal'
-export AUTHENTICATION_SERVICE_SECRET_KEY='$internal'
-export SYNC_SERVICE_AUTH_KEY='$internal'
 export SERVICE_INTERNAL_AUTH_KEY='$internal'
-export DOCUMENT_STORAGE_SERVICE_AUTH_KEY='$internal'
-export DSS_INTERNAL_AUTH_KEY='$internal'
-export DOCUMENT_PERMISSION_JWT='$(value document_permission)'
-export DOCUMENT_PERMISSIONS_SECRET='$(value document_permission)'
-export INTERNAL_CALL_SECRET='$(value internal_call)'
-export URL_SIGNING_HMAC='$(value url_signing)'
 export ACCOUNT_LINK_STATE_SECRET='$(value account_link_state)'
-export FUSIONAUTH_API_KEY='$(value fusionauth_api_key)'
 export FUSIONAUTH_API_KEY_SECRET_KEY='$(value fusionauth_api_key)'
 export FUSIONAUTH_CLIENT_SECRET_KEY='$(value fusionauth_client_secret)'
-export JWT_SECRET_KEY='$(value jwt_secret)'
-export MCP_CREDENTIALS_KEY_SECRET_NAME='$(value mcp_credentials)'
 export MACRO_API_TOKEN_PRIVATE_SECRET_KEY='$(value api_token.key)'
-export MACRO_API_TOKEN_PUBLIC_KEY='$(value api_token.pub)'
+EOF
+
+save document-storage-service/services.env <<EOF
+$(cat web-fetch/services.env)
+export DATABASE_URL='$database'
+export DATABASE_URL_READONLY='$database'
+export SYNC_SERVICE_AUTH_KEY='$internal'
+export DOCUMENT_STORAGE_SERVICE_AUTH_KEY='$internal'
+export DOCUMENT_PERMISSION_JWT='$(value document_permission)'
+export MCP_CREDENTIALS_KEY_SECRET_NAME='$(value mcp_credentials)'
+EOF
+
+save search-processing-service/services.env <<EOF
+export DATABASE_URL='$database'
+export DATABASE_URL_READONLY='$database'
+export INTERNAL_API_KEY='$internal'
+export INTERNAL_API_SECRET_KEY='$internal'
+EOF
+
+save workspace/services.env <<EOF
+$(cat web-fetch/services.env)
+export DATABASE_URL='$database'
+export MACRO_DB_URL='$database'
+export INTERNAL_API_SECRET_KEY='$internal'
+export SYNC_SERVICE_AUTH_KEY='$internal'
+export DOCUMENT_STORAGE_SERVICE_AUTH_KEY='$internal'
+export URL_SIGNING_HMAC='$(value url_signing)'
+EOF
+
+save sync-service/services.env <<EOF
+export INTERNAL_API_SECRET_KEY='$internal'
+export DSS_INTERNAL_AUTH_KEY='$internal'
+export DOCUMENT_PERMISSIONS_SECRET='$(value document_permission)'
+EOF
+
+save lexical-service/services.env <<EOF
+export INTERNAL_AUTH_KEY='$internal'
+export SYNC_SERVICE_AUTH_KEY='$internal'
 EOF
 
 # Read by the sign-in server; init/kickstart.json picks its values out of here.
-save fusionauth.env <<EOF
+save fusionauth/fusionauth.env <<EOF
 export DATABASE_ROOT_PASSWORD='$(value fusionauth_db_password)'
 export DATABASE_PASSWORD='$(value fusionauth_db_password)'
 export SEANCE_API_KEY='$(value fusionauth_api_key)'
