@@ -351,7 +351,7 @@ async fn s3_put_or_copy(
 
 #[tokio::test]
 #[cfg(not(feature = "local"))]
-async fn purging_word_staging_leaves_other_documents_and_owners_alone() {
+async fn a_failed_bucket_does_not_prevent_the_other_purge_or_widen_its_scope() {
     use s3_key::build_docx_staging_bucket_document_key;
 
     let server = FakeS3Server::start().await;
@@ -360,20 +360,25 @@ async fn purging_word_staging_leaves_other_documents_and_owners_alone() {
     let staged = build_docx_staging_bucket_document_key(&owner, "doc", 1);
     let neighbor = build_docx_staging_bucket_document_key(&owner, "doc2", 1);
     let unrelated = build_docx_staging_bucket_document_key(&other, "doc", 1);
-    for key in [&staged, &neighbor, &unrelated] {
+    for key in [&neighbor, &unrelated] {
         server.put_raw(key, "application/octet-stream", vec![1]);
     }
-    crate::service::s3::delete::delete_staged_word_files(
-        &server.client(),
-        TEST_BUCKET,
-        &owner,
-        "doc",
-    )
-    .await
-    .unwrap();
-    assert!(server.get_raw(&staged).is_none());
-    assert!(server.get_raw(&neighbor).is_some());
-    assert!(server.get_raw(&unrelated).is_some());
+    // The fake serves only TEST_BUCKET.
+    for (storage, staging) in [(TEST_BUCKET, "missing"), ("missing", TEST_BUCKET)] {
+        server.put_raw(&staged, "application/octet-stream", vec![1]);
+        crate::service::s3::delete::delete_document(
+            &server.client(),
+            storage,
+            Some(staging),
+            &owner,
+            "doc",
+        )
+        .await
+        .unwrap_err();
+        assert!(server.get_raw(&staged).is_none());
+        assert!(server.get_raw(&neighbor).is_some());
+        assert!(server.get_raw(&unrelated).is_some());
+    }
 }
 
 async fn s3_list(
@@ -1433,6 +1438,7 @@ async fn full_office_runtime_lifecycle_over_real_postgres_fake_sync_and_fake_s3(
     crate::service::s3::delete::delete_document(
         &s3_client,
         TEST_BUCKET,
+        None,
         &owner,
         &xlsm_id.to_string(),
     )

@@ -58,25 +58,12 @@ pub(in crate::service::s3) async fn delete_objects(
     Ok(())
 }
 
-/// A permanent deletion still knows the owner after the database row is gone.
-pub(crate) async fn delete_staged_word_files(
-    client: &s3::Client,
-    bucket: &str,
-    owner: &Owner,
-    document_id: &str,
-) -> anyhow::Result<()> {
-    if cfg!(feature = "local") {
-        return Ok(());
-    }
-    let prefix = build_cloud_storage_bucket_document_prefix(owner, document_id);
-    delete_prefix_objects(client, bucket, &format!("{prefix}/")).await
-}
-
 /// Deletes all document instances stored under an owner's document
-#[instrument(skip(client))]
+#[instrument(skip(client, owner))]
 pub(crate) async fn delete_document(
     client: &s3::Client,
     bucket: &str,
+    word_staging: Option<&str>,
     owner: &Owner,
     document_id: &str,
 ) -> anyhow::Result<()> {
@@ -84,27 +71,19 @@ pub(crate) async fn delete_document(
         return Ok(());
     }
 
-    let mut to_delete: Vec<String> = Vec::new();
-
-    let prefix = build_cloud_storage_bucket_document_prefix(owner, document_id);
-    let resp = client
-        .list_objects_v2()
-        .bucket(bucket)
-        .prefix(prefix)
-        .send()
-        .await?;
-
-    for object in resp.contents() {
-        if let Some(key) = object.key() {
-            to_delete.push(key.to_string());
-        }
-    }
-
-    if !to_delete.is_empty() {
-        delete_objects(client, bucket, to_delete).await?;
-    }
+    let prefix = format!(
+        "{}/",
+        build_cloud_storage_bucket_document_prefix(owner, document_id)
+    );
+    // Remove the source first, but a staging outage must not prevent the main purge.
+    let staged = match word_staging {
+        Some(staging) => delete_prefix_objects(client, staging, &prefix).await,
+        None => Ok(()),
+    };
+    delete_prefix_objects(client, bucket, &prefix).await?;
     delete_artifact_files(client, bucket, document_id).await?;
-    delete_office_asset_files(client, bucket, document_id).await
+    delete_office_asset_files(client, bucket, document_id).await?;
+    staged
 }
 
 /// Delete an artifact's version files, kept once per artifact under their
