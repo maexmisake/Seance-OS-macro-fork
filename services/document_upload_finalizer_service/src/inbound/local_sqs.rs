@@ -11,7 +11,11 @@ use shared_types::document::FileType;
 use sqs_client::{ReceivedMessage, SQS};
 
 use crate::AppContext;
+use crate::app::{UploadOutcome, upload_path};
 use crate::inbound::s3_notification::object_created_events_from_body;
+
+#[cfg(test)]
+mod test;
 
 const LOCALSTACK_ACCOUNT_ID: &str = "000000000000";
 const QUEUE_NAME: &str = "document-upload-finalizer-queue";
@@ -31,13 +35,14 @@ pub async fn run_local_sqs_worker(context: Arc<AppContext>) -> Result<(), anyhow
     let sqs = SQS::new(aws_sdk_sqs::Client::new(
         &macro_aws_config::get_macro_aws_config().await,
     ));
-    let document_storage = match DocumentStorageServiceAuthKey::new() {
-        Some(auth_key) => Some(DocumentStorageServiceClient::new(
-            auth_key.to_string(),
-            DocumentStorageServiceUrl::new()?.to_string(),
-        )),
-        None => None,
-    };
+    let document_storage =
+        match DocumentStorageServiceAuthKey::new().filter(|key| !key.as_ref().trim().is_empty()) {
+            Some(auth_key) => Some(DocumentStorageServiceClient::new(
+                auth_key.to_string(),
+                DocumentStorageServiceUrl::new()?.to_string(),
+            )),
+            None => None,
+        };
 
     let documents = poll_forever(
         &context,
@@ -45,17 +50,28 @@ pub async fn run_local_sqs_worker(context: Arc<AppContext>) -> Result<(), anyhow
         &queue_url,
         Uploads::Documents(document_storage.as_ref()),
     );
-    let Some(word_url) = WordUploadQueueUrl::new() else {
+    let Some((word_url, storage)) =
+        word_queue(WordUploadQueueUrl::new(), document_storage.as_ref())
+    else {
         return documents.await;
     };
-    let storage = document_storage
-        .as_ref()
-        .context("Word imports require document storage")?;
     // A slow archive must not delay other uploads or take a batch of leases.
     tokio::select! {
         result = documents => result,
         result = poll_forever(&context, &sqs, word_url.as_ref(), Uploads::Word(storage)) => result,
     }
+}
+
+fn word_queue(
+    url: Option<WordUploadQueueUrl>,
+    storage: Option<&DocumentStorageServiceClient>,
+) -> Option<(WordUploadQueueUrl, &DocumentStorageServiceClient)> {
+    let url = url.filter(|url| !url.as_ref().trim().is_empty())?;
+    let Some(storage) = storage else {
+        tracing::warn!("Word imports paused because DOCUMENT_STORAGE_SERVICE_AUTH_KEY is missing");
+        return None;
+    };
+    Some((url, storage))
 }
 
 fn default_queue_url() -> String {
@@ -100,53 +116,69 @@ async fn poll_forever(
                 continue;
             };
             match handle_message(context, &message, uploads).await {
-                Ok(()) => {
+                Ok(UploadOutcome::Finished) => {
                     if let Err(error) = sqs.delete_message(queue_url, receipt).await {
                         tracing::error!(error=?error, "failed to delete processed upload message");
                     }
+                    continue;
                 }
-                Err(error) => {
-                    tracing::error!(error=?error, "upload processing failed; leaving it on the queue");
-                    if matches!(uploads, Uploads::Word(_)) {
-                        // Retry promptly at startup, then back off to four minutes.
-                        let delay = 2_i32
-                            .saturating_pow(message.receive_count.unwrap_or(1))
-                            .min(240);
-                        if let Err(error) = sqs
-                            .change_message_visibility(queue_url, receipt, delay)
-                            .await
-                        {
-                            tracing::warn!(error=?error, "could not reschedule Word import");
-                        }
-                    }
+                Ok(UploadOutcome::AwaitingRestore) => {}
+                Err(error) => tracing::error!(
+                    error = %error,
+                    message_id = message.message_id.as_deref(),
+                    attempt = message.receive_count,
+                    "upload processing failed; leaving it on the queue"
+                ),
+            }
+            if matches!(uploads, Uploads::Word(_)) {
+                // Retry promptly at startup, then back off to four minutes.
+                let delay = 2_i32
+                    .saturating_pow(message.receive_count.unwrap_or(1))
+                    .min(240);
+                if let Err(error) = sqs
+                    .change_message_visibility(queue_url, receipt, delay)
+                    .await
+                {
+                    tracing::warn!(error=?error, "could not reschedule Word import");
                 }
             }
         }
     }
 }
 
+#[tracing::instrument(skip_all, fields(message_id = message.message_id.as_deref(), attempt = message.receive_count))]
 async fn handle_message(
     context: &AppContext,
     message: &ReceivedMessage,
     uploads: Uploads<'_>,
-) -> Result<(), anyhow::Error> {
+) -> Result<UploadOutcome, anyhow::Error> {
     let Some(body) = &message.body else {
         tracing::warn!("upload message had no body");
-        return Ok(());
+        return Ok(UploadOutcome::Finished);
     };
 
     let events = match object_created_events_from_body(body) {
         Ok(events) => events,
         Err(error) => {
             tracing::warn!(error=?error, "discarding malformed document upload finalizer SQS message");
-            return Ok(());
+            return Ok(UploadOutcome::Finished);
         }
     };
 
+    let mut outcome = UploadOutcome::Finished;
     for event in events {
         let document_storage = match uploads {
             Uploads::Word(storage) if event.bucket == context.word.staging => {
-                context.word.finish(&event.key, storage).await?;
+                if let UploadOutcome::AwaitingRestore = context
+                    .word
+                    .finish(&event.key, storage)
+                    .await
+                    .with_context(|| {
+                        format!("failed to import Word upload {}", upload_path(&event.key))
+                    })?
+                {
+                    outcome = UploadOutcome::AwaitingRestore;
+                }
                 continue;
             }
             Uploads::Documents(storage) if event.bucket == context.word.storage => storage,
@@ -159,15 +191,20 @@ async fn handle_message(
         context
             .handle_object_created(event)
             .await
-            .context("failed to finalize upload")?;
+            .with_context(|| format!("failed to finalize upload {}", upload_path(&key)))?;
         if let Some(document_storage) = document_storage {
             announce_content(document_storage, &key)
                 .await
-                .context("failed to announce uploaded content")?;
+                .with_context(|| {
+                    format!(
+                        "failed to announce uploaded content for {}",
+                        upload_path(&key)
+                    )
+                })?;
         }
     }
 
-    Ok(())
+    Ok(outcome)
 }
 
 /// Search reads a file once its content is announced. Macro's cloud does that

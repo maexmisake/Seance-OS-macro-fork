@@ -37,6 +37,10 @@ documents_core = {workspace = true,  default-features = false}
 documents_outbound = {workspace = true, features = ["markdown_init"], default-features = false}
 service_urls = {workspace = true}
 
+[dev-dependencies]
+macro_db_migrator = { workspace = true }
+wiremock = { workspace = true }
+
 [[bin]]
 name = "document_upload_finalizer_local_worker"
 path = "src/bin/local_worker.rs"

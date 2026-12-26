@@ -22,6 +22,24 @@ pub struct ObjectCreated {
     pub key: String,
 }
 
+/// The first segment of an upload key can be an email address.
+pub(crate) fn upload_path(key: &str) -> &str {
+    key.split_once('/')
+        .map(|(_, path)| path)
+        .filter(|path| {
+            path.contains('/')
+                && path
+                    .bytes()
+                    .all(|c| c.is_ascii_alphanumeric() || matches!(c, b'-' | b'_' | b'.' | b'/'))
+        })
+        .unwrap_or("<unknown>")
+}
+
+pub(crate) enum UploadOutcome {
+    Finished,
+    AwaitingRestore,
+}
+
 /// Application use case for finalizing document uploads from object-created events.
 pub struct DocumentUploadFinalizer<P, O, U> {
     document_port: P,
@@ -55,7 +73,7 @@ where
     U: LegacyOfficeUpgradeStoragePort,
 {
     /// Handle one object-created event.
-    #[tracing::instrument(skip(self, markdown_initializer), err)]
+    #[tracing::instrument(skip_all, fields(object = upload_path(&event.key)))]
     pub async fn handle_object_created<M>(
         &self,
         event: ObjectCreated,
@@ -66,8 +84,8 @@ where
     {
         let document_key = match DocumentKey::from_s3_key(&event.key) {
             Ok(document_key) => document_key,
-            Err(error) => {
-                tracing::warn!(key=%event.key, error=?error, "skipping unparseable document storage key");
+            Err(_) => {
+                tracing::warn!("skipping unparseable document storage key");
                 return Ok(());
             }
         };
@@ -79,20 +97,17 @@ where
                 | DocumentKey::UpgradedOffice { .. }
         );
         if !is_finalizable_key {
-            tracing::trace!(key=%event.key, ?document_key, "skipping non-finalizable document storage key");
+            tracing::trace!("skipping non-finalizable document storage key");
             return Ok(());
         }
 
         let document_id = document_key.document_id().ok_or_else(|| {
-            anyhow::anyhow!(
-                "finalizable document key did not include a document id: {}",
-                event.key
-            )
+            anyhow::anyhow!("finalizable document key did not include a document id")
         })?;
 
         let Some(document_context) = self.document_port.get_basic_document(document_id).await?
         else {
-            tracing::warn!(%document_id, key=%event.key, "document storage object exists but document metadata does not");
+            tracing::warn!(%document_id, "document storage object exists but document metadata does not");
             return Ok(());
         };
 
@@ -143,7 +158,7 @@ where
 
         match result {
             Ok(()) => {
-                tracing::info!(%document_id, key=%event.key, "finalized document upload");
+                tracing::info!(%document_id, "finalized document upload");
                 Ok(())
             }
             Err(error) => Err(anyhow::anyhow!(error)),

@@ -10786,6 +10786,7 @@ dependencies = [
  "lambda_runtime",
  "lexical_client",
  "macro_aws_config",
+ "macro_db_migrator",
  "macro_entrypoint",
  "macro_env_var",
  "macro_queues",
@@ -10803,6 +10804,7 @@ dependencies = [
  "tokio",
  "tracing",
  "urlencoding",
+ "wiremock",
  "workspace-hack",
 ]
 

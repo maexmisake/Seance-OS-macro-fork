@@ -13,6 +13,11 @@ use s3_key::{
 };
 use shared_types::document::FileType;
 
+use crate::app::{UploadOutcome, upload_path};
+
+#[cfg(test)]
+mod test;
+
 pub(crate) struct WordUploads {
     pub(crate) repo: PgDocumentRepo<PgBotsRepo>,
     pub(crate) s3: aws_sdk_s3::Client,
@@ -21,83 +26,131 @@ pub(crate) struct WordUploads {
 }
 
 impl WordUploads {
+    #[tracing::instrument(name = "uploads.word", skip_all, fields(object = upload_path(key)))]
     pub(crate) async fn finish(
         &self,
         key: &str,
         storage: &DocumentStorageServiceClient,
-    ) -> Result<()> {
+    ) -> Result<UploadOutcome> {
         let Some(stem) = key.strip_suffix(".docx") else {
-            return Ok(());
+            return Ok(UploadOutcome::Finished);
         };
         let Ok(DocumentKey::Versioned {
-            document_id: id, ..
+            document_id: id,
+            version_id,
+            ..
         }) = DocumentKey::from_s3_key(stem)
         else {
-            return Ok(());
+            return Ok(UploadOutcome::Finished);
         };
         let document = match self.repo.get_basic_document(&id).await {
             Ok(document) => document,
-            Err(sqlx::Error::RowNotFound) => return Ok(()),
+            // Only the permanent-delete worker still knows the owner in this case.
+            Err(sqlx::Error::RowNotFound) => return Ok(UploadOutcome::Finished),
             Err(error) => return Err(error.into()),
         };
-        if document.deleted_at.is_some() || document.try_file_type() != Some(FileType::Docx) {
-            return Ok(());
+        let staged = build_docx_staging_bucket_document_key(&document.owner, &id, version_id);
+        if key != staged {
+            return Ok(UploadOutcome::Finished);
+        }
+        match document.try_file_type() {
+            Some(FileType::Docx) => {}
+            Some(_) => {
+                self.remove_staged(&staged).await?;
+                return Ok(UploadOutcome::Finished);
+            }
+            None => return Ok(UploadOutcome::Finished),
         }
         // A queue message is not authority to open a file on somebody's behalf.
         let (version, _) = self.repo.get_document_version_id(&id).await?;
-        if key != build_docx_staging_bucket_document_key(&document.owner, &id, version) {
-            return Ok(());
+        if version_id != version {
+            return Ok(UploadOutcome::Finished);
         }
 
         let Some(content) = self.repo.get_persisted_document_content(&id).await? else {
-            return Ok(());
+            return Ok(UploadOutcome::Finished);
         };
         let original = build_original_docx_key(&document.owner, &id);
-        if content.state == DocumentContentState::Pending {
-            let copied = self
-                .s3
-                .copy_object()
-                .copy_source(format!("{}/{}", self.staging, document_key_url_path(key)))
-                .bucket(&self.storage)
-                .key(&original)
-                .send()
-                .await;
-            if let Err(error) = copied {
-                // A redelivery after the staging object was already consumed.
-                if error.as_service_error().and_then(|e| e.code()) == Some("NoSuchKey") {
-                    return Ok(());
-                }
-                return Err(error.into());
+        match content.state {
+            DocumentContentState::Unknown => return Ok(UploadOutcome::Finished),
+            DocumentContentState::Pending => {}
+            DocumentContentState::Ready | DocumentContentState::Failed => {
+                self.require_original(&original).await?;
+                self.remove_staged(&staged).await?;
+                return Ok(UploadOutcome::Finished);
             }
+        }
 
-            if !storage
+        let copied = match self
+            .s3
+            .copy_object()
+            .copy_source(format!(
+                "{}/{}",
+                self.staging,
+                document_key_url_path(&staged)
+            ))
+            .bucket(&self.storage)
+            .key(&original)
+            .send()
+            .await
+        {
+            Ok(_) => true,
+            Err(error) if matches!(error.code(), Some("NoSuchKey" | "NotFound")) => {
+                // A prior delivery may have archived the file before it could be opened.
+                self.require_original(&original).await?;
+                false
+            }
+            Err(error) => return Err(error.into()),
+        };
+
+        // Trash is reversible. Keep the original available even after the queue
+        // message expires, and retry the import without opening a deleted document.
+        let trashed = document.deleted_at.is_some();
+        if !trashed
+            && !storage
                 .open_word_upload(&id, &document.owner.principal_id())
                 .await?
-            {
-                let file = self
-                    .s3
-                    .get_object()
-                    .bucket(&self.storage)
-                    .key(original)
-                    .send()
-                    .await?;
-                let bytes = file.body.collect().await?.into_bytes();
-                self.repo
-                    .fail_pending_upload(&id, unreadable(&bytes))
-                    .await?;
-            }
-        } else if content.state == DocumentContentState::Unknown {
-            return Ok(());
-        } else {
-            // A retry may find an editor already open. Confirm the original survived.
-            self.s3
-                .head_object()
+        {
+            let file = self
+                .s3
+                .get_object()
                 .bucket(&self.storage)
                 .key(original)
                 .send()
                 .await?;
+            let bytes = file.body.collect().await?.into_bytes();
+            self.repo
+                .fail_pending_upload(&id, unreadable(&bytes))
+                .await?;
         }
-        // The queue retries temporary failures with the source still in place.
+        if copied {
+            self.remove_staged(&staged).await?;
+        }
+        Ok(if trashed {
+            UploadOutcome::AwaitingRestore
+        } else {
+            UploadOutcome::Finished
+        })
+    }
+
+    async fn require_original(&self, original: &str) -> Result<()> {
+        self.s3
+            .head_object()
+            .bucket(&self.storage)
+            .key(original)
+            .send()
+            .await
+            .inspect_err(|error| {
+                tracing::warn!(
+                    object = upload_path(original),
+                    code = error.code(),
+                    "could not confirm the original Word upload"
+                );
+            })?;
+        Ok(())
+    }
+
+    async fn remove_staged(&self, key: &str) -> Result<()> {
         self.s3
             .delete_object()
             .bucket(&self.staging)

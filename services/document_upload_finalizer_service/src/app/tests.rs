@@ -24,6 +24,21 @@ const OWNER: &str = "macro|owner@macro.com";
 const DOCUMENT_ID: &str = "01a0914f-1fde-7873-80ba-6eef315d3b50";
 const BUCKET: &str = "document-storage";
 
+#[test]
+fn upload_diagnostics_identify_the_object_without_its_owner() {
+    for file in ["42", "42.docx", "converted.pdf", "upgraded.xlsx"] {
+        let path = format!("{DOCUMENT_ID}/{file}");
+        assert_eq!(upload_path(&format!("{OWNER}/{path}")), path);
+    }
+    for key in [
+        OWNER,
+        "unknown/owner@example.com/42",
+        "broken/line\nbreak/42",
+    ] {
+        assert_eq!(upload_path(key), "<unknown>");
+    }
+}
+
 #[derive(Clone, Debug, PartialEq)]
 enum Call {
     SetContent(DocumentContentState, Option<DocumentContentLocation>),
