@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1
 #
-# Every Rust service in one image, compiled from this checkout. Compose starts
-# a different binary from /app/out for each service.
+# Five Rust processes share one image. The two self-hosted entry points in
+# tooling/self_host reuse the services' libraries and one runtime per process.
 #
 # The build context is the repository root; Dockerfile.services.dockerignore
 # lists what reaches it.
@@ -28,7 +28,7 @@ ENV RUSTUP_TOOLCHAIN=1.94.0 \
   CODE_MODE_ASSETS_DIR=/code-mode-assets
 RUN apt-get update \
   && apt-get install -y --no-install-recommends \
-    cmake clang libclang-dev libseccomp-dev mold \
+    cmake clang libclang-dev mold \
   && rm -rf /var/lib/apt/lists/*
 WORKDIR /src
 # Only the last stage uses these two: a change there needs no compiling.
@@ -62,18 +62,9 @@ for try in $(seq 41); do
     "Is Seance running? Then stop it: docker compose stop" >&2
   sleep 15
 done
-packages="authentication_service connection_gateway contacts_service
-  document_storage_service event_stream_service document_upload_finalizer_handler
-  email_service calendar_service notification_service static_file_service
-  unfurl_service image_proxy_service search_processing_service
-  agent_harness_service code_execution_service whatsapp_session_service"
-small="connection_gateway_service contacts_service event_stream_service
-  document_upload_finalizer_local_worker calendar_service notification_service
-  static_file_service unfurl_service image_proxy_service
-  search_processing_service code_execution_service code_sandbox_init
-  code_sandbox_spawner whatsapp_session_service"
-large="authentication_service email_service pubsub_workers
-  document_storage_service agent_harness_service"
+packages="authentication_service document_storage_service search_processing_service self_host"
+small="workspace web_fetch search_processing_service"
+large="authentication_service document_storage_service"
 # Every call names every package, so they all share one set of compiled crates.
 build() {
   cargo build --release --locked $(printf -- '--package %s ' $packages) \
@@ -88,25 +79,18 @@ for bin in $small $large; do
 done
 EOF
 
-FROM denoland/deno:2.9.6 AS deno
-
-# Same packages as docker/Dockerfile.runtime, without the Docker client: no
-# service here gets the host's Docker socket.
 FROM debian:trixie-slim
 RUN apt-get update \
   && apt-get install -y --no-install-recommends \
-    ca-certificates dumb-init curl git bubblewrap libseccomp2 util-linux \
+    ca-certificates dumb-init curl \
   && rm -rf /var/lib/apt/lists/*
-RUN useradd --system --uid 10001 --user-group --home-dir /app --shell /usr/sbin/nologin macro \
-  && install -d -o macro -g macro /data/agent-git
+RUN useradd --system --uid 10001 --user-group --home-dir /app --shell /usr/sbin/nologin macro
 WORKDIR /app
-COPY --from=deno /usr/bin/deno /usr/local/bin/deno
 COPY --chmod=0755 self-host/images/start-service.sh /app/start-service.sh
-COPY --chmod=0755 docker/code_execution_service/entrypoint.sh /app/code-execution-entrypoint.sh
 # search_processing_service loads this by relative path to read PDF text.
 COPY services/search_processing_service/pdfium-lib/linux/libpdfium.so /app/pdfium-lib/linux/libpdfium.so
 COPY --from=builder /out/ /app/out/
-ENV PORT=8080 DENO_BINARY=/usr/local/bin/deno
+ENV PORT=8080
 EXPOSE 8080
 USER macro
 ENTRYPOINT ["dumb-init", "--", "/app/start-service.sh"]

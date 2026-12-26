@@ -82,4 +82,5 @@ RUN --mount=type=cache,id=seance-one-at-a-time,target=/run/one-at-a-time,sharing
 
 FROM caddy:2-alpine
 COPY self-host/Caddyfile /etc/caddy/Caddyfile
-COPY --from=bundle /src/apps/web/dist /srv/frontend
+# Same exclusions as the desktop bundle. The hosted tutorials are hidden here.
+COPY --from=bundle --exclude=web-hosted --exclude=*.map --exclude=**/*.map /src/apps/web/dist/ /srv/frontend/

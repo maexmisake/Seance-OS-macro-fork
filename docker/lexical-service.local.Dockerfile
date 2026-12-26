@@ -1,4 +1,4 @@
-FROM oven/bun:1
+FROM oven/bun:1 AS bundle
 WORKDIR /app
 
 # Both internal dependencies come from the workspace, so no registry token is needed.
@@ -17,6 +17,15 @@ RUN mkdir -p node_modules/@macro-inc \
 # Bundling resolves the circular Lexical imports. Keep the WASM and
 # relative data files in the installed packages for runtime loading.
 RUN bun run bundle --outfile=/app/server.bundle.js
+
+FROM oven/bun:1-slim
+WORKDIR /app
+COPY --from=bundle /app/server.bundle.js ./
+# The bundle leaves Loro's WASM and css-tree's data on disk.
+COPY --from=bundle /app/node_modules/loro-crdt node_modules/loro-crdt
+COPY --from=bundle /app/node_modules/css-tree node_modules/css-tree
+COPY --from=bundle /app/node_modules/mdn-data node_modules/mdn-data
+COPY --from=bundle /app/node_modules/source-map-js node_modules/source-map-js
 
 EXPOSE 8096
 

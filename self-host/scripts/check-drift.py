@@ -17,9 +17,31 @@ HERE = ROOT / "self-host"
 LOCAL = ROOT / "tooling/xtask/crates/xtask_local/src/local"
 
 # Left out on purpose.
+DEFERRED = {
+    "agent_harness_service", "calendar_service", "code_execution_service",
+    "email_service", "event_stream_service", "pubsub_workers", "whatsapp_session_service",
+}
+SHARED = {
+    "connection_gateway_service": ("workspace", "connection_gateway"),
+    "contacts_service": ("workspace", "contacts_service"),
+    "document_upload_finalizer_local_worker": ("workspace", "document_upload_finalizer_handler"),
+    "notification_service": ("workspace", "notification_service"),
+    "static_file_service": ("workspace", "static_file_service"),
+    "image_proxy_service": ("web_fetch", "image_proxy_service"),
+    "unfurl_service": ("web_fetch", "unfurl_service"),
+}
 SKIPPED_ROUTES = {
     "/i": "sends usage tracking to outside companies",
     "/lexical": "the services ask lexical-service directly, and the app never does",
+    "/websocket": "the upload queue now handles Word files",
+    "/agent-harness": "agents",
+    "/ai-editing": "agents",
+    "/calendar": "calendar",
+    "/cognition": "only onboarding is served, by document storage",
+    "/email": "mailboxes",
+    "/mcp": "outside clients",
+    "/preview": "agent previews",
+    "/scheduled-action": "routines",
 }
 SKIPPED_SETTINGS = {
     "RUST_MIN_STACK": "only unoptimized builds need it",
@@ -59,6 +81,7 @@ queue_names = dict(found(r'pub (\w+) \{\s*local: "([^"]+)"',
                          read(ROOT / "crates/platform/events/macro_queues/src/lib.rs"), 20))
 constants = dict(found(r'const (\w+): &str = "([^"]+)"', resources, 10))
 compose = read(HERE / "docker-compose.yml")
+build = read(HERE / "images/Dockerfile.services")
 caddyfile = read(HERE / "Caddyfile")
 created = json.loads(read(HERE / "init/resources.json"))
 settings = dict(re.findall(r"^([A-Z0-9_]+)=(.*)$", read(HERE / "services.env"), re.M))
@@ -69,9 +92,16 @@ for service in found(r"RustService \{\n(.*?)\n    \},", inventory, 20):
     if "Mode::Local" not in re.search(r"modes: &\[(.*?)\]", service).group(1):
         continue
     binary = re.search(r'cargo_bin: "(\w+)"', service).group(1)
+    if binary in DEFERRED:
+        continue
+    if binary in SHARED:
+        binary, library = SHARED[binary]
+        launcher = read(ROOT / f"tooling/self_host/src/bin/{binary}.rs")
+        need(f"{library}::" in launcher, f"{binary} does not run {library}")
     need(f"/app/out/{binary}\n" in compose, f"docker-compose.yml does not run {binary}")
-    need(re.search(rf"\b{binary}\b", read(HERE / "images/Dockerfile.services")),
+    need(re.search(rf"\b{binary}\b", build),
          f"images/Dockerfile.services does not build {binary}")
+need("/cognition/onboarding" in caddyfile, "Caddyfile has no onboarding route")
 routes = found(r'path_prefix: Some\("([^"]+)"\)', inventory, 10)
 special = re.search(r"\.chain\(\[(.*?)\]\)", read(LOCAL / "proxy.rs"), re.S)
 routes += found(r'"(/[\w-]+)"', special.group(1) if special else "", 8)

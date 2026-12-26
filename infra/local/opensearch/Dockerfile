@@ -10,7 +10,7 @@
 #
 # Pinned to 3.5 to match the AWS dev/prod domain engine version
 # (infra/stacks/opensearch: `OpenSearch_3.5`).
-FROM opensearchproject/opensearch:3.5.0
+FROM opensearchproject/opensearch:3.5.0 AS search
 # A plugin another one depends on can't be removed first, so this takes passes,
 # and the build fails unless analysis-icu is all that's left.
 RUN /usr/share/opensearch/bin/opensearch-plugin install --batch analysis-icu \
@@ -20,3 +20,15 @@ RUN /usr/share/opensearch/bin/opensearch-plugin install --batch analysis-icu \
         done; \
     done \
     && [ "$(/usr/share/opensearch/bin/opensearch-plugin list)" = analysis-icu ]
+
+# Copy the installed filesystem once. Keeping the original layers would ship
+# every removed plugin and the distribution archive as well.
+FROM scratch
+COPY --from=search / /
+ENV JAVA_HOME=/usr/share/opensearch/jdk \
+    PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/usr/share/opensearch/jdk/bin:/usr/share/opensearch/bin
+USER 1000
+WORKDIR /usr/share/opensearch
+EXPOSE 9200 9300 9600 9650
+ENTRYPOINT ["./opensearch-docker-entrypoint.sh"]
+CMD ["opensearch"]

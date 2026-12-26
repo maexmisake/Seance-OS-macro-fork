@@ -8,7 +8,7 @@
 set -eu
 umask 022
 cd /secrets
-mkdir -p values rpc
+mkdir -p values rpc web-fetch
 
 # keep <name> <command...>: the command's output, saved the first time.
 keep() {
@@ -51,9 +51,7 @@ keep rpc_ca.pem openssl req -x509 -new -key values/rpc_ca.key -days 3650 \
   -subj '/CN=Seance OS internal services' \
   -addext basicConstraints=critical,CA:TRUE,pathlen:0 \
   -addext keyUsage=critical,keyCertSign,cRLSign
-for service in authentication-service email-service calendar-service \
-  document-storage-service agent-harness-service search-processing-service \
-  code-execution-service; do
+for service in authentication-service document-storage-service search-processing-service; do
   [ -s "rpc/$service/ca.pem" ] && continue
   mkdir -p "rpc/$service"
   openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:P-256 \
@@ -70,6 +68,13 @@ done
 
 database="postgres://macro:$(value postgres_password)@postgres:5432/macrodb"
 internal=$(value internal_key)
+
+# The only secrets mounted in the service that fetches outside URLs.
+save web-fetch/services.env <<EOF
+export INTERNAL_API_KEY='$internal'
+export JWT_SECRET_KEY='$(value jwt_secret)'
+export MACRO_API_TOKEN_PUBLIC_KEY='$(value api_token.pub)'
+EOF
 
 # Read by images/start-service.sh, on top of services.env.
 save services.env <<EOF

@@ -15,7 +15,9 @@ x-defaults: &defaults
 # start only once the databases are ready.
 x-service: &service
   <<: *defaults
-  image: seance-services
+  image: ${COMPOSE_PROJECT_NAME}-services
+  # Leave time for pending RPCs and events to drain before Docker stops the process.
+  stop_grace_period: 45s
   env_file: services.env
   volumes:
     - secrets:/secrets:ro
@@ -53,7 +55,7 @@ services:
 
   # Makes the passwords and keys of this installation, the first time.
   secrets:
-    image: seance-init
+    image: ${COMPOSE_PROJECT_NAME}-init
     build:
       context: ..
       dockerfile: self-host/init/Dockerfile
@@ -65,7 +67,7 @@ services:
 
   # Brings the database, storage, queues and search up to date.
   provision:
-    image: seance-init
+    image: ${COMPOSE_PROJECT_NAME}-init
     env_file: services.env
     command: sh -c '. /secrets/services.env && exec python3 provision.py'
     volumes:
@@ -107,7 +109,16 @@ services:
 
   redis:
     <<: *defaults
-    image: redis/redis-stack-server:7.4.0-v8
+    # Even plain keys can have Redis Stack module records in the saved file.
+    # Keep the same server and modules, without the package downloads.
+    build:
+      context: images
+      dockerfile_inline: |
+        FROM redis/redis-stack-server:7.4.0-v8 AS redis
+        FROM scratch
+        COPY --from=redis --exclude=var/lib/apt/lists / /
+        EXPOSE 6379
+        CMD ["/entrypoint.sh"]
     environment:
       REDIS_ARGS: --appendonly yes
     volumes:
@@ -122,6 +133,7 @@ services:
     <<: *defaults
     image: apache/kafka:3.9.1
     environment:
+      KAFKA_HEAP_OPTS: -Xms128m -Xmx512m
       KAFKA_NODE_ID: 1
       KAFKA_PROCESS_ROLES: broker,controller
       KAFKA_CONTROLLER_QUORUM_VOTERS: 1@localhost:29093
@@ -154,7 +166,7 @@ services:
       node.name: search
       discovery.type: single-node
       bootstrap.memory_lock: "true"
-      OPENSEARCH_JAVA_OPTS: -Xms512m -Xmx512m
+      OPENSEARCH_JAVA_OPTS: -Xms512m -Xmx512m -XX:ActiveProcessorCount=2
     ulimits:
       memlock: -1
       nofile: 65536
@@ -236,6 +248,7 @@ services:
       DATABASE_USERNAME: fusionauth
       FUSIONAUTH_APP_KICKSTART_FILE: /usr/local/fusionauth/kickstart/kickstart.json
       FUSIONAUTH_APP_MEMORY: 512M
+      JAVA_TOOL_OPTIONS: -XX:ActiveProcessorCount=2
       FUSIONAUTH_APP_RUNTIME_MODE: development
       FUSIONAUTH_APP_URL: http://fusionauth:9011
       SEARCH_TYPE: database
@@ -268,7 +281,8 @@ services:
   # Switches features on and off, from feature-flags.json.
   flagpig:
     <<: *defaults
-    image: seance-init
+    init: true
+    image: ${COMPOSE_PROJECT_NAME}-init
     command: bun tooling/flagpig/src/main.ts
     environment:
       PORT: 8486
@@ -292,13 +306,18 @@ services:
     command: /app/out/authentication_service
     environment: { RPC_IDENTITY: authentication-service }
 
-  connection-gateway:
+  # One Tokio runtime. Each HTTP API keeps its own middleware and port.
+  # The upload finalizer runs on its queue. If it stops, this process exits.
+  workspace:
     <<: *service
-    command: /app/out/connection_gateway_service
-
-  contacts-service:
-    <<: *service
-    command: /app/out/contacts_service
+    command: /app/out/workspace
+    healthcheck:
+      <<: *health
+      test: >-
+        curl -fsS -o /dev/null http://localhost:8080/health
+        && curl -fsS -o /dev/null http://localhost:8081/health
+        && curl -fsS -o /dev/null http://localhost:8082/health
+        && curl -fsS -o /dev/null http://localhost:8083/api/health
 
   document-storage-service:
     <<: *service
@@ -310,51 +329,23 @@ services:
         # The name the sync service knows it by.
         aliases: [document_storage_service]
 
-  event-stream-service:
+  # Link previews and remote images share one listener. They need the
+  # internet and sign-in checks, but no database, vault or RPC certificate.
+  web-fetch:
     <<: *service
-    command: /app/out/event_stream_service
-
-  # Works through a queue and answers no requests, so there is nothing to ask
-  # about its health. The same goes for email-pubsub-workers.
-  document-upload-finalizer:
-    <<: *service
-    command: /app/out/document_upload_finalizer_local_worker
-    healthcheck: { disable: true }
-
-  email-service:
-    <<: *service
-    command: /app/out/email_service
-    environment: { RPC_IDENTITY: email-service }
-
-  email-pubsub-workers:
-    <<: *service
-    command: /app/out/pubsub_workers
-    environment: { RPC_IDENTITY: email-service }
-    healthcheck: { disable: true }
-
-  calendar-service:
-    <<: *service
-    command: /app/out/calendar_service
-    environment: { RPC_IDENTITY: calendar-service }
-
-  notification-service:
-    <<: *service
-    command: /app/out/notification_service
-
-  static-file-service:
-    <<: *service
-    command: /app/out/static_file_service
+    command: /app/out/web_fetch
+    networks: [services]
+    volumes:
+      - type: volume
+        source: secrets
+        target: /secrets
+        read_only: true
+        volume: { subpath: web-fetch }
     healthcheck:
       <<: *health
-      test: curl -fsS -o /dev/null http://localhost:8080/api/health
-
-  unfurl-service:
-    <<: *service
-    command: /app/out/unfurl_service
-
-  image-proxy-service:
-    <<: *service
-    command: /app/out/image_proxy_service
+      test: >-
+        curl -fsS -o /dev/null http://localhost:8080/health
+        && curl -fsS -o /dev/null http://localhost:8080/image-proxy/health
 
   search-processing-service:
     <<: *service
@@ -368,42 +359,6 @@ services:
           http://localhost:8080/internal/backfill/missing-documents &)
         exec /app/out/search_processing_service
     environment: { RPC_IDENTITY: search-processing-service }
-
-  agent-harness-service:
-    <<: *service
-    command: /app/out/agent_harness_service
-    environment: { RPC_IDENTITY: agent-harness-service }
-    volumes:
-      - secrets:/secrets:ro
-      - agent-git:/data/agent-git
-
-  whatsapp-session-service:
-    <<: *service
-    command: /app/out/whatsapp_session_service
-    stop_grace_period: 2m
-
-  # Runs code written by the AI, in a sandbox it makes itself; that is what
-  # `privileged` is for. It cannot reach the databases, and of the private
-  # values it gets only its own certificate.
-  code-execution-service:
-    <<: *service
-    command: /app/code-execution-entrypoint.sh /app/out/code_execution_service
-    environment: { RPC_IDENTITY: code-execution-service }
-    user: root
-    privileged: true
-    cgroup: private
-    read_only: true
-    tmpfs:
-      - /run:rw,nosuid,nodev,noexec,mode=0755,size=128m
-      - /tmp:rw,nosuid,nodev,noexec,size=64m
-    volumes:
-      - type: volume
-        source: secrets
-        target: /secrets/rpc/code-execution-service
-        read_only: true
-        volume: { subpath: rpc/code-execution-service }
-    networks: [services]
-    stop_grace_period: 45s
 
   # Keeps documents in step between everyone editing them.
   sync-service:
@@ -422,10 +377,10 @@ services:
           "LEXICAL_SERVICE_AUTH_KEY=$$INTERNAL_API_SECRET_KEY" \
           "DSS_INTERNAL_AUTH_KEY=$$DSS_INTERNAL_AUTH_KEY" \
           "DOCUMENT_PERMISSIONS_SECRET=$$DOCUMENT_PERMISSIONS_SECRET" > .dev.vars
-        CI=true npx wrangler d1 migrations apply USER_PEER_MAPPING --local --config wrangler.docker.toml &&
-        exec npx wrangler dev --local --ip 0.0.0.0 --port 8787 --config wrangler.docker.toml \
+        CI=true ./node_modules/.bin/wrangler d1 migrations apply USER_PEER_MAPPING --local --config wrangler.docker.toml &&
+        exec ./node_modules/.bin/wrangler dev --local --ip 0.0.0.0 --port 8787 --config wrangler.docker.toml \
           --var OTEL_EXPORTER_OTLP_ENDPOINT:
-    environment: &wrangler
+    environment:
       # Its developer tool tells Cloudflare about its use unless told not to.
       WRANGLER_SEND_METRICS: "false"
       WRANGLER_HIDE_BANNER: "true"
@@ -444,6 +399,7 @@ services:
   # Turns documents into other formats, and back.
   lexical-service:
     <<: *defaults
+    init: true
     build:
       context: ..
       dockerfile: docker/lexical-service.local.Dockerfile
@@ -461,30 +417,6 @@ services:
       test: >-
         bun -e "fetch('http://localhost:8096/health').then(r => process.exit(r.ok ? 0 : 1), () => process.exit(1))"
 
-  # Takes in uploaded Word files.
-  websocket-service:
-    <<: *defaults
-    build:
-      context: ..
-      dockerfile: docker/websocket-service.Dockerfile
-    command: sh -c '. /secrets/services.env && exec bun src/self-hosted.ts'
-    env_file: services.env
-    volumes:
-      - secrets:/secrets:ro
-    networks: [data]
-    depends_on:
-      provision: { condition: service_completed_successfully }
-
-  # Carries out AI edits in documents.
-  ai-editing-worker:
-    <<: *defaults
-    build:
-      context: ..
-      dockerfile: self-host/images/Dockerfile.ai-editing
-    env_file: services.env
-    environment: *wrangler
-    networks: [services]
-
 networks:
   services:
   # No way out to the internet.
@@ -501,5 +433,4 @@ volumes:
   openbao:
   secrets:
   sync:
-  agent-git:
   flagpig:
