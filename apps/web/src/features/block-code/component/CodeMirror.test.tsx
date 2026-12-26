@@ -10,8 +10,12 @@ import {
   createTestPolicy,
 } from '@app/lib/split-router/tests/fixtures';
 import { EditorView } from '@codemirror/view';
+import { toast } from '@core/component/Toast/Toast';
 import { hasAutomaticReloadHolds } from '@core/util/reloadForNewerBuild';
-import { resetQueryAccountSession } from '@queries/auth/account-scope';
+import {
+  currentQueryAccount,
+  resetQueryAccountSession,
+} from '@queries/auth/account-scope';
 import { authKeys } from '@queries/auth/keys';
 import { queryClient } from '@queries/client';
 import { fireEvent, render, screen } from '@solidjs/testing-library';
@@ -231,7 +235,7 @@ it('never hands the previous account’s draft to a different login on close', (
   expect(warnsBeforeReload()).toBe(false);
 });
 
-it('holds a failed final save after unmount only for the same login', async () => {
+it('keeps a failed final save available until the login ends', async () => {
   queryClient.setQueryData(authKeys.userInfo.queryKey, {
     id: 'viewer',
     authenticated: true,
@@ -246,5 +250,37 @@ it('holds a failed final save after unmount only for the same login', async () =
   await expect(last.promise).rejects.toThrow('offline');
   expect(warnsBeforeReload()).toBe(true);
   await resetQueryAccountSession();
+  expect(warnsBeforeReload()).toBe(false);
+});
+
+it('drops a failed final save when a different user signed in during the write', async () => {
+  const queryKey = authKeys.userInfo.queryKey;
+  const offer = vi.spyOn(toast, 'custom');
+  const signIn = (id: string) =>
+    queryClient.fetchQuery({
+      queryKey,
+      queryFn: async () => ({ id, authenticated: true }),
+      staleTime: 0,
+    });
+  onTestFinished(() => {
+    offer.mockRestore();
+    queryClient.removeQueries({ queryKey });
+  });
+  await signIn('first');
+  expect(currentQueryAccount()?.userId).toBe('first');
+  const last = Promise.withResolvers<void>();
+  const save = vi.fn((_text: string) => last.promise);
+  const { unmount } = openEditor(save);
+  unmount();
+  expect(save).toHaveBeenCalledWith('draft');
+  expect(warnsBeforeReload()).toBe(true);
+
+  await resetQueryAccountSession();
+  await signIn('second');
+  expect(currentQueryAccount()?.userId).toBe('second');
+  last.reject(new Error('offline'));
+  await expect(last.promise).rejects.toThrow('offline');
+  expect(save).toHaveBeenCalledTimes(1);
+  expect(offer).not.toHaveBeenCalled();
   expect(warnsBeforeReload()).toBe(false);
 });
