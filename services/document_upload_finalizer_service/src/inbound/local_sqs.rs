@@ -124,7 +124,7 @@ async fn poll_forever(
                 }
                 Ok(UploadOutcome::AwaitingRestore) => {}
                 Err(error) => tracing::error!(
-                    error = %error,
+                    error = %format_args!("{error:#}"),
                     message_id = message.message_id.as_deref(),
                     attempt = message.receive_count,
                     "upload processing failed; leaving it on the queue"

@@ -1,10 +1,11 @@
 mod word;
 pub(crate) use word::WordUploads;
 
+use aws_sdk_s3::{error::ProvideErrorMetadata, operation::RequestId};
 use documents_core::content::DocumentContent;
 use documents_core::models::DocumentError;
 use documents_outbound::pg_document_repo::PgDocumentRepo;
-use documents_outbound::s3_utf8_object_reader::S3Utf8ObjectReader;
+use documents_outbound::s3_utf8_object_reader::{S3Utf8ObjectReadError, S3Utf8ObjectReader};
 use entity_registry_core::BotFacts;
 use model_owner::Owner;
 use s3_key::{
@@ -48,8 +49,9 @@ impl DocumentObjectReader for S3DocumentObjectReader {
         self.utf8_reader
             .read_utf8(bucket, key)
             .await
-            .map_err(|error| {
-                anyhow::anyhow!("failed to read upload from s3://{bucket}/{key}: {error:?}")
+            .map_err(|error| match error {
+                S3Utf8ObjectReadError::Read(_) => anyhow::anyhow!("S3 upload read failed"),
+                other => other.into(),
             })
     }
 }
@@ -186,8 +188,13 @@ fn upgraded_format(target: FileType) -> Result<UpgradedOfficeFormat, DocumentErr
     }
 }
 
-fn storage_error(context: &str, error: impl std::fmt::Debug) -> DocumentError {
-    DocumentError::Internal(anyhow::anyhow!("{context}: {error:?}"))
+// S3's message and debug output can include the owner's email in the object key.
+fn s3_error(operation: &str, error: impl ProvideErrorMetadata + RequestId) -> anyhow::Error {
+    anyhow::anyhow!(
+        "{operation} failed (S3 {}, request {})",
+        error.code().unwrap_or("unknown"),
+        error.request_id().unwrap_or("unknown")
+    )
 }
 
 /// The convert-queue message that writes a legacy original's OpenXML upgrade.
@@ -250,7 +257,11 @@ impl LegacyOfficeUpgradeStoragePort for S3LegacyOfficeUpgradeStorage {
         self.sqs_client
             .enqueue_convert_queue_message(message)
             .await
-            .map_err(|error| storage_error("failed to enqueue legacy office upgrade", error))
+            .map_err(|error| {
+                DocumentError::Internal(anyhow::anyhow!(
+                    "could not enqueue legacy office upgrade: {error}"
+                ))
+            })
     }
 
     async fn upgraded_object_sha(
@@ -267,12 +278,12 @@ impl LegacyOfficeUpgradeStoragePort for S3LegacyOfficeUpgradeStorage {
             .key(&key)
             .send()
             .await
-            .map_err(|error| storage_error("failed to read upgraded office object", error))?;
+            .map_err(|error| s3_error("reading upgraded office file", error))?;
         let bytes = object
             .body
             .collect()
             .await
-            .map_err(|error| storage_error("failed to read upgraded office object", error))?
+            .map_err(|error| anyhow::anyhow!("reading upgraded office file: {error}"))?
             .into_bytes();
         Ok(format!("{:x}", Sha256::digest(&bytes)))
     }
@@ -306,7 +317,7 @@ impl LegacyOfficeUpgradeStoragePort for S3LegacyOfficeUpgradeStorage {
             .metadata_directive(aws_sdk_s3::types::MetadataDirective::Replace)
             .send()
             .await
-            .map_err(|error| storage_error("failed to copy upgraded office object", error))?;
+            .map_err(|error| s3_error("copying upgraded office file", error))?;
         Ok(())
     }
 }

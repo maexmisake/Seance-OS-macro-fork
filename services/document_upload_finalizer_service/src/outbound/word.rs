@@ -13,6 +13,7 @@ use s3_key::{
 };
 use shared_types::document::FileType;
 
+use super::s3_error;
 use crate::app::{UploadOutcome, upload_path};
 
 #[cfg(test)]
@@ -100,7 +101,7 @@ impl WordUploads {
                 self.require_original(&original).await?;
                 false
             }
-            Err(error) => return Err(error.into()),
+            Err(error) => return Err(s3_error("archiving Word upload", error)),
         };
 
         // Trash is reversible. Keep the original available even after the queue
@@ -117,7 +118,8 @@ impl WordUploads {
                 .bucket(&self.storage)
                 .key(original)
                 .send()
-                .await?;
+                .await
+                .map_err(|error| s3_error("reading original Word upload", error))?;
             let bytes = file.body.collect().await?.into_bytes();
             self.repo
                 .fail_pending_upload(&id, unreadable(&bytes))
@@ -140,13 +142,7 @@ impl WordUploads {
             .key(original)
             .send()
             .await
-            .inspect_err(|error| {
-                tracing::warn!(
-                    object = upload_path(original),
-                    code = error.code(),
-                    "could not confirm the original Word upload"
-                );
-            })?;
+            .map_err(|error| s3_error("checking original Word upload", error))?;
         Ok(())
     }
 
@@ -156,7 +152,8 @@ impl WordUploads {
             .bucket(&self.staging)
             .key(key)
             .send()
-            .await?;
+            .await
+            .map_err(|error| s3_error("removing staged Word upload", error))?;
         Ok(())
     }
 }

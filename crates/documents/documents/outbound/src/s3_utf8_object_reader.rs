@@ -27,7 +27,8 @@ impl S3Utf8ObjectReader {
     }
 
     /// Read an S3 object body as UTF-8 text.
-    #[tracing::instrument(err, skip(self))]
+    // The key and SDK error can contain the owner's address. The caller logs the safe path.
+    #[tracing::instrument(skip(self, key))]
     pub async fn read_utf8(
         &self,
         bucket: &str,

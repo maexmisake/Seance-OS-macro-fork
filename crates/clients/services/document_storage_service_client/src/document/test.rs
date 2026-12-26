@@ -9,6 +9,32 @@ use super::CreateDocumentInternalError;
 use crate::DocumentStorageServiceClient;
 
 #[tokio::test]
+async fn upload_errors_report_status_without_echoing_the_response_body() {
+    let server = MockServer::start().await;
+    let client = DocumentStorageServiceClient::new("test".into(), server.uri());
+    Mock::given(wiremock::matchers::any())
+        .respond_with(ResponseTemplate::new(503).set_body_string("private response"))
+        .expect(3)
+        .mount(&server)
+        .await;
+
+    for error in [
+        client.get_document_basic("doc").await.unwrap_err(),
+        client
+            .publish_document_content_uploaded("doc", super::FileType::Pdf, None)
+            .await
+            .unwrap_err(),
+        client
+            .open_word_upload("doc", "macro|user@example.com")
+            .await
+            .unwrap_err(),
+    ] {
+        assert!(error.to_string().contains("503"));
+        assert!(!format!("{error:#}").contains("private response"));
+    }
+}
+
+#[tokio::test]
 async fn word_uploads_distinguish_bad_files_from_retryable_failures() {
     let server = MockServer::start().await;
     let client = DocumentStorageServiceClient::new("internal-key".into(), server.uri());

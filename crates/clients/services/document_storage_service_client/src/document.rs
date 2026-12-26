@@ -78,15 +78,7 @@ impl DocumentStorageServiceClient {
 
         let status = response.status();
         if !status.is_success() {
-            let body = response
-                .text()
-                .await
-                .unwrap_or_else(|_| "<failed to read body>".to_string());
-            anyhow::bail!(
-                "publishing document content upload failed: {} - {}",
-                status,
-                body
-            );
+            anyhow::bail!("publishing document content upload failed: {status}");
         }
 
         Ok(())
@@ -121,6 +113,7 @@ impl DocumentStorageServiceClient {
 
     /// Open the original as its owner. Only a bad archive needs a failure reason.
     /// Leave oversized files downloadable and let the editor report the size.
+    #[tracing::instrument(skip(self, owner), err)]
     pub async fn open_word_upload(&self, document_id: &str, owner: &str) -> Result<bool> {
         let mut headers = reqwest::header::HeaderMap::new();
         macro_tower_layers::inject_trace_headers(&mut headers);
@@ -159,13 +152,7 @@ impl DocumentStorageServiceClient {
         }
 
         if !status_code.is_success() {
-            let body = res.text().await.unwrap_or("no body".to_string());
-            tracing::error!(
-                body=%body,
-                status=%status_code,
-                "unexpected response from document storage service"
-            );
-            anyhow::bail!("HTTP {}: {}", status_code, body);
+            anyhow::bail!("reading document metadata failed: {status_code}");
         }
 
         let doc_data: DocumentBasic = res.json().await?;
