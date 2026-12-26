@@ -366,7 +366,7 @@ async fn a_failed_bucket_does_not_prevent_the_other_purge_or_widen_its_scope() {
     // The fake serves only TEST_BUCKET.
     for (storage, staging) in [(TEST_BUCKET, "missing"), ("missing", TEST_BUCKET)] {
         server.put_raw(&staged, "application/octet-stream", vec![1]);
-        crate::service::s3::delete::delete_document(
+        let error = crate::service::s3::delete::delete_document(
             &server.client(),
             storage,
             Some(staging),
@@ -375,10 +375,28 @@ async fn a_failed_bucket_does_not_prevent_the_other_purge_or_widen_its_scope() {
         )
         .await
         .unwrap_err();
+        assert_eq!(
+            error.to_string().contains("Word staging"),
+            staging == "missing"
+        );
         assert!(server.get_raw(&staged).is_none());
         assert!(server.get_raw(&neighbor).is_some());
         assert!(server.get_raw(&unrelated).is_some());
     }
+    let error = crate::service::s3::delete::delete_document(
+        &server.client(),
+        "missing",
+        Some("missing-stage"),
+        &owner,
+        "doc",
+    )
+    .await
+    .unwrap_err();
+    assert!(
+        error
+            .to_string()
+            .contains("both Word staging and document storage")
+    );
 }
 
 async fn s3_list(

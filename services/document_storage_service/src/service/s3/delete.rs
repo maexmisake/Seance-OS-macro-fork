@@ -80,10 +80,27 @@ pub(crate) async fn delete_document(
         Some(staging) => delete_prefix_objects(client, staging, &prefix).await,
         None => Ok(()),
     };
-    delete_prefix_objects(client, bucket, &prefix).await?;
-    delete_artifact_files(client, bucket, document_id).await?;
-    delete_office_asset_files(client, bucket, document_id).await?;
-    staged
+    let stored = async {
+        delete_prefix_objects(client, bucket, &prefix).await?;
+        delete_artifact_files(client, bucket, document_id).await?;
+        delete_office_asset_files(client, bucket, document_id).await
+    }
+    .await;
+
+    // Acknowledging a partial purge would strand private files in staging.
+    match (staged, stored) {
+        (Err(stage), Err(main)) => {
+            tracing::warn!(
+                document_id,
+                bucket = word_staging,
+                "Word staging cleanup also failed"
+            );
+            Err(main
+                .context(stage.context("could not purge both Word staging and document storage")))
+        }
+        (Err(stage), Ok(())) => Err(stage.context("could not purge Word staging")),
+        (Ok(()), stored) => stored,
+    }
 }
 
 /// Delete an artifact's version files, kept once per artifact under their
