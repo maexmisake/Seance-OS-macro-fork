@@ -120,8 +120,8 @@ const MAX_RESUBSCRIBE_DELAY: Duration = Duration::from_secs(30);
 /// next failure starts the backoff over rather than continuing it.
 const HEALTHY_SUBSCRIPTION_AGE: Duration = Duration::from_secs(60);
 
-/// Keeps this instance subscribed to the relay channel for as long as the
-/// process lives.
+/// Keeps this instance subscribed to the relay channel until it is dropped
+/// at shutdown.
 ///
 /// Redis broadcasts every cross-instance send to all instances of the
 /// `connection_gateway`; the one holding the connection forwards it to the

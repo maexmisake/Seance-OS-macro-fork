@@ -49,9 +49,21 @@ use {
 /// their rows. ECS kills the task 10 s after SIGTERM (`stopTimeout`).
 const DRAIN_TIMEOUT: Duration = Duration::from_secs(6);
 
+#[cfg(test)]
+mod test;
+
 /// Serve the gateway until its sockets drain on shutdown.
 pub fn run() -> impl Future<Output = Result<()>> {
     serve()
+}
+
+/// A Redis subscription or its reconnect backoff can outlast the drain deadline.
+fn spawn_until_shutdown<F>(background: &TaskTracker, shutdown: &CancellationToken, task: F)
+where
+    F: Future + Send + 'static,
+    F::Output: Send + 'static,
+{
+    background.spawn(shutdown.clone().run_until_cancelled_owned(task));
 }
 
 #[tracing::instrument(ret, err)]
@@ -122,6 +134,8 @@ async fn serve() -> Result<()> {
 
     let background = TaskTracker::new();
     let shutdown = CancellationToken::new();
+    // Stops the background tasks on an early return too, such as a taken port.
+    let _stop_on_return = shutdown.clone().drop_guard();
     let seen_recorder = service::seen::SeenRecorder::start(
         activity_outbound::pg_activity_repo::PgActivityRepo::new(pgpool.clone()),
         &background,
@@ -143,12 +157,19 @@ async fn serve() -> Result<()> {
         seen_recorder,
     };
 
-    tokio::spawn(poll_messages(context.clone()));
-    tokio::spawn(service::fanout::poll_outbound(context.clone()));
-    tokio::spawn(service::fanout::heartbeat_loop(
-        context.redis_connection.clone(),
-        fanout_gateway_id,
-    ));
+    // Stop accepting new work when sockets start draining. Flush seen times last.
+    let stopping = shutdown.child_token();
+    spawn_until_shutdown(&background, &stopping, poll_messages(context.clone()));
+    spawn_until_shutdown(
+        &background,
+        &stopping,
+        service::fanout::poll_outbound(context.clone()),
+    );
+    spawn_until_shutdown(
+        &background,
+        &stopping,
+        service::fanout::heartbeat_loop(context.redis_connection.clone(), fanout_gateway_id),
+    );
 
     let config = Arc::new(config);
     let authorization_state = MacroAuthorizationState::new(Arc::new(AuthorizationService::new(
@@ -192,7 +213,6 @@ async fn serve() -> Result<()> {
         .await
         .context("failed to bind to port")?;
 
-    let stopping = CancellationToken::new();
     let serve = axum::serve(listener, app.into_make_service())
         .with_graceful_shutdown(stopping.clone().cancelled_owned())
         .into_future();
