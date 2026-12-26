@@ -435,6 +435,7 @@ per file line, never as Markdown.
   The editor, preview and downloaded copy should all keep the latest edit.
   After a failed save, choose **Keep editing** to stay in the file. If the
   editor closes without saving, **Download draft** saves a plain-text copy.
+  Check it before choosing **Discard draft**.
 
 ## Downloading files
 

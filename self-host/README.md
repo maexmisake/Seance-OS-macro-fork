@@ -269,8 +269,9 @@ and then outside it.
 If you see **Leave with unsaved changes?**, choose **Keep editing** to
 stay in the file. If the file closes and the last save fails, choose
 **Download draft** to keep a plain-text copy. Check the download before
-closing the browser. The draft is held in memory for that login only.
-Discarding the notice, signing out or force-closing the browser can lose it.
+choosing **Discard draft**. You can download it again while the notice is
+open. The draft is held in memory for that login only. Dismissing the
+notice, signing out or force-closing the browser can lose it.
 See [remaining limits](../docs/seance/later.md).
 
 ## If something is wrong

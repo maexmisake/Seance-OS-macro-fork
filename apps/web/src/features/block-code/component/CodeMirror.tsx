@@ -84,12 +84,13 @@ function offerClosedDraft(
     const download = async () => {
       if (!isCurrentQueryAccount(account)) return;
       const file = new Blob([text], { type: 'text/plain;charset=utf-8' });
-      if ((await downloadFile(file, 'Unsaved code.txt')).saved)
-        toast.dismiss(id);
+      // A browser download can still be cancelled after the handoff.
+      await downloadFile(file, 'Unsaved code.txt');
     };
     const id = toast.custom(
       {
         title: 'The code file closed without saving.',
+        content: () => 'Check your download before discarding the draft.',
         dismissLabel: 'Discard draft',
         actions: [
           {
@@ -195,20 +196,20 @@ export function CodeMirror(props: CodeMirrorProps) {
             { owner: getOwner() }
           );
           return leave && !closed && !signal.aborted && latestText === draft;
+        } catch {
+          // A rejected guard would let the router leave the file.
+          return false;
         } finally {
           signal.removeEventListener('abort', dispose);
           dispose();
         }
       }, owner);
     };
-    useBeforeLeave(
-      ({ signal }) => !releaseEdit || confirmLeave(signal).catch(() => false),
-      {
-        descendants: true,
-        params: true,
-        search: ['inbox'],
-      }
-    );
+    useBeforeLeave(({ signal }) => !releaseEdit || confirmLeave(signal), {
+      descendants: true,
+      params: true,
+      search: ['inbox'],
+    });
   }
 
   const readOnlyCompartment = new Compartment();
