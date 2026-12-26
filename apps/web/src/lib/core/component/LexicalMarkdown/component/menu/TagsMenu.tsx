@@ -293,8 +293,9 @@ export function TagsMenu(props: {
         queryAccountSession() !== session ||
         pendingCreate() !== creation ||
         !props.menu.isOpen() ||
-        createStep() !== 'scope' ||
-        scopeOptions()[selectedScopeIndex()]?.scope !== scope ||
+        createStep() !== (hasFeature('sharing') ? 'scope' : 'color') ||
+        (hasFeature('sharing') &&
+          scopeOptions()[selectedScopeIndex()]?.scope !== scope) ||
         createDraftLabel().trim() !== value
       ) {
         return;
@@ -337,8 +338,8 @@ export function TagsMenu(props: {
 
   /** The new tag's color is chosen: ask whom it is for, or keep it personal. */
   const confirmColor = () => {
-    setCreateStep('scope');
-    if (!hasFeature('sharing')) fireAndForget(createTag('user'), 'tags-menu');
+    if (hasFeature('sharing')) setCreateStep('scope');
+    else fireAndForget(createTag('user'), 'tags-menu');
   };
 
   const selectCreateStep = () => {

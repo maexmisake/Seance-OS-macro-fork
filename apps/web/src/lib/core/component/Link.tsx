@@ -1,3 +1,4 @@
+import { SELF_HOSTED } from '@core/constant/seanceScope';
 import { openExternalUrl } from '@core/util/url';
 import LinkIcon from '@icon/system/regular/link.svg';
 import type { GetUnfurlResponse } from '@service-unfurl/generated/schemas/getUnfurlResponse';
@@ -62,6 +63,7 @@ export function LinkHoverCard(props: LinkHoverCardProps) {
   return (
     <Show
       when={
+        !SELF_HOSTED &&
         props.unfurled.embed_type === UnfurlEmbedType.Video &&
         props.unfurled.embed_url
       }
