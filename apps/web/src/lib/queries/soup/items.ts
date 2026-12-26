@@ -118,10 +118,11 @@ export type SoupItemsQuery = {
   /** GraphQL reads used by revalidation subscribers. */
   readonly revalidationQueries?: readonly QueryRevalidation[];
   fetchNextPage(): Promise<void>;
+  /** A view already shows an input error. Retrying it makes no request. */
   refetch(): Promise<void>;
   /** Discards continuation pages while retaining the initial page. */
   resetToInitialPage(): void;
-  /** A destructive action needs a server answer, even if the read was cancelled. */
+  /** Report input errors to mutations. Flat lists can also require a full answer. */
   refresh(options?: { requireAnswer: boolean }): Promise<void>;
 };
 
