@@ -59,7 +59,7 @@ SKIPPED_SETTINGS = {
 # Local additions, including the two dead-letter queues used in Macro's cloud.
 OWN_QUEUES = {
     "notification-dlq": "takes a message that failed five times",
-    "contacts-dlq": "holds a cleanup that still cannot run after five tries",
+    "contacts-dlq": "holds a contact update after an hour of retries",
     "word-upload-queue": "slow imports must not block other uploads",
 }
 

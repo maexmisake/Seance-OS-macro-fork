@@ -12,7 +12,7 @@
       "MessageRetentionPeriod": "1209600"
     },
     "contacts-queue": {
-      "RedrivePolicy": "{\"deadLetterTargetArn\": \"arn:aws:sqs:us-east-1:000000000000:contacts-dlq\", \"maxReceiveCount\": 5}"
+      "RedrivePolicy": "{\"deadLetterTargetArn\": \"arn:aws:sqs:us-east-1:000000000000:contacts-dlq\", \"maxReceiveCount\": 120}"
     },
     "convert-service-queue": {},
     "delete-document-handler-queue": {},

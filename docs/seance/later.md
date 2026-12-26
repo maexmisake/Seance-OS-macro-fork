@@ -187,8 +187,10 @@ prove their identity. No stored files, volumes or keys need moving for this upda
   files left in staging at an upgrade. A file too large to open can still
   stay pending. The old job socket's cloud-only PDF operations remain unavailable.
   Reusing a deleted address immediately can cause its old contacts cleanup to
-  see a new profile and refuse to delete its lists. After five attempts
-  `contacts-dlq` holds that message. Never replay it against a new account.
+  see a new profile and refuse to delete its lists. After 120 failed deliveries
+  (about an hour), `contacts-dlq` holds failed updates, including ones caught
+  in a prolonged outage. Check the cause before replaying any of them. Never
+  replay a deletion against a new account.
 
 ## Milestones 5 and 6: stabilize, then Unraid
 

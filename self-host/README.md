@@ -65,8 +65,9 @@ git switch --detach 8d873572ab
 docker compose up -d --no-build --pull never --wait
 ```
 
-If Docker no longer has the old images, run `docker compose build` from that
-revision, then `docker compose up -d --wait`. Going back also restores the old
+If the old images are missing or you built an earlier untagged milestone 4
+revision, rebuild from the old checkout with `docker compose build` before
+running `docker compose up -d --wait`. Going back also restores the old
 privileged code runner. Return to the updated branch before your next upgrade.
 
 ## Sign in

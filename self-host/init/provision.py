@@ -19,6 +19,7 @@ import boto3
 from botocore.config import Config
 from confluent_kafka.admin import AdminClient, NewTopic
 import psycopg2
+from psycopg2 import sql
 
 APP = Path("/app")
 sys.path.insert(0, str(APP / "infra/local/openbao"))
@@ -48,18 +49,18 @@ def migrate_database():
 
 
 def check_deferred_data():
-    """Don't orphan data whose deletion still requires the full stack."""
+    """Refuse an incompatible upgrade before even running migrations."""
     with psycopg2.connect(os.environ["DATABASE_URL"]) as database, database.cursor() as cursor:
         cursor.execute("SET LOCAL statement_timeout = '5s'")
-        cursor.execute("""
-            SELECT EXISTS (SELECT FROM agent_session)
-                OR EXISTS (SELECT FROM scheduled_action)
-                OR EXISTS (SELECT FROM agent_mailboxes)
-                OR EXISTS (SELECT FROM email_links)
-        """)
-        if cursor.fetchone()[0]:
-            sys.exit("This installation has agent, routine or mailbox data. "
-                     "Keep the volumes and restart the previous version. See self-host/README.md.")
+        for table in ("agent_session", "scheduled_action", "agent_mailboxes", "email_links"):
+            # A fresh or interrupted installation may only have some of these tables.
+            cursor.execute("SELECT to_regclass(%s)", (table,))
+            if cursor.fetchone()[0] is None:
+                continue
+            cursor.execute(sql.SQL("SELECT EXISTS (SELECT FROM {})").format(sql.Identifier(table)))
+            if cursor.fetchone()[0]:
+                sys.exit("This installation has agent, routine or mailbox data. "
+                         "Keep the volumes and restart the previous version. See self-host/README.md.")
 
 
 def create_buckets(s3):
@@ -228,8 +229,8 @@ def main():
         create_encryption_keys(kms)
 
     for name, step in (
-        ("database", migrate_database),
         ("account cleanup check", check_deferred_data),
+        ("database", migrate_database),
         ("file storage, queues and keys", storage),
         ("event topics", create_topics),
         ("search", create_search_indices),

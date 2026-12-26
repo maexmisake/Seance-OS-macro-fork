@@ -395,6 +395,8 @@ services:
     volumes:
       - sync:/app/.wrangler
       - secrets:/secrets:ro
+    # Wrangler writes a new bundle on each start. Only state/ holds the rooms.
+    tmpfs: [/app/.wrangler/tmp]
     networks: [services]
     depends_on:
       secrets: { condition: service_completed_successfully }

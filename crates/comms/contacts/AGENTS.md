@@ -28,7 +28,7 @@ legacy), list-aware writes on the global `contacts-list-writes`. Layers: [`core`
 - Account deletion queues `UserDeleted` just before deleting the profile, and
   `delete_user_lists` fails while it exists; refused messages land in
   `contacts-dlq-<stack>` with no replay. The local queue has no DLQ and
-  redelivers every 30 s. The self-hosted stack uses `contacts-dlq` after five tries.
+  redelivers every 30 s. The self-hosted stack uses `contacts-dlq` after 120 tries.
 - Spans and logs record counts, kinds and message ids, never user ids (they
   are emails). Each worker message is its own root span parented on the
   publisher's `traceparent` (`src/trace_context.rs`).
