@@ -8,6 +8,10 @@
 set -eu
 umask 022
 cd /secrets
+if [ -e .restore-incomplete ]; then
+  echo 'Incomplete restore. Keep this project stopped and restore under a new name.' >&2
+  exit 1
+fi
 mkdir -p values rpc postgres fusionauth-db fusionauth provision workspace \
   web-fetch sync-service lexical-service
 

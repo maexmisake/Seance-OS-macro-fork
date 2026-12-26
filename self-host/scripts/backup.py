@@ -42,7 +42,16 @@ def archive(volumes, image, file, operation):
         # and permissions too, which --keep-old-files would skip.
         args += [
             "sh", "-ec",
-            'entry=$(find /data -mindepth 2 -print -quit); test -z "$entry"; exec "$@"',
+            'entry=$(find /data -mindepth 2 -print -quit); test -z "$entry"; '
+            'touch /data/secrets/.restore-incomplete; exec "$@"',
+            "sh",
+        ]
+    elif operation == "create":
+        args += [
+            "sh", "-ec",
+            'test ! -e /data/secrets/.restore-incomplete; '
+            'test -s /data/secrets/values/postgres_password; '
+            'test -s /data/openbao/bootstrap.json; exec "$@"',
             "sh",
         ]
     args += ["tar", "--numeric-owner", "--sparse", "-C", "/data", f"--{operation}", "-zf", "-"]
@@ -66,6 +75,8 @@ def main():
     parser.add_argument("directory", type=Path)
     parser.add_argument("--project", help="source for save, unused destination for restore")
     args = parser.parse_args()
+    if sys.version_info < (3, 11):
+        parser.error("Use Python 3.11 or later.")
     folder = args.directory.resolve()
     if folder.is_relative_to(HOME.parent):
         parser.error("Choose a private directory outside the checkout.")
@@ -76,7 +87,9 @@ def main():
     config = json.loads(docker("compose", *project, "config", "--format", "json"))
     name = config["name"]
     volumes = {key: info["name"] for key, info in config["volumes"].items()}
-    if any(volume != f"{name}_{key}" for key, volume in volumes.items()):
+    if not {"secrets", "openbao"}.issubset(volumes) or any(
+        volume != f"{name}_{key}" for key, volume in volumes.items()
+    ):
         sys.exit("Only the standard project volumes are supported.")
     # The workspace already has this image, including GNU tar.
     image = config["services"]["postgres"]["image"]
@@ -123,14 +136,20 @@ def main():
             sys.exit("A destination volume already exists. No data was extracted.")
         if stopped(name, volumes):
             sys.exit("A container now uses the destination. No data was extracted.")
+        print(f"Restoring {name}. If interrupted, leave it stopped and retry with a new name.", flush=True)
         archive(volumes, image, file, "extract")
         archive(volumes, image, file, "compare")
+        docker("run", "--rm", "--network", "none", "--read-only", "--mount",
+               f"type=volume,src={volumes['secrets']},dst=/secrets,volume-nocopy",
+               image, "unlink", "/secrets/.restore-incomplete")
     print(f"Restored and verified {len(volumes)} volumes for {name}. The workspace is still stopped.")
 
 
 if __name__ == "__main__":
     try:
         main()
+    except KeyboardInterrupt:
+        sys.exit("Interrupted. Do not start a partial restore. Retry with a new name.")
     except subprocess.CalledProcessError as error:
         sys.exit(f"Docker failed with status {error.returncode}. Do not start an incomplete restore.")
     except (OSError, ValueError) as error:
