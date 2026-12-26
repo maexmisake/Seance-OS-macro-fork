@@ -7,7 +7,7 @@ verified live against a local stack (`just run_local`, which needs no terminal: 
 
 | File | Contents |
 | --- | --- |
-| [login.md](login.md) | Passwordless login end to end, Mailpit, known crash + recovery |
+| [login.md](login.md) | Local owner sign-in, Macro development login and recovery |
 | [navigation.md](navigation.md) | Routes, sidebar, command menu, keyboard model, splits |
 | [documents.md](documents.md) | Creating docs, typing in the editor, prompt blocks, AI edit, comments and Markdown block anchors, Word (DOCX) editor, PowerPoint presentations, Figma designs, video review and comments, Photoshop and Illustrator editors, Photoshop and Illustrator documents (AI tools, search), side panel |
 | [artifacts.md](artifacts.md) | Artifacts: the route, versions and scenes, the frame, link sharing |

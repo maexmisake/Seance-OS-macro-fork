@@ -27,7 +27,7 @@ Unraid has not started. Branding and interface changes can wait.
    in [self-host/README.md](self-host/README.md)
 3. Cut the app down to V1 scope (done)
 4. Consolidate containers and services (done). The [V1 stack](self-host/README.md#what-runs)
-   has 18 running containers and two setup jobs.
+   has 17 running containers and two setup jobs.
 5. Stabilize and prepare V1 (done). See [upgrades and rollback](self-host/README.md#upgrade-an-existing-installation)
    and [backup and recovery](self-host/README.md#your-data).
 6. Deploy to Unraid
@@ -53,7 +53,9 @@ What we noticed and left for a later milestone is in
 - **Remove:** billing, account managers and the limits of Macro's paid plans.
 - **Not decided:** passwords, the desktop and mobile apps. They stay as they are.
 
-The first three lines are settled. Don't reopen them.
+The first three lines are settled. Don't reopen them. The undecided Passwords
+feature is the vault. [Workspace sign-in](self-host/README.md#sign-in) uses
+one local username and password.
 
 Left out along the way, because they need something that is deferred, missing or not
 ready: making slides, Photoshop, Figma and Illustrator files (uploaded ones open),
@@ -78,9 +80,10 @@ Deferring collaborative editing means hiding multi-user editing. It does not mea
 deleting `services/sync_service`: documents are stored through it.
 
 Keep the internal team record, events, contacts, notification delivery and
-document sync running. The personal workspace depends on them. The
-[private access instructions](self-host/README.md#access-from-another-device)
-keep the sign-in mailbox on the host. Changing the live installation requires
+document sync running. The personal workspace depends on them. Create the
+owner on localhost before enabling
+[private access](self-host/README.md#access-from-another-device).
+Changing the live installation requires
 separate approval from merging a pull request.
 
 ## Upstream baseline
