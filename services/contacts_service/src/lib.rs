@@ -18,6 +18,7 @@ use service_urls::ConnectionGatewayUrl;
 use sqlx::postgres::PgPoolOptions;
 use sqs_worker::SQSWorker;
 use std::time::Duration;
+use tokio::task::JoinSet;
 use utoipa::OpenApi;
 use utoipa_swagger_ui::SwaggerUi;
 use {contacts_core::list_reads::ContactListReads, contacts_core::list_reads::FlaggedContactReads};
@@ -79,7 +80,7 @@ async fn create_sqs_worker(config: &Config) -> SQSWorker {
     )
 }
 
-/// Serves the API and runs the workers until serving fails.
+/// Serves the API and runs the workers until serving fails or a worker stops.
 ///
 /// The caller initializes telemetry.
 pub fn run(port: Option<usize>) -> impl Future<Output = anyhow::Result<()>> + Send {
@@ -139,7 +140,9 @@ async fn serve(port: Option<usize>) -> anyhow::Result<()> {
     ));
 
     let worker = ContactsWorker::new(sqs_worker, service.clone());
-    tokio::spawn(async move {
+    // Dropping the set also cancels the workers if startup fails.
+    let mut workers = JoinSet::new();
+    workers.spawn(async move {
         worker.poll().await;
     });
 
@@ -149,7 +152,7 @@ async fn serve(port: Option<usize>) -> anyhow::Result<()> {
             inner_service: service.clone(),
         },
     };
-    tokio::spawn(async move {
+    workers.spawn(async move {
         outbox_worker.run().await;
     });
 
@@ -209,10 +212,26 @@ async fn serve(port: Option<usize>) -> anyhow::Result<()> {
 
     tracing::info!("contacts service is up and running on port {}", &port);
 
-    axum::serve(listener, app.into_make_service())
-        .await
-        .context("error starting service")?;
-    Ok(())
+    let server = async {
+        axum::serve(listener, app.into_make_service())
+            .await
+            .context("error starting service")
+    };
+    until_first_exit(server, workers).await
+}
+
+/// A healthy API requires both workers to keep running.
+async fn until_first_exit(
+    server: impl Future<Output = anyhow::Result<()>>,
+    mut workers: JoinSet<()>,
+) -> anyhow::Result<()> {
+    tokio::select! {
+        served = server => served,
+        Some(exit) = workers.join_next() => {
+            exit.context("contacts worker failed")?;
+            anyhow::bail!("contacts worker stopped")
+        }
+    }
 }
 
 /// Path prefix the shared gateway ALB forwards unmodified. Dual-mounted
