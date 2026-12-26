@@ -17,7 +17,6 @@ import { debounce, throttle } from '@solid-primitives/scheduled';
 import { basicSetup } from 'codemirror';
 import {
   createEffect,
-  createMemo,
   createSignal,
   on,
   onCleanup,
@@ -70,12 +69,10 @@ export function CodeMirror(props: CodeMirrorProps) {
   let saveQueued = false;
   let closed = false;
   let releaseEdit: (() => void) | undefined;
-  const [canApplyLoad, setCanApplyLoad] = createSignal(true);
 
   const updateEditHold = () => {
     const dirty = latestText !== lastSavedText;
     const saving = savingText !== undefined;
-    setCanApplyLoad(!closed && !saving && !dirty);
     if (saving || (!closed && !props.readOnly && dirty)) {
       releaseEdit ??= holdPageForEdit();
     } else {
@@ -84,7 +81,7 @@ export function CodeMirror(props: CodeMirrorProps) {
     }
   };
 
-  const saveNow = async () => {
+  const saveNow = async (allowRetry = true): Promise<void> => {
     // Undo during a save can return to the old text before the newer write
     // lands. Compare with the saved text only after that write settles.
     if (savingText !== undefined) {
@@ -93,6 +90,7 @@ export function CodeMirror(props: CodeMirrorProps) {
     }
     if (props.readOnly || latestText === lastSavedText) return;
 
+    retrySave.clear();
     savingText = latestText;
     try {
       await props.onSave(savingText);
@@ -100,6 +98,7 @@ export function CodeMirror(props: CodeMirrorProps) {
     } catch (error) {
       console.error('error saving code document', error);
       toast.failure('Could not save changes to the code file.');
+      if (allowRetry && !closed && !saveQueued && !props.readOnly) retrySave();
     } finally {
       savingText = undefined;
       if (saveQueued) {
@@ -110,6 +109,8 @@ export function CodeMirror(props: CodeMirrorProps) {
     }
   };
 
+  // Retry the last failed write once. Each accepted save creates a file version.
+  const retrySave = debounce(() => saveNow(false), 5_000);
   const debouncedSave = debounce(saveNow, 500);
   const throttledSave = throttle(saveNow, 5_000);
 
@@ -215,6 +216,9 @@ export function CodeMirror(props: CodeMirrorProps) {
 
   onMount(() => {
     attach(containerRef);
+    const flush = () => fireAndForget(saveNow(), 'code-editor');
+    window.addEventListener('online', flush);
+    onCleanup(() => window.removeEventListener('online', flush));
 
     view = new EditorView({
       parent: containerRef,
@@ -225,9 +229,7 @@ export function CodeMirror(props: CodeMirrorProps) {
           keymap.of([indentWithTab]),
           search({ top: true, createPanel: createSearchPanel }),
           readOnlyCompartment.of(readOnlyExtension(props.readOnly)),
-          EditorView.domEventHandlers({
-            blur: () => fireAndForget(saveNow(), 'code-editor'),
-          }),
+          EditorView.domEventHandlers({ blur: flush }),
           languageCompartment.of([]),
           EditorView.updateListener.of((update) => {
             if (!update.docChanged || applyingExternalText) return;
@@ -262,19 +264,14 @@ export function CodeMirror(props: CodeMirrorProps) {
       });
     });
 
-    // Classify each load when it arrives. Replaying the previous saved
-    // version after our write finishes would undo the edit on screen.
-    const incoming = createMemo(() => {
-      const text = props.text;
-      return text === latestText ||
-        text === lastSavedText ||
-        text === savingText
-        ? undefined
-        : text;
-    });
     createEffect(() => {
-      const externalText = incoming();
-      if (!view || externalText === undefined || !canApplyLoad()) return;
+      const externalText = props.text;
+      if (!view || externalText === latestText) return;
+      // Loads have no revision. Keep preview and download on the local draft until it saves.
+      if (savingText !== undefined || latestText !== lastSavedText) {
+        props.onTextChange(latestText);
+        return;
+      }
 
       latestText = externalText;
       lastSavedText = externalText;
@@ -301,6 +298,7 @@ export function CodeMirror(props: CodeMirrorProps) {
   });
 
   onCleanup(() => {
+    retrySave.clear();
     debouncedSave.clear();
     throttledSave.clear();
     closed = true;

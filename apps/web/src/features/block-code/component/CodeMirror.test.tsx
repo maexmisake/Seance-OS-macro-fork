@@ -2,7 +2,7 @@ import { EditorView } from '@codemirror/view';
 import { hasAutomaticReloadHolds } from '@core/util/reloadForNewerBuild';
 import { render } from '@solidjs/testing-library';
 import { createSignal } from 'solid-js';
-import { expect, it } from 'vitest';
+import { expect, it, onTestFinished, vi } from 'vitest';
 import { CodeMirror } from './CodeMirror';
 
 function openEditor(save: (text: string) => Promise<void>) {
@@ -20,7 +20,7 @@ function openEditor(save: (text: string) => Promise<void>) {
   view.dispatch({
     changes: { from: 0, to: view.state.doc.length, insert: 'draft' },
   });
-  return { view, setReadOnly, setText };
+  return { view, setReadOnly, text, setText };
 }
 
 it('holds an unsaved draft only while it is editable', () => {
@@ -46,17 +46,57 @@ it('keeps the pending write safe through a stale load and a permission change', 
   expect(view.state.doc.toString()).toBe('draft');
 });
 
-it('applies the latest distinct load once the write has finished', async () => {
+it('keeps the saved edit in the editor and preview until a new load arrives', async () => {
   const save = Promise.withResolvers<void>();
-  const { view, setText } = openEditor(() => save.promise);
+  const { view, text, setText } = openEditor(() => save.promise);
   view.contentDOM.dispatchEvent(new FocusEvent('blur'));
-  setText('first load');
-  setText('latest load');
+  setText('older revision');
   expect(view.state.doc.toString()).toBe('draft');
   save.resolve();
   await save.promise;
-  expect(view.state.doc.toString()).toBe('latest load');
+  expect(view.state.doc.toString()).toBe('draft');
+  expect(text()).toBe('draft');
   expect(hasAutomaticReloadHolds()).toBe(false);
+  setText('fresh load');
+  expect(view.state.doc.toString()).toBe('fresh load');
+});
+
+it('retries the unsaved text when the connection returns without another edit', async () => {
+  const first = Promise.withResolvers<void>();
+  const writes: string[] = [];
+  const { view } = openEditor((text) => {
+    writes.push(text);
+    return writes.length === 1 ? first.promise : Promise.resolve();
+  });
+  view.contentDOM.dispatchEvent(new FocusEvent('blur'));
+  first.reject(new Error('offline'));
+  await expect(first.promise).rejects.toThrow('offline');
+  expect(hasAutomaticReloadHolds()).toBe(true);
+  window.dispatchEvent(new Event('online'));
+  await Promise.resolve();
+  expect(writes).toEqual(['draft', 'draft']);
+  expect(hasAutomaticReloadHolds()).toBe(false);
+  window.dispatchEvent(new Event('online'));
+  expect(writes).toHaveLength(2);
+});
+
+it('gives a failed idle save one more chance without a retry loop', async () => {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+  onTestFinished(() => {
+    vi.useRealTimers();
+  });
+  const writes: string[] = [];
+  const { view } = openEditor(async (text) => {
+    writes.push(text);
+    throw new Error('service unavailable');
+  });
+  // Both normal save timers have fired and the server is still down.
+  await vi.advanceTimersByTimeAsync(5_000);
+  expect(writes).toHaveLength(2);
+  await vi.advanceTimersByTimeAsync(30_000);
+  expect(writes).toEqual(['draft', 'draft', 'draft']);
+  expect(view.state.doc.toString()).toBe('draft');
+  expect(hasAutomaticReloadHolds()).toBe(true);
 });
 
 it('ignores a load of the in-flight version after a newer edit', async () => {

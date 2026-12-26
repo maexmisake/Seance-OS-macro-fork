@@ -262,8 +262,9 @@ workbook to edit a copy. PDF annotations stay in the workspace when you
 download the original. Empty Trash manually.
 
 If a browser warns about an unfinished save, stay on the page. After a failed
-code-file save, keep the editor open, restore the connection, then edit or
-move focus away to retry. Force-closing a browser can discard unsaved work.
+code-file save, keep the editor open. It retries once after five seconds and
+when the browser comes back online. To retry manually, click in the editor
+and then outside it. Force-closing a browser can discard unsaved work.
 See [remaining limits](../docs/seance/later.md).
 
 ## If something is wrong
