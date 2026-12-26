@@ -53,8 +53,9 @@ Macro runs these in its cloud, and its own local setup leaves them out too.
 - Browser notifications require permission and an open app. Some private
   browser sessions deny them. The inbox works independently.
 - A forced shutdown or a browser that skips the unsaved-work warning can
-  interrupt the last edits. Finish saving before closing the browser. An
-  offline editing mode with guaranteed recovery is outside V1.
+  interrupt the last edits. Keep the editor open if the browser cannot
+  write to local storage and the server is unreachable. A reload can then
+  lose work even without a warning. Guaranteed offline recovery is outside V1.
 
 ## When a hidden feature comes back
 

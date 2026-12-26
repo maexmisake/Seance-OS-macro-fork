@@ -27,7 +27,6 @@ import { debounce } from '@solid-primitives/scheduled';
 import { useQueryClient } from '@tanstack/solid-query';
 import { Skeleton } from '@ui';
 import { $getRoot, COMMAND_PRIORITY_NORMAL, KEY_ESCAPE_COMMAND } from 'lexical';
-import { ResultAsync } from 'neverthrow';
 import {
   createEffect,
   createMemo,
@@ -148,21 +147,24 @@ export function TitleEditor(props: { autoFocusOnMount?: boolean } = {}) {
         variables.newName === name || variables.entity.name === name
     );
 
-  const saveTitle = async (next: TitleRename) => {
-    const saved = await ResultAsync.fromPromise(
-      renameDocumentMutation.mutateAsync({
+  const saveTitle = async (next: TitleRename, release?: () => void) => {
+    try {
+      const saved = await renameDocumentMutation.mutateAsync({
         entity: {
           type: 'document',
           id: blockId,
           name: next.oldName,
         },
         newName: next.newName,
-      }),
-      (error) => error
-    );
-    renamesInFlight -= 1;
-    // A failed rename leaves the title as typed; the mutation reports it.
-    if (saved.isErr() || !saved.value.success) return;
+      });
+      if (!saved.success) return;
+    } catch {
+      // A failed rename leaves the title as typed. The mutation reports it.
+      return;
+    } finally {
+      renamesInFlight -= 1;
+      release?.();
+    }
     // A rename made elsewhere while this one was in flight was held back.
     const name = untrack(savedName);
     if (name !== undefined && !isTitleRenameName(name)) showSavedName();
@@ -175,7 +177,7 @@ export function TitleEditor(props: { autoFocusOnMount?: boolean } = {}) {
     releasePending = undefined;
     if (!next || !canEdit()) return release?.();
     renamesInFlight += 1;
-    fireAndForget(saveTitle(next).finally(release), 'block-md-title');
+    fireAndForget(saveTitle(next, release), 'block-md-title');
   };
 
   const scheduleRename = (next: TitleRename | undefined) => {
