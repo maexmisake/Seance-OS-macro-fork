@@ -469,6 +469,22 @@ async fn run_server() -> anyhow::Result<()> {
     if let Some(composed) = &connectors {
         composed.start();
     }
+    // Self-hosted installations serve onboarding here instead of from the
+    // agent harness. Fail startup rather than leave its routes unmounted.
+    let onboarding_service = if macro_env::self_hosted() {
+        let composed = connectors.as_ref().context(
+            "self-hosted onboarding needs connectors: set MCP_CREDENTIALS_KEY_SECRET_NAME",
+        )?;
+
+        Some(Arc::new(
+            onboarding_core::service::OnboardingServiceImpl::new(
+                onboarding_outbound::pg_onboarding_repo::PgOnboardingRepo::new(db.clone()),
+                Arc::new(composed.connectors.clone()),
+            ),
+        ))
+    } else {
+        None
+    };
     // The agent API checks a newly selected MCP app against the connectors
     // catalog, the same check the ConfigureAgent tool makes.
     let bots_service = BotServiceImpl::new(
@@ -3281,6 +3297,12 @@ async fn run_server() -> anyhow::Result<()> {
         saved_views,
         sync_sessions,
         dictation_state,
+        onboarding_state: onboarding_service.map(|service| {
+            onboarding_inbound::axum_router::OnboardingRouterState {
+                service,
+                authorization_state: authorization_state.clone(),
+            }
+        }),
         graphql_work_feed_context,
         graphql_notification_inbox_context,
         contacts_ingress: contacts_ingress.clone(),

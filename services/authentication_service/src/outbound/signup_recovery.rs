@@ -333,9 +333,14 @@ where
                         .map(MacroUserIdStr::try_from)
                         .collect::<Result<Vec<_>, _>>()?;
 
-                    delete_user_data(self.user_deletion, account_id, &users)
-                        .await
-                        .map_err(|error| anyhow::anyhow!("{error:?}"))?;
+                    delete_user_data(
+                        self.user_deletion,
+                        account_id,
+                        &users,
+                        macro_env::self_hosted(),
+                    )
+                    .await
+                    .map_err(|error| anyhow::anyhow!("{error:?}"))?;
 
                     Ok::<(), anyhow::Error>(())
                 })
@@ -360,7 +365,9 @@ where
 
         // Keyed by the old FusionAuth uuid, so enqueueing after durable cleanup
         // cannot race with the replacement account.
-        if let Some(sqs_client) = self.sqs_client {
+        if !macro_env::self_hosted()
+            && let Some(sqs_client) = self.sqs_client
+        {
             let sqs_client = sqs_client.clone();
             let old_id = account_id.to_string();
             tokio::spawn(

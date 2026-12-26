@@ -82,7 +82,7 @@ fn expected_calls() -> Vec<String> {
 #[tokio::test]
 async fn all_profiles_are_cleaned_before_the_account_is_deleted() {
     let gateway = FakeGateway::default();
-    delete_user_data(&gateway, &Uuid::now_v7(), &users())
+    delete_user_data(&gateway, &Uuid::now_v7(), &users(), false)
         .await
         .unwrap();
     assert_eq!(*gateway.calls.lock().unwrap(), expected_calls());
@@ -97,7 +97,7 @@ async fn every_failure_stops_deletion_without_erasing_retry_state() {
             ..Default::default()
         };
         assert!(
-            delete_user_data(&gateway, &Uuid::now_v7(), &users())
+            delete_user_data(&gateway, &Uuid::now_v7(), &users(), false)
                 .await
                 .is_err()
         );
@@ -108,7 +108,7 @@ async fn every_failure_stops_deletion_without_erasing_retry_state() {
 #[tokio::test]
 async fn retry_after_profiles_are_gone_still_deletes_the_account() {
     let gateway = FakeGateway::default();
-    delete_user_data(&gateway, &Uuid::now_v7(), &[])
+    delete_user_data(&gateway, &Uuid::now_v7(), &[], false)
         .await
         .unwrap();
     assert_eq!(*gateway.calls.lock().unwrap(), ["customer:", "account:"]);
@@ -120,7 +120,7 @@ async fn profiles_sharing_a_canonical_id_are_deleted_once() {
     let user = MacroUserIdStr::try_from("macro|E@example.com".to_owned()).unwrap();
     let same_user = MacroUserIdStr::try_from("macro|e@example.com".to_owned()).unwrap();
 
-    delete_user_data(&gateway, &Uuid::now_v7(), &[user, same_user])
+    delete_user_data(&gateway, &Uuid::now_v7(), &[user, same_user], false)
         .await
         .unwrap();
 
@@ -140,4 +140,21 @@ async fn profiles_sharing_a_canonical_id_are_deleted_once() {
             "account:",
         ]
     );
+}
+
+#[tokio::test]
+async fn self_hosted_deletion_still_cleans_the_workspace_before_the_account() {
+    let gateway = FakeGateway::default();
+    delete_user_data(&gateway, &Uuid::now_v7(), &users(), true)
+        .await
+        .unwrap();
+
+    let mut expected = expected_calls();
+    expected.retain(|call| {
+        !matches!(
+            call.split(':').next(),
+            Some("actions" | "sessions" | "mailbox")
+        )
+    });
+    assert_eq!(*gateway.calls.lock().unwrap(), expected);
 }

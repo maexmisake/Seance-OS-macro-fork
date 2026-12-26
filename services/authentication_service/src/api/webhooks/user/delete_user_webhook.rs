@@ -153,26 +153,29 @@ async fn delete_user(
 ) -> anyhow::Result<()> {
     tracing::info!("deleting user");
 
-    // Enqueue email link deletion via the link manager queue
-    tokio::spawn({
-        let sqs_client = ctx.sqs_client.clone();
-        let fusionauth_user_id = fusionauth_user_id.clone();
-        async move {
-            let message = LinkManagerMessage::DeleteUser {
-                fusionauth_user_id: fusionauth_user_id.clone(),
-            };
-            match sqs_client
-                .enqueue_link_manager_notification(message, LinkManagerSender::Event)
-                .await
-            {
-                Ok(_) => tracing::info!("enqueued email link deletion"),
-                Err(e) => {
-                    tracing::error!(error=?e, "unable to enqueue email link deletion");
+    let self_hosted = macro_env::self_hosted();
+    if !self_hosted {
+        // Enqueue email link deletion via the link manager queue
+        tokio::spawn({
+            let sqs_client = ctx.sqs_client.clone();
+            let fusionauth_user_id = fusionauth_user_id.clone();
+            async move {
+                let message = LinkManagerMessage::DeleteUser {
+                    fusionauth_user_id: fusionauth_user_id.clone(),
+                };
+                match sqs_client
+                    .enqueue_link_manager_notification(message, LinkManagerSender::Event)
+                    .await
+                {
+                    Ok(_) => tracing::info!("enqueued email link deletion"),
+                    Err(e) => {
+                        tracing::error!(error=?e, "unable to enqueue email link deletion");
+                    }
                 }
             }
-        }
-        .in_current_span()
-    });
+            .in_current_span()
+        });
+    }
 
     tokio::spawn({
         let user_ids = user_ids.clone();
@@ -295,6 +298,7 @@ async fn delete_user(
         ctx.user_deletion.as_ref(),
         &macro_user.id,
         &users,
+        self_hosted,
     )
     .await
     .map_err(|error| anyhow::anyhow!("{error:?}"))?;

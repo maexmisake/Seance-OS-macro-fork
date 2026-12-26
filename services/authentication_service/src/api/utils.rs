@@ -161,6 +161,9 @@ pub async fn append_signed_up_param_if_new_user(
 /// usable Gmail grant is an expected no-op, and init is idempotent and recurs
 /// on every login, so a lost attempt only delays provisioning until the next one.
 pub fn spawn_first_inbox_provision(ctx: &ApiContext, access_token: &str) {
+    if macro_env::self_hosted() {
+        return;
+    }
     let email_service_client = ctx.email_service_client.clone();
     let access_token = access_token.to_string();
 

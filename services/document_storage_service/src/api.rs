@@ -680,6 +680,13 @@ fn api_router(state: ApiContext, agent_permissions: bool) -> Router {
             "/agent-requests/approvals",
             agent_approvals_inbound::router::card_router(state.agent_approvals_state.clone()),
         )
+        .merge(
+            state
+                .onboarding_state
+                .clone()
+                .map(onboarding_inbound::axum_router::onboarding_router)
+                .unwrap_or_default(),
+        )
         .with_state(state);
     mount_routes(
         internal_router,

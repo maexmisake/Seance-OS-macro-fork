@@ -43,6 +43,21 @@ def migrate_database():
     )
 
 
+def check_deferred_data():
+    """Don't orphan data whose deletion still requires the full stack."""
+    with psycopg2.connect(os.environ["DATABASE_URL"]) as database, database.cursor() as cursor:
+        cursor.execute("SET LOCAL statement_timeout = '5s'")
+        cursor.execute("""
+            SELECT EXISTS (SELECT FROM agent_session)
+                OR EXISTS (SELECT FROM scheduled_action)
+                OR EXISTS (SELECT FROM agent_mailboxes)
+                OR EXISTS (SELECT FROM email_links)
+        """)
+        if cursor.fetchone()[0]:
+            sys.exit("This installation has agent, routine or mailbox data. "
+                     "Keep the volumes and restart the previous version. See self-host/README.md.")
+
+
 def create_buckets(s3):
     cors = {
         "AllowedOrigins": ["*"],
@@ -199,6 +214,7 @@ def main():
 
     for name, step in (
         ("database", migrate_database),
+        ("account cleanup check", check_deferred_data),
         ("file storage, queues and keys", storage),
         ("event topics", create_topics),
         ("search", create_search_indices),

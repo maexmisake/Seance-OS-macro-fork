@@ -43,6 +43,8 @@ Soup: `crates/graphql/graphql_soup`. Content: `crates/documents/collab_surface`,
   archives. `/search` & gRPC (`rpc.rs`, :8447) share `search_lanes`.
 - A new REST route registers in `src/api/swagger.rs` (query-only schemas
   too), then `bun run gen-api cloud-storage` in `apps/web`.
+- `/onboarding*` mounts here only when `SELF_HOSTED` (needs connectors, else
+  startup fails); in the cloud the agent harness serves it.
 
 ## Checks
 - `just rust-test -p document_storage_service` (MacroDB and
