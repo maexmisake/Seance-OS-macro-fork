@@ -106,9 +106,14 @@ export const createSearchState = ({
         : entityPool();
     const leftOut = leftOutWords?.() ?? [];
     const viewerId = userId();
+    // Only the full-text index can rule out a word in a document's body.
+    // Keep checking names for local-only results such as databases.
     const pool =
       leftOut.length > 0
-        ? searched.filter(({ data }) => !leavesOutRow(data, leftOut, viewerId))
+        ? searched.filter(
+            ({ data }) =>
+              data.type !== 'document' && !leavesOutRow(data, leftOut, viewerId)
+          )
         : searched;
     const activeIds = soup.predicates
       .activeIds()

@@ -437,6 +437,7 @@ const companyHit: SearchDocumentWire = {
 const cachedInitiative = {
   __typename: 'GraphqlSoupInitiative',
   displayName: 'Launch plan',
+  folderId: 'launch-files',
   metadata: {
     ownerId: 'owner',
     createdAt: '2025-01-01T00:00:00.000Z',
@@ -1827,6 +1828,14 @@ describe('Quick Access source integration', () => {
   );
 
   it('finds a cached project absent from the REST feed', async () => {
+    mocks.history = [
+      {
+        id: 'launch-files',
+        type: 'project',
+        name: 'Launch plan',
+        ownerId: 'owner',
+      },
+    ];
     mocks.readRecordsByKeys.mockResolvedValue({
       revision: INITIAL_CACHE_REVISION,
       records: [
@@ -1841,11 +1850,19 @@ describe('Quick Access source integration', () => {
       nextCursor: null,
     });
     const list = setup((source) =>
-      source.useList({ buckets: ['initiative'], searchTerm: () => 'launch' })
+      source.useList({
+        buckets: ['initiative', 'project'],
+        searchTerm: () => 'launch',
+      })
     );
-    await vi.waitFor(() => expect(list.items()).toHaveLength(1));
+    await vi.waitFor(() =>
+      expect(list.items().map((item) => item.id)).toEqual(['initiative-1'])
+    );
     expect(mocks.search).toHaveBeenCalledWith(
-      expect.objectContaining({ buckets: ['initiative'], query: 'launch' }),
+      expect.objectContaining({
+        buckets: ['initiative', 'project'],
+        query: 'launch',
+      }),
       expect.anything()
     );
     expect(list.items()[0]).toMatchObject({
@@ -2003,6 +2020,32 @@ describe('Quick Access source integration', () => {
         .map((item) => item.id)
         .sort()
     ).toEqual(['folder', 'note', 'task']);
+  });
+
+  it('offers a project once while retaining unrelated folders of the same name', async () => {
+    mocks.history = [
+      { id: 'files', type: 'project', name: 'Garden', ownerId: 'owner' },
+      { id: 'other', type: 'project', name: 'Garden', ownerId: 'owner' },
+    ];
+    mocks.initiatives = [
+      {
+        id: 'garden',
+        type: 'initiative',
+        name: 'Garden',
+        ownerId: 'owner',
+        folderId: 'files',
+      },
+    ];
+    const list = setup((source) =>
+      source.useList({ buckets: ['project', 'initiative'] })
+    );
+    await vi.waitFor(() => expect(list.isLoading()).toBe(false));
+    expect(
+      list
+        .items()
+        .map((item) => item.id)
+        .sort()
+    ).toEqual(['garden', 'other']);
   });
 
   it('lists task projects from the REST feed with document hits while searching cached projects too', async () => {
