@@ -111,8 +111,7 @@ function mobileEntityTimestamp(entity: EntityData) {
 }
 
 function mobileTrashIconTarget(item: DriveTrashItem): string {
-  if (item.itemType === 'project') return 'project';
-  if (item.itemType === 'chat') return 'chat';
+  if (item.itemType !== 'document') return item.itemType;
   return item.fileType || 'md';
 }
 

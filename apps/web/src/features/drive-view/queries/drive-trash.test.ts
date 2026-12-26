@@ -134,24 +134,37 @@ describe('drive-trash query adapter', () => {
         deletedAt: '2026-05-16T08:00:00Z',
       } as const;
       const nextDatabases = vi.fn(async () => {});
+      const [failed, setFailed] = createSignal<Error>();
+      const [trashed, setTrashed] = createSignal(true);
       const source = createDriveTrashSource(() => true, {
         ...mocks.query,
         error: null,
+        get fetchError() {
+          return failed();
+        },
         isPlaceholderData: false,
         hasNextPage: true,
         fetchNextPage: nextDatabases,
-        refresh: mocks.query.refetch,
-        data: {
-          groups: undefined,
-          entities: [
-            database,
-            { ...database, id: 'other', ownerId: 'u2' },
-            { ...database, id: 'live', deletedAt: undefined },
-          ],
+        refresh: async () => {
+          setTrashed(false);
+        },
+        get data() {
+          return {
+            groups: undefined,
+            entities: [
+              ...(trashed() ? [database] : []),
+              { ...database, id: 'other', ownerId: 'u2' },
+              { ...database, id: 'live', deletedAt: undefined },
+            ],
+          };
         },
       });
 
       expect(source.items().map((item) => item.id)).toEqual(['ledger']);
+      setFailed(new Error('Catalog unavailable'));
+      expect(source.error()).toBe(failed());
+      expect(source.items()).toEqual([]);
+      setFailed(undefined);
       expect(source.hasMore()).toBe(true);
       await source.loadMore();
       expect(nextDatabases).toHaveBeenCalledOnce();
@@ -163,6 +176,16 @@ describe('drive-trash query adapter', () => {
         { id: 'ledger', itemType: 'database' },
       ]);
       expect(restored).toEqual({ restored: 3, failed: 0 });
+      expect(source.items()).toEqual([]);
+      // A second tab restores the database after the confirmation opens.
+      setTrashed(true);
+      expect(
+        await source.permanentlyDeleteItems([
+          { id: 'ledger', itemType: 'database' },
+          { id: 'd1', itemType: 'document' },
+        ])
+      ).toEqual({ deleted: 0, failed: 2 });
+      expect(mocks.permanentlyDeleteEntity).not.toHaveBeenCalled();
       expect(mocks.restoreEntity).toHaveBeenCalledWith({
         type: 'DATABASE',
         id: 'ledger',

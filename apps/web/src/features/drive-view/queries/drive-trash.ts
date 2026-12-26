@@ -6,6 +6,7 @@ import {
   type QueryAccount,
 } from '@queries/auth/account-scope';
 import { useQueryAccount } from '@queries/auth/use-query-account';
+import { queryClient } from '@queries/client';
 import type { SoupItemsQuery } from '@queries/soup/items';
 import {
   invalidateDeletedItems,
@@ -16,10 +17,11 @@ import {
   restoreEntity,
 } from '@queries/storage/entity-mutations';
 import { refreshActiveGraphqlFoldersQueries } from '@queries/storage/graphql-folders';
+import { databasesKeys } from '@queries/storage/keys';
 import type { Item } from '@service-storage/generated/schemas/item';
 import { type Accessor, createMemo } from 'solid-js';
 import { match } from 'ts-pattern';
-import type { DriveTrashItem, DriveTrashItemType } from '../core/drive-trash';
+import type { DriveTrashItem } from '../core/drive-trash';
 
 const GRAPHQL_TRASH_ENTITY_TYPE = {
   database: 'DATABASE',
@@ -77,6 +79,8 @@ export function toDriveTrashItem(
     .exhaustive(() => undefined);
 }
 
+type TrashTarget = Pick<DriveTrashItem, 'id' | 'itemType'>;
+
 export type DriveTrashSource = {
   items: Accessor<DriveTrashItem[]>;
   isLoading: Accessor<boolean>;
@@ -87,11 +91,11 @@ export type DriveTrashSource = {
   loadMore: () => Promise<void>;
   refresh: () => Promise<void>;
   restoreItems: (
-    items: readonly { id: string; itemType: DriveTrashItemType }[],
+    items: readonly TrashTarget[],
     expectedAccount?: QueryAccount
   ) => Promise<{ restored: number; failed: number }>;
   permanentlyDeleteItems: (
-    items: readonly { id: string; itemType: DriveTrashItemType }[],
+    items: readonly TrashTarget[],
     expectedAccount?: QueryAccount
   ) => Promise<{ deleted: number; failed: number }>;
 };
@@ -102,6 +106,7 @@ export function createDriveTrashSource(
     SoupItemsQuery,
     | 'data'
     | 'error'
+    | 'fetchError'
     | 'isPending'
     | 'isPlaceholderData'
     | 'isFetching'
@@ -113,10 +118,20 @@ export function createDriveTrashSource(
 ): DriveTrashSource {
   const account = useQueryAccount();
   const query = useDeletedItemsInfiniteQuery(enabled);
+  const error = () =>
+    account()
+      ? (query.error ?? databases.fetchError ?? databases.error)
+      : undefined;
+  const isLoading = () =>
+    !account() ||
+    query.isPending ||
+    databases.isPending ||
+    databases.isPlaceholderData;
 
   const items = createMemo(() => {
     const owner = account()?.userId;
-    if (!owner || !enabled()) return [];
+    // Don't offer Empty Trash against a stale or partially failed listing.
+    if (!owner || !enabled() || isLoading() || error()) return [];
     const seen = new Set<string>();
     const rows: DriveTrashItem[] = [];
     for (const page of query.data?.pages ?? []) {
@@ -130,36 +145,46 @@ export function createDriveTrashSource(
         rows.push(mapped);
       }
     }
-    if (databases.isPending || databases.isPlaceholderData) return rows;
     for (const db of databases.data?.entities ?? []) {
       if (db.type !== 'database' || db.ownerId !== owner || !db.deletedAt)
         continue;
       const mapped = toDriveTrashItem(db);
       if (mapped) rows.push(mapped);
     }
-    return rows.sort(
-      (a, b) => Date.parse(b.deletedAt ?? '') - Date.parse(a.deletedAt ?? '')
-    );
+    const time = (row: DriveTrashItem) =>
+      row.deletedAt ? Date.parse(row.deletedAt) : 0;
+    return rows.sort((a, b) => time(b) - time(a));
   });
 
-  const refreshAfterMutation = async (hasFolders: boolean) => {
+  const refreshAfterMutation = async (targets: readonly TrashTarget[]) => {
+    const changed = targets.filter((target) => target.itemType === 'database');
     await Promise.allSettled([
       invalidateDeletedItems(),
-      hasFolders ? refreshActiveGraphqlFoldersQueries() : Promise.resolve(),
+      targets.some((target) => target.itemType === 'project') &&
+        refreshActiveGraphqlFoldersQueries(),
+      changed.length && databases.refresh(),
+      changed.length &&
+        queryClient.invalidateQueries({
+          queryKey: databasesKeys.list.queryKey,
+        }),
+      ...changed.map(({ id }) =>
+        queryClient.invalidateQueries({
+          queryKey: databasesKeys.detail(id).queryKey,
+          refetchType: 'none',
+        })
+      ),
     ]);
   };
 
   return {
     items,
-    isLoading: () =>
-      (!account() || query.isPending || databases.isPending) && !items().length,
+    isLoading,
     isFetching: () => query.isFetching || databases.isFetching,
     isLoadingMore: () =>
       query.isFetchingNextPage || databases.isFetchingNextPage,
     hasMore: () =>
       Boolean(account() && (query.hasNextPage || databases.hasNextPage)),
-    error: () =>
-      account() ? (query.error ?? databases.error ?? undefined) : undefined,
+    error,
     loadMore: async () => {
       if (!account() || !enabled()) return;
       await Promise.all([
@@ -189,9 +214,7 @@ export function createDriveTrashSource(
       const restored = outcomes.filter((o) => o.status === 'fulfilled').length;
       const failed = outcomes.length - restored;
       if (restored > 0 && isCurrentQueryAccount(captured)) {
-        await refreshAfterMutation(
-          targets.some((target) => target.itemType === 'project')
-        );
+        await refreshAfterMutation(targets);
       }
       return { restored, failed };
     },
@@ -199,6 +222,27 @@ export function createDriveTrashSource(
       const captured = expectedAccount ?? currentQueryAccount();
       if (!captured || !isCurrentQueryAccount(captured)) {
         return { deleted: 0, failed: targets.length };
+      }
+      // A database can be permanently deleted even after another tab restores
+      // it. Confirm membership again before sending any part of this batch.
+      if (targets.some((target) => target.itemType === 'database')) {
+        try {
+          await databases.refresh();
+        } catch {
+          return { deleted: 0, failed: targets.length };
+        }
+        const trashed = new Set(
+          items()
+            .filter((item) => item.itemType === 'database')
+            .map((item) => item.id)
+        );
+        if (
+          !isCurrentQueryAccount(captured) ||
+          targets.some(
+            ({ id, itemType }) => itemType === 'database' && !trashed.has(id)
+          )
+        )
+          return { deleted: 0, failed: targets.length };
       }
       const outcomes = await Promise.allSettled(
         targets.map((target) =>
@@ -211,9 +255,7 @@ export function createDriveTrashSource(
       const deleted = outcomes.filter((o) => o.status === 'fulfilled').length;
       const failed = outcomes.length - deleted;
       if (deleted > 0 && isCurrentQueryAccount(captured)) {
-        await refreshAfterMutation(
-          targets.some((target) => target.itemType === 'project')
-        );
+        await refreshAfterMutation(targets);
       }
       return { deleted, failed };
     },
