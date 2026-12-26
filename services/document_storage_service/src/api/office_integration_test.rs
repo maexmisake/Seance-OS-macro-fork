@@ -385,18 +385,19 @@ async fn a_failed_bucket_does_not_prevent_the_other_purge_or_widen_its_scope() {
     }
     let error = crate::service::s3::delete::delete_document(
         &server.client(),
-        "missing",
+        "missing-main",
         Some("missing-stage"),
         &owner,
         "doc",
     )
     .await
     .unwrap_err();
-    assert!(
-        error
-            .to_string()
-            .contains("both Word staging and document storage")
-    );
+    let diagnostic = format!("{error:#}");
+    assert!(diagnostic.contains("both Word staging and document storage"));
+    assert!(diagnostic.contains("NoSuchBucket"));
+    assert!(diagnostic.contains("missing-stage"));
+    assert!(diagnostic.contains("missing-main"));
+    assert!(!diagnostic.contains(OWNER_ID));
 }
 
 async fn s3_list(
@@ -405,7 +406,12 @@ async fn s3_list(
     Query(params): Query<HashMap<String, String>>,
 ) -> impl IntoResponse {
     if bucket != TEST_BUCKET {
-        return StatusCode::NOT_FOUND.into_response();
+        return (
+            StatusCode::NOT_FOUND,
+            [("x-amz-request-id", bucket)],
+            format!("<Error><Code>NoSuchBucket</Code><Message>{OWNER_ID}</Message></Error>"),
+        )
+            .into_response();
     }
     let prefix = params.get("prefix").map(String::as_str).unwrap_or("");
     let matching: Vec<(String, usize)> = state

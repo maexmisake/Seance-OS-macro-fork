@@ -1,8 +1,18 @@
 use aws_sdk_s3 as s3;
 use model_owner::Owner;
 use s3::types::{Delete, ObjectIdentifier};
+use s3::{error::ProvideErrorMetadata, operation::RequestId};
 use s3_key::build_cloud_storage_bucket_document_prefix;
 use tracing::instrument;
+
+// S3 response bodies and object keys can contain the owner's email address.
+fn purge_error(error: impl ProvideErrorMetadata + RequestId + std::fmt::Display) -> anyhow::Error {
+    anyhow::anyhow!(
+        "{error} (S3 {}, request {})",
+        error.code().unwrap_or("unknown"),
+        error.request_id().unwrap_or("unknown")
+    )
+}
 
 #[instrument(skip(client, objects))]
 pub(in crate::service::s3) async fn delete_objects(
@@ -34,24 +44,14 @@ pub(in crate::service::s3) async fn delete_objects(
         .bucket(bucket)
         .delete(delete)
         .send()
-        .await?;
-    if !output.errors().is_empty() {
-        let details: Vec<String> = output
-            .errors()
-            .iter()
-            .map(|e| {
-                format!(
-                    "{}: {} ({})",
-                    e.key().unwrap_or("<unknown>"),
-                    e.code().unwrap_or("<unknown>"),
-                    e.message().unwrap_or("")
-                )
-            })
-            .collect();
+        .await
+        .map_err(purge_error)?;
+    if let Some(first) = output.errors().first() {
         anyhow::bail!(
-            "s3 delete_objects reported {} partial failure(s): {}",
-            details.len(),
-            details.join(", ")
+            "S3 could not delete {} objects (first error {}, request {})",
+            output.errors().len(),
+            first.code().unwrap_or("unknown"),
+            output.request_id().unwrap_or("unknown")
         );
     }
 
@@ -89,15 +89,9 @@ pub(crate) async fn delete_document(
 
     // Acknowledging a partial purge would strand private files in staging.
     match (staged, stored) {
-        (Err(stage), Err(main)) => {
-            tracing::warn!(
-                document_id,
-                bucket = word_staging,
-                "Word staging cleanup also failed"
-            );
-            Err(main
-                .context(stage.context("could not purge both Word staging and document storage")))
-        }
+        (Err(stage), Err(main)) => Err(main.context(format!(
+            "could not purge both Word staging and document storage (staging: {stage})"
+        ))),
         (Err(stage), Ok(())) => Err(stage.context("could not purge Word staging")),
         (Ok(()), stored) => stored,
     }
@@ -142,7 +136,8 @@ async fn delete_prefix_objects(
             .prefix(prefix)
             .set_continuation_token(continuation.take())
             .send()
-            .await?;
+            .await
+            .map_err(purge_error)?;
         let keys: Vec<String> = page
             .contents()
             .iter()
