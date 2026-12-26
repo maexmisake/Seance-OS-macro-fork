@@ -13,6 +13,7 @@ import {
   buildDriveCatalogSearchInput,
   buildDriveSidebarDatabasesInput,
   buildDriveSoupInput,
+  buildDriveTrashedDatabasesInput,
 } from './drive-query';
 import {
   createSidebarDatabases,
@@ -425,7 +426,7 @@ describe('buildDriveSoupInput', () => {
     expect(JSON.stringify(filters?.documentFilter)).toContain('"updatedAt":');
   });
 
-  it('lists no databases or forms in Starred or Trash', () => {
+  it('keeps the active catalog out of Starred and Trash', () => {
     for (const tab of ['starred', 'trash'] as const) {
       const { filters } = request({
         ...selection,
@@ -434,6 +435,18 @@ describe('buildDriveSoupInput', () => {
       expect(filters?.databaseFilter).toBeUndefined();
       expect(filters?.formFilter).toBeUndefined();
     }
+  });
+
+  it('pages through the current owner’s trashed databases only', () => {
+    const input = buildDriveTrashedDatabasesInput('me');
+    expect(input.filters?.databaseFilter).toEqual(
+      and(
+        lit({ include: true }),
+        and(lit({ owner: 'me' }), lit({ trashed: true }))
+      )
+    );
+    expect(input.filters?.formFilter).toBeUndefined();
+    expect(input.limit).toBe(100);
   });
 
   it('narrows Shared with me to a share source on every listed kind', () => {

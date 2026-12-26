@@ -28,8 +28,7 @@ import {
 } from '../../core/drive-trash';
 
 function trashIconTarget(item: DriveTrashItem): string {
-  if (item.itemType === 'project') return 'project';
-  if (item.itemType === 'chat') return 'chat';
+  if (item.itemType !== 'document') return item.itemType;
   return item.fileType || 'md';
 }
 

@@ -1,4 +1,4 @@
-export type DriveTrashItemType = 'document' | 'project' | 'chat';
+export type DriveTrashItemType = 'document' | 'project' | 'chat' | 'database';
 
 export type DriveTrashItem = {
   id: string;

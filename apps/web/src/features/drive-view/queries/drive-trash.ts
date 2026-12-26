@@ -1,10 +1,12 @@
 import { hasFeatureFor } from '@core/constant/seanceScope';
+import type { DatabaseEntity } from '@entity';
 import {
   currentQueryAccount,
   isCurrentQueryAccount,
   type QueryAccount,
 } from '@queries/auth/account-scope';
 import { useQueryAccount } from '@queries/auth/use-query-account';
+import type { SoupItemsQuery } from '@queries/soup/items';
 import {
   invalidateDeletedItems,
   useDeletedItemsInfiniteQuery,
@@ -20,13 +22,29 @@ import { match } from 'ts-pattern';
 import type { DriveTrashItem, DriveTrashItemType } from '../core/drive-trash';
 
 const GRAPHQL_TRASH_ENTITY_TYPE = {
+  database: 'DATABASE',
   document: 'DOCUMENT',
   project: 'PROJECT',
   chat: 'CHAT',
 } as const;
 
-export function toDriveTrashItem(item: Item): DriveTrashItem | undefined {
+export function toDriveTrashItem(
+  item: Item | DatabaseEntity
+): DriveTrashItem | undefined {
   return match(item)
+    .with({ type: 'database' }, (db) => ({
+      id: db.id,
+      itemType: 'database' as const,
+      name: db.name,
+      deletedAt: db.deletedAt ?? null,
+      updatedAt:
+        db.updatedAt instanceof Date
+          ? db.updatedAt.toISOString()
+          : (db.updatedAt ?? null),
+      // Deleting a folder unfiles its databases. They restore separately.
+      parentFolderId: null,
+      ownerId: db.ownerId,
+    }))
     .with({ type: 'document' }, (doc) => ({
       id: doc.id,
       itemType: 'document' as const,
@@ -79,13 +97,26 @@ export type DriveTrashSource = {
 };
 
 export function createDriveTrashSource(
-  enabled: Accessor<boolean>
+  enabled: Accessor<boolean>,
+  databases: Pick<
+    SoupItemsQuery,
+    | 'data'
+    | 'error'
+    | 'isPending'
+    | 'isPlaceholderData'
+    | 'isFetching'
+    | 'isFetchingNextPage'
+    | 'hasNextPage'
+    | 'fetchNextPage'
+    | 'refresh'
+  >
 ): DriveTrashSource {
   const account = useQueryAccount();
   const query = useDeletedItemsInfiniteQuery(enabled);
 
   const items = createMemo(() => {
-    if (!account() || query.isPending) return [];
+    const owner = account()?.userId;
+    if (!owner || !enabled()) return [];
     const seen = new Set<string>();
     const rows: DriveTrashItem[] = [];
     for (const page of query.data?.pages ?? []) {
@@ -99,7 +130,16 @@ export function createDriveTrashSource(
         rows.push(mapped);
       }
     }
-    return rows;
+    if (databases.isPending || databases.isPlaceholderData) return rows;
+    for (const db of databases.data?.entities ?? []) {
+      if (db.type !== 'database' || db.ownerId !== owner || !db.deletedAt)
+        continue;
+      const mapped = toDriveTrashItem(db);
+      if (mapped) rows.push(mapped);
+    }
+    return rows.sort(
+      (a, b) => Date.parse(b.deletedAt ?? '') - Date.parse(a.deletedAt ?? '')
+    );
   });
 
   const refreshAfterMutation = async (hasFolders: boolean) => {
@@ -111,18 +151,27 @@ export function createDriveTrashSource(
 
   return {
     items,
-    isLoading: () => (!account() || query.isPending) && items().length === 0,
-    isFetching: () => query.isFetching,
-    isLoadingMore: () => query.isFetchingNextPage,
-    hasMore: () => Boolean(account() && query.hasNextPage),
-    error: () => (account() ? (query.error ?? undefined) : undefined),
+    isLoading: () =>
+      (!account() || query.isPending || databases.isPending) && !items().length,
+    isFetching: () => query.isFetching || databases.isFetching,
+    isLoadingMore: () =>
+      query.isFetchingNextPage || databases.isFetchingNextPage,
+    hasMore: () =>
+      Boolean(account() && (query.hasNextPage || databases.hasNextPage)),
+    error: () =>
+      account() ? (query.error ?? databases.error ?? undefined) : undefined,
     loadMore: async () => {
-      if (!account() || !query.hasNextPage || query.isFetchingNextPage) return;
-      await query.fetchNextPage();
+      if (!account() || !enabled()) return;
+      await Promise.all([
+        query.hasNextPage && !query.isFetchingNextPage && query.fetchNextPage(),
+        databases.hasNextPage &&
+          !databases.isFetchingNextPage &&
+          databases.fetchNextPage(),
+      ]);
     },
     refresh: async () => {
       if (!account()) return;
-      await query.refetch();
+      await Promise.all([query.refetch(), databases.refresh()]);
     },
     restoreItems: async (targets, expectedAccount) => {
       const captured = expectedAccount ?? currentQueryAccount();
