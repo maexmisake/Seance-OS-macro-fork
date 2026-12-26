@@ -82,5 +82,7 @@ RUN --mount=type=cache,id=seance-one-at-a-time,target=/run/one-at-a-time,sharing
 
 FROM caddy:2-alpine
 COPY self-host/Caddyfile /etc/caddy/Caddyfile
-# Same exclusions as the desktop bundle. The hosted tutorials are hidden here.
-COPY --from=bundle --exclude=web-hosted --exclude=*.map --exclude=**/*.map /src/apps/web/dist/ /srv/frontend/
+# Keep the workspace, without developer pages or external sign-in helpers.
+COPY --from=bundle --exclude=web-hosted --exclude=*.map --exclude=**/*.map \
+  --exclude=devtools.html --exclude=inbox-link-return.html --exclude=pipedream-connect.html \
+  /src/apps/web/dist/ /srv/frontend/

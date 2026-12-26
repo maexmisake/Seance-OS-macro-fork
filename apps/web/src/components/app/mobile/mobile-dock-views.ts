@@ -7,7 +7,7 @@ import {
   enableTasksReviews,
   enableWhatsappLinked,
 } from '@core/constant/featureFlags';
-import { hasFeatureFor } from '@core/constant/seanceScope';
+import { hasFeatureFor, SELF_HOSTED } from '@core/constant/seanceScope';
 import BellFillIcon from '@icon/system/fill/bell-fill.svg';
 import BuildingsFillIcon from '@icon/system/fill/buildings-fill.svg';
 import CalendarBlankFillIcon from '@icon/system/fill/calendar-blank-fill.svg';
@@ -15,6 +15,7 @@ import ChatsCircleFillIcon from '@icon/system/fill/chats-circle-fill.svg';
 import EmailFillIcon from '@icon/system/fill/envelope-fill.svg';
 import FolderSimpleFillIcon from '@icon/system/fill/folder-simple-fill.svg';
 import GitPullRequestFillIcon from '@icon/system/fill/git-pull-request-fill.svg';
+import HouseFillIcon from '@icon/system/fill/house-fill.svg';
 import ListChecksFillIcon from '@icon/system/fill/list-checks-fill.svg';
 import LockFillIcon from '@icon/system/fill/lock-fill.svg';
 import PhoneCallFillIcon from '@icon/system/fill/phone-call-fill.svg';
@@ -27,6 +28,7 @@ import CalendarCheckIcon from '@icon/system/regular/calendar-check.svg';
 import ChatsCircleIcon from '@icon/system/regular/chats-circle.svg';
 import FolderSimpleIcon from '@icon/system/regular/folder-simple.svg';
 import GitPullRequestIcon from '@icon/system/regular/git-pull-request.svg';
+import HouseIcon from '@icon/system/regular/house.svg';
 import LockIcon from '@icon/system/regular/lock.svg';
 import PlugIcon from '@icon/system/regular/plug.svg';
 import { useCurrentTeamQuery } from '@queries/team/teams';
@@ -47,8 +49,20 @@ export type MobileDockView = {
  * added by its own surface.
  */
 export const MOBILE_DOCK_VIEWS: readonly MobileDockView[] = [
+  ...(SELF_HOSTED
+    ? [
+        {
+          id: 'home' as const,
+          get label() {
+            return t('nav.home');
+          },
+          icon: HouseIcon,
+          iconActive: HouseFillIcon,
+        },
+      ]
+    : []),
   {
-    id: 'home',
+    id: SELF_HOSTED ? 'notifications' : 'home',
     get label() {
       return t('nav.notifications');
     },

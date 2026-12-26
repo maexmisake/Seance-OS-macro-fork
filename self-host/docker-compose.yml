@@ -11,16 +11,20 @@ x-defaults: &defaults
     driver: json-file
     options: { max-size: 20m, max-file: "3" }
 
-# All five Rust services share an image. The v1 tag keeps the previous stack's
-# images available for rollback. Compose supplies the project name, even with -p.
+# Setup writes a directory for each reader. Never mount the parent in a service.
+x-credentials: &credentials
+  type: volume
+  source: secrets
+  target: /secrets
+  read_only: true
+
+# Keep milestone 4's v1 images available for rollback.
 x-service: &service
   <<: *defaults
-  image: ${COMPOSE_PROJECT_NAME}-services:v1
+  image: ${COMPOSE_PROJECT_NAME}-services:v1.1
   # Leave time for pending RPCs and events to drain before Docker stops the process.
   stop_grace_period: 45s
   env_file: services.env
-  volumes:
-    - secrets:/secrets:ro
   networks: [services, data]
   depends_on:
     provision: { condition: service_completed_successfully }
@@ -37,18 +41,21 @@ services:
   # Docker, and this is reachable from this computer only.
   web:
     <<: *defaults
-    image: ${COMPOSE_PROJECT_NAME}-web:v1
+    image: ${COMPOSE_PROJECT_NAME}-web:v1.1
     build:
       context: ..
       dockerfile: self-host/images/Dockerfile.web
     ports:
       - "127.0.0.1:${SEANCE_PORT:-8090}:80"
-    networks: [services, data]
+    environment:
+      SEANCE_URL: ${SEANCE_URL:-http://localhost:${SEANCE_PORT:-8090}}
+      SEANCE_LOCAL: http://localhost:${SEANCE_PORT:-8090}
+    networks: [services, data, edge]
     healthcheck:
       <<: *health
       # Serves the app, and refuses another website's page and an order for a queue.
       test: >-
-        wget -q -O /dev/null http://localhost/app/
+        wget -q -O /dev/null http://localhost/app/index.html
         && ! wget -q -O /dev/null --header "Origin: http://elsewhere" http://localhost/app/
         && ! wget -q -O /dev/null "http://localhost/local-storage/?Action=ListQueues&%"
 
@@ -56,7 +63,7 @@ services:
 
   # Makes the passwords and keys of this installation, the first time.
   secrets:
-    image: ${COMPOSE_PROJECT_NAME}-init:v1
+    image: ${COMPOSE_PROJECT_NAME}-init:v1.1
     build:
       context: ..
       dockerfile: self-host/init/Dockerfile
@@ -68,11 +75,12 @@ services:
 
   # Brings the database, storage, queues and search up to date.
   provision:
-    image: ${COMPOSE_PROJECT_NAME}-init:v1
+    image: ${COMPOSE_PROJECT_NAME}-init:v1.1
     env_file: services.env
     command: sh -c '. /secrets/services.env && exec python3 provision.py'
     volumes:
-      - secrets:/secrets:ro
+      - <<: *credentials
+        volume: { subpath: provision }
       - openbao:/openbao/file:ro
     networks: [data]
     depends_on:
@@ -96,10 +104,11 @@ services:
     environment:
       POSTGRES_USER: macro
       POSTGRES_DB: macrodb
-      POSTGRES_PASSWORD_FILE: /secrets/values/postgres_password
+      POSTGRES_PASSWORD_FILE: /secrets/password
     volumes:
       - postgres:/var/lib/postgresql
-      - secrets:/secrets:ro
+      - <<: *credentials
+        volume: { subpath: postgres }
     networks: [data]
     depends_on:
       secrets: { condition: service_completed_successfully }
@@ -110,7 +119,7 @@ services:
 
   redis:
     <<: *defaults
-    image: ${COMPOSE_PROJECT_NAME}-redis:v1
+    image: ${COMPOSE_PROJECT_NAME}-redis:v1.1
     # Even plain keys can have Redis Stack module records in the saved file.
     # Keep the same server and modules, without the package downloads.
     build:
@@ -163,7 +172,7 @@ services:
 
   search:
     <<: *defaults
-    image: ${COMPOSE_PROJECT_NAME}-search:v1
+    image: ${COMPOSE_PROJECT_NAME}-search:v1.1
     build: ../infra/local/opensearch
     environment:
       cluster.name: search
@@ -201,7 +210,7 @@ services:
   # The key store behind the Passwords app.
   openbao:
     <<: *defaults
-    image: ${COMPOSE_PROJECT_NAME}-openbao:v1
+    image: ${COMPOSE_PROJECT_NAME}-openbao:v1.1
     build:
       context: ../infra/local/openbao
       dockerfile_inline: |
@@ -225,10 +234,11 @@ services:
     <<: *defaults
     image: postgres:16.0-bookworm
     environment:
-      POSTGRES_PASSWORD_FILE: /secrets/values/fusionauth_db_password
+      POSTGRES_PASSWORD_FILE: /secrets/password
     volumes:
       - fusionauth-db:/var/lib/postgresql/data
-      - secrets:/secrets:ro
+      - <<: *credentials
+        volume: { subpath: fusionauth-db }
     networks: [data]
     depends_on:
       secrets: { condition: service_completed_successfully }
@@ -241,7 +251,7 @@ services:
   # is the webhook this looks for.
   fusionauth:
     <<: *defaults
-    image: ${COMPOSE_PROJECT_NAME}-fusionauth:v1
+    image: ${COMPOSE_PROJECT_NAME}-fusionauth:v1.1
     build:
       context: ..
       dockerfile: self-host/init/Dockerfile
@@ -258,11 +268,11 @@ services:
       FUSIONAUTH_APP_RUNTIME_MODE: development
       FUSIONAUTH_APP_URL: http://fusionauth:9011
       SEARCH_TYPE: database
-      SEANCE_URL: http://localhost:${SEANCE_PORT:-8090}
+      SEANCE_URL: ${SEANCE_URL:-http://localhost:${SEANCE_PORT:-8090}}
     volumes:
-      - secrets:/secrets:ro
-    # No way out: it would report its use to its maker every day. Signing in with
-    # Google or another company needs `services` as well.
+      - <<: *credentials
+        volume: { subpath: fusionauth }
+    # Keep identity and sign-in codes on the private data network.
     networks: [data]
     depends_on:
       secrets: { condition: service_completed_successfully }
@@ -277,18 +287,21 @@ services:
   # Catches every email, sign-in codes included. Nothing is really sent.
   mailpit:
     <<: *defaults
-    image: axllent/mailpit:v1.20
+    image: axllent/mailpit:v1.35.1@sha256:1f1a10999bb1ff72519f4d2693b1e08d878dd90f3beeb6abb5ecf1889f960721
     environment:
       MP_SMTP_AUTH_ACCEPT_ANY: 1
       MP_SMTP_AUTH_ALLOW_INSECURE: 1
       MP_WEBROOT: /mailpit
-    networks: [services, data]
+      MP_ALLOWED_HOSTS: localhost
+      MP_BLOCK_REMOTE_CSS_AND_FONTS: "true"
+      MP_DISABLE_VERSION_CHECK: "true"
+    networks: [data]
 
   # Switches features on and off, from feature-flags.json.
   flagpig:
     <<: *defaults
     init: true
-    image: ${COMPOSE_PROJECT_NAME}-init:v1
+    image: ${COMPOSE_PROJECT_NAME}-init:v1.1
     command: bun tooling/flagpig/src/main.ts
     environment:
       PORT: 8486
@@ -306,6 +319,9 @@ services:
 
   authentication-service:
     <<: *service
+    volumes:
+      - <<: *credentials
+        volume: { subpath: authentication-service }
     build:
       context: ..
       dockerfile: self-host/images/Dockerfile.services
@@ -316,6 +332,9 @@ services:
   # The upload finalizer runs on its queue. If it stops, this process exits.
   workspace:
     <<: *service
+    volumes:
+      - <<: *credentials
+        volume: { subpath: workspace }
     command: /app/out/workspace
     healthcheck:
       <<: *health
@@ -327,6 +346,9 @@ services:
 
   document-storage-service:
     <<: *service
+    volumes:
+      - <<: *credentials
+        volume: { subpath: document-storage-service }
     command: /app/out/document_storage_service
     environment: { RPC_IDENTITY: document-storage-service }
     networks:
@@ -340,12 +362,9 @@ services:
   web-fetch:
     <<: *service
     command: /app/out/web_fetch
-    networks: [services]
+    networks: [services, outbound]
     volumes:
-      - type: volume
-        source: secrets
-        target: /secrets
-        read_only: true
+      - <<: *credentials
         volume: { subpath: web-fetch }
     healthcheck:
       <<: *health
@@ -355,6 +374,9 @@ services:
 
   search-processing-service:
     <<: *service
+    volumes:
+      - <<: *credentials
+        volume: { subpath: search-processing-service }
     # Each start also has it read the files search does not know yet.
     command:
       - sh
@@ -369,7 +391,7 @@ services:
   # Keeps documents in step between everyone editing them.
   sync-service:
     <<: *defaults
-    image: ${COMPOSE_PROJECT_NAME}-sync-service:v1
+    image: ${COMPOSE_PROJECT_NAME}-sync-service:v1.1
     build:
       context: ..
       dockerfile: docker/sync-service.Dockerfile
@@ -394,7 +416,8 @@ services:
       CLOUDFLARE_CF_FETCH_ENABLED: "false"
     volumes:
       - sync:/app/.wrangler
-      - secrets:/secrets:ro
+      - <<: *credentials
+        volume: { subpath: sync-service }
     # Wrangler writes a new bundle on each start. Only state/ holds the rooms.
     tmpfs: [/app/.wrangler/tmp]
     networks: [services]
@@ -408,7 +431,7 @@ services:
   # Turns documents into other formats, and back.
   lexical-service:
     <<: *defaults
-    image: ${COMPOSE_PROJECT_NAME}-lexical-service:v1
+    image: ${COMPOSE_PROJECT_NAME}-lexical-service:v1.1
     init: true
     build:
       context: ..
@@ -418,7 +441,8 @@ services:
       PORT: 8096
       SYNC_SERVICE_URL: http://sync-service:8787
     volumes:
-      - secrets:/secrets:ro
+      - <<: *credentials
+        volume: { subpath: lexical-service }
     networks: [services]
     depends_on:
       secrets: { condition: service_completed_successfully }
@@ -428,7 +452,12 @@ services:
         bun -e "fetch('http://localhost:8096/health').then(r => process.exit(r.ok ? 0 : 1), () => process.exit(1))"
 
 networks:
+  # Only the proxy publishes a port, and only the URL fetcher needs to
+  # contact external sites. Keep them on separate outward-facing networks.
+  edge:
+  outbound:
   services:
+    internal: true
   # No way out to the internet.
   data:
     internal: true

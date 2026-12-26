@@ -525,6 +525,7 @@ export type CrmContactEntity = EntityBase & {
  */
 export type DatabaseEntity = EntityBase & {
   type: 'database';
+  deletedAt?: string;
   /** What the viewer may do with the database. */
   grant: AccessLevel;
   /** The folder it is filed in. */

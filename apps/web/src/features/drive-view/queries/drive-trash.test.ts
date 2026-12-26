@@ -1,11 +1,12 @@
 import type { Item } from '@service-storage/generated/schemas/item';
-import { createRoot } from 'solid-js';
+import { createRoot, createSignal } from 'solid-js';
 import { describe, expect, it, vi } from 'vitest';
 
+const [account, setAccount] = createSignal<
+  { userId: string; session: number } | undefined
+>({ userId: 'u1', session: 1 });
+
 const mocks = vi.hoisted(() => ({
-  account: { userId: 'u1', session: 1 } as
-    | { userId: string; session: number }
-    | undefined,
   invalidateDeletedItems: vi.fn(async () => {}),
   restoreEntity: vi.fn(async () => {}),
   permanentlyDeleteEntity: vi.fn(async () => {}),
@@ -23,16 +24,15 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock('@queries/auth/use-query-account', () => ({
-  useQueryAccount: () => () => mocks.account,
+  useQueryAccount: () => account,
 }));
 
 vi.mock('@queries/auth/account-scope', () => ({
-  currentQueryAccount: () => mocks.account,
+  currentQueryAccount: () => account(),
   isCurrentQueryAccount: (captured: { userId: string; session: number }) =>
     Boolean(
-      mocks.account &&
-        mocks.account.userId === captured.userId &&
-        mocks.account.session === captured.session
+      account()?.userId === captured.userId &&
+        account()?.session === captured.session
     ),
 }));
 
@@ -125,13 +125,71 @@ describe('drive-trash query adapter', () => {
 
   it('restores and permanently deletes items while refreshing folders when needed', async () => {
     await createRoot(async (dispose) => {
-      const source = createDriveTrashSource(() => true);
+      const database = {
+        id: 'ledger',
+        name: 'Ledger',
+        type: 'database',
+        ownerId: 'u1',
+        grant: 'owner',
+        deletedAt: '2026-05-16T08:00:00Z',
+      } as const;
+      const nextDatabases = vi.fn(async () => {});
+      const [failed, setFailed] = createSignal<Error>();
+      const [trashed, setTrashed] = createSignal(true);
+      const source = createDriveTrashSource(() => true, {
+        ...mocks.query,
+        error: null,
+        get fetchError() {
+          return failed();
+        },
+        isPlaceholderData: false,
+        hasNextPage: true,
+        fetchNextPage: nextDatabases,
+        refresh: async () => {
+          setTrashed(false);
+        },
+        get data() {
+          return {
+            groups: undefined,
+            entities: [
+              ...(trashed() ? [database] : []),
+              { ...database, id: 'other', ownerId: 'u2' },
+              { ...database, id: 'live', deletedAt: undefined },
+            ],
+          };
+        },
+      });
+
+      expect(source.items().map((item) => item.id)).toEqual(['ledger']);
+      setFailed(new Error('Catalog unavailable'));
+      expect(source.error()).toBe(failed());
+      expect(source.items()).toEqual([]);
+      setFailed(undefined);
+      expect(source.hasMore()).toBe(true);
+      await source.loadMore();
+      expect(nextDatabases).toHaveBeenCalledOnce();
+      expect(mocks.query.fetchNextPage).not.toHaveBeenCalled();
 
       const restored = await source.restoreItems([
         { id: 'd1', itemType: 'document' },
         { id: 'f1', itemType: 'project' },
+        { id: 'ledger', itemType: 'database' },
       ]);
-      expect(restored).toEqual({ restored: 2, failed: 0 });
+      expect(restored).toEqual({ restored: 3, failed: 0 });
+      expect(source.items()).toEqual([]);
+      // A second tab restores the database after the confirmation opens.
+      setTrashed(true);
+      expect(
+        await source.permanentlyDeleteItems([
+          { id: 'ledger', itemType: 'database' },
+          { id: 'd1', itemType: 'document' },
+        ])
+      ).toEqual({ deleted: 0, failed: 2 });
+      expect(mocks.permanentlyDeleteEntity).not.toHaveBeenCalled();
+      expect(mocks.restoreEntity).toHaveBeenCalledWith({
+        type: 'DATABASE',
+        id: 'ledger',
+      });
       expect(mocks.restoreEntity).toHaveBeenCalledWith({
         type: 'DOCUMENT',
         id: 'd1',
@@ -153,14 +211,14 @@ describe('drive-trash query adapter', () => {
       });
 
       // Account pending hides items and blocks mutations cleanly.
-      mocks.account = undefined;
+      setAccount(undefined);
       expect(source.items()).toEqual([]);
       expect(source.isLoading()).toBe(true);
       const blocked = await source.restoreItems([
         { id: 'd1', itemType: 'document' },
       ]);
       expect(blocked).toEqual({ restored: 0, failed: 1 });
-      mocks.account = { userId: 'u1', session: 1 };
+      setAccount({ userId: 'u1', session: 1 });
 
       dispose();
     });

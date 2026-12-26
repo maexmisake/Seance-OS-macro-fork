@@ -44,6 +44,9 @@ SKIPPED_ROUTES = {
     "/scheduled-action": "routines",
 }
 SKIPPED_SETTINGS = {
+    "AUTHENTICATION_SERVICE_SECRET_KEY": "only the agent harness uses this alias",
+    "FUSIONAUTH_API_KEY": "only the mailbox backfill uses this alias",
+    "INTERNAL_CALL_SECRET": "no call transcription",
     "PREVIEW_SSH_HOST_KEY": "no agent previews",
     "TEAMMATES_OPERATOR_KEY": "no teammate runtime",
     "PIPEDREAM_WEBHOOK_SECRET": "no connector webhooks",

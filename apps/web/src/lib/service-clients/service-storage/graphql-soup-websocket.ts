@@ -16,17 +16,26 @@ import {
   channelNotificationRefresh,
   disposeChannelNotificationRefresh,
 } from '../../queries/channel/notification-refresh';
+import { refreshActiveGraphqlSoupQueries } from '../../queries/soup/graphql/active-queries';
 import { revalidateCallListsForSoupUpdates } from '../../queries/soup/graphql/call-list-revalidation';
 import { revalidateCrmListsForSoupUpdates } from '../../queries/soup/graphql/crm-list-revalidation';
 import { revalidateCrmRecordsForSoupUpdates } from '../../queries/soup/graphql/crm-record-revalidation';
 import { notifyEntityPropertySoupUpdates } from '../../queries/soup/graphql/entity-property-revalidation';
 import { revalidateInitiativeListsForSoupUpdates } from '../../queries/soup/graphql/initiative-list-revalidation';
 import {
+  graphqlExprExcludes,
+  soupInputFilters,
+} from '../../queries/soup/graphql/input-readers';
+import {
   revalidateMailAttachmentListsForSoupUpdates,
   revalidateMailListsAfterMissedUpdates,
 } from '../../queries/soup/graphql/mail-list-revalidation';
 import { dropDeletedSearchResults } from '../../queries/soup/graphql/search-result-deletions';
-import { createHiddenDeferral } from '../../queries/visible-refresh';
+import {
+  ACCOUNT_WIDE_REFRESH_INTERVAL_MS,
+  createHiddenDeferral,
+  createVisibleRefresh,
+} from '../../queries/visible-refresh';
 import {
   ActivityUpdatesDocument,
   type ActivityUpdatesSubscription,
@@ -623,6 +632,20 @@ export function createGraphqlSoupSubscriptionsLifecycle(
       const activityHandler = activity;
       const aiUsageHandler = aiUsage;
       const channelHandler = channels;
+      // Group totals and page cursors come from the server. A pushed task
+      // can change an existing row, but cannot join a group on its own.
+      const taskLists = createVisibleRefresh(
+        () =>
+          refreshActiveGraphqlSoupQueries({
+            unmaintainedOnly: true,
+            where: (input) =>
+              graphqlExprExcludes(
+                soupInputFilters(input)?.documentFilter,
+                (literal) => literal.subType === 'TASK'
+              ),
+          }),
+        { intervalMs: ACCOUNT_WIDE_REFRESH_INTERVAL_MS }
+      );
 
       soupUpdatesActive = !!host && !host.disabled;
       const subscriptions = soupUpdatesActive
@@ -686,6 +709,19 @@ export function createGraphqlSoupSubscriptionsLifecycle(
             if (document === SoupUpdatesDocument && result.data != null) {
               const patches = (result.data as SoupUpdatesSubscription)
                 .soupUpdates;
+              // A create and its initial property writes arrive as updates.
+              if (
+                patches.some(
+                  (patch) =>
+                    patch.__typename === 'SoupUpdated' &&
+                    patch.item.__typename === 'GraphqlSoupDocument' &&
+                    patch.item.subType?.__typename === 'GraphqlTaskSubType' &&
+                    Date.parse(patch.item.updatedAt) -
+                      Date.parse(patch.item.createdAt) <=
+                      60_000
+                )
+              )
+                taskLists.markDirty();
               const metadata = normalizedCacheResultMetadata(result);
               const cacheEffectsApplied =
                 metadata?.source === 'live-network' &&
@@ -758,6 +794,7 @@ export function createGraphqlSoupSubscriptionsLifecycle(
         );
         return () => subscription.unsubscribe();
       });
+      unsubscribes.push(taskLists.dispose);
       markLive();
       if (resubscribed && soupUpdatesActive) channelHandler.reconnect();
     },

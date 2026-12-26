@@ -279,6 +279,23 @@ function initiativeToQuickAccessItem(
   };
 }
 
+/** A project takes the place of its Drive folder only when both are offered. */
+function withoutProjectFolders(items: QuickAccessItem[]): QuickAccessItem[] {
+  const folders = new Set<string>();
+  for (const item of items) {
+    if (
+      item.kind === 'entity' &&
+      item.data.type === 'initiative' &&
+      item.data.folderId
+    )
+      folders.add(item.data.folderId);
+  }
+  if (!folders.size) return items;
+  return items.filter(
+    (item) => item.bucket !== 'project' || !folders.has(item.id)
+  );
+}
+
 function equalActivityMaps(
   previous: Map<string, DateValue>,
   next: Map<string, DateValue>
@@ -1557,7 +1574,7 @@ export function createQuickAccessValue(): QuickAccessContextValue {
       );
     };
     const list = createLazyMemo<QuickAccessItem[]>(
-      (listed) => keepUnchangedRows(listed, buildList()),
+      (listed) => keepUnchangedRows(listed, withoutProjectFolders(buildList())),
       []
     );
     return {

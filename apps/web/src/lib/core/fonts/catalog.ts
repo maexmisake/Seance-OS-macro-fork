@@ -5,6 +5,8 @@
  * editor that lays out text in its engine (designs, AI files, presentations).
  */
 
+import { SELF_HOSTED } from '@core/constant/seanceScope';
+
 /** A Google Fonts family: name, category, styles, and variable axes. */
 export interface GoogleFamily {
   family: string;
@@ -51,6 +53,8 @@ let catalog: Promise<GoogleFamily[]> | undefined;
 
 /** The Google Fonts families, most popular first (loaded once). */
 export function googleFamilies(): Promise<GoogleFamily[]> {
+  // Even a font preview would send the family name and requested text off-site.
+  if (SELF_HOSTED) return Promise.resolve([]);
   catalog ??= (async () => {
     const rows = (await import('./google-fonts.json')).default;
     return parseCatalog(rows as CatalogRow[]);

@@ -394,5 +394,27 @@ export function buildDriveSidebarDatabasesInput(): SoupInitialInput {
   };
 }
 
+/** The deleted-items endpoint lists files and folders. Databases keep their
+ * trash in the catalog, including databases shared with other accounts. */
+export function buildDriveTrashedDatabasesInput(
+  owner: string
+): SoupInitialInput {
+  return {
+    limit: 100,
+    expand: true,
+    sortMethod: 'UPDATED_AT',
+    filters: {
+      ...graphqlFiltersFromFacetTrees(excludedEntityTargetTrees()),
+      ...graphqlTargetFilters({
+        dbf: chainTrees<GraphqlDatabaseLiteral>('and', [
+          literalTree({ include: true }),
+          literalTree({ owner }),
+          literalTree({ trashed: true }),
+        ]),
+      }),
+    },
+  };
+}
+
 /** Soup's page cap for client requests. */
 const DRIVE_CATALOG_PAGE = 500;

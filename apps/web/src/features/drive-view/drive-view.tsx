@@ -37,6 +37,7 @@ import {
 import { markRowNotificationsSeenOnOpen } from '@notifications/mark-row-seen';
 import { useDropDeletedTags } from '@property/tags/drop-deleted-tags';
 import { useTagSets, useTagSetsReady } from '@property/tags/tag-sets-context';
+import { useSoupItemsQuery } from '@queries/soup/items';
 import {
   getGraphqlSoupCacheHost,
   getGraphqlSoupClient,
@@ -89,6 +90,7 @@ import { createDriveViewPreferences } from './primitives/drive-view-preferences'
 import { useDriveAgents } from './primitives/use-drive-agents';
 import { createDriveDataSource } from './queries/drive-data-source';
 import { createDriveFolderContentsSource } from './queries/drive-folder-contents';
+import { buildDriveTrashedDatabasesInput } from './queries/drive-query';
 import {
   createDriveShareProvenanceSource,
   graphqlDriveShareProvenanceCacheRead,
@@ -415,10 +417,18 @@ function DriveComposition(props: { route: DriveRouteState }) {
     const inlineEdit = createDriveInlineEdit({
       visit: createMemo(on(locationKey, () => ({}))),
     });
-    const trash = createDriveTrashSource(() => {
+    const inTrash = () => {
       const loc = selection().location;
       return loc.kind === 'tab' && loc.tab === 'trash';
-    });
+    };
+    const trashedDatabases = useSoupItemsQuery(
+      () => {
+        const owner = userId();
+        if (inTrash() && owner) return buildDriveTrashedDatabasesInput(owner);
+      },
+      () => ({ enabled: inTrash(), ignoresNotifications: true })
+    );
+    const trash = createDriveTrashSource(inTrash, trashedDatabases);
     const [sharingInitiativeId, setSharingInitiativeId] =
       createSignal<string>();
     const { host, undo } = createDriveRedesignHost({

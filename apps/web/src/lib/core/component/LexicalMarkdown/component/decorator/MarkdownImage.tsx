@@ -10,6 +10,7 @@ import { copyLink } from '@block-md/util/copyLink';
 import { Lightbox } from '@core/component/Lightbox';
 import { ScopedPortal } from '@core/component/ScopedPortal';
 import { toast } from '@core/component/Toast/Toast';
+import { staticFileIdEndpoint } from '@core/constant/servers';
 import { isMobile } from '@core/mobile/isMobile';
 import { isTouchDevice } from '@core/mobile/isTouchDevice';
 import { fireAndForget } from '@core/util/fireAndForget';
@@ -144,6 +145,8 @@ export function MarkdownImage(
     props.height || 0,
   ]);
   const [imageUrl, setImageUrl] = createSignal('');
+  // Keep displaying the local preview while the original opens from storage.
+  const [uploadedUrl, setUploadedUrl] = createSignal<string>();
   const [state, setState] = createSignal<ImageState>('loading');
   const [imageError, setImageError] = createSignal<ImageError | undefined>();
   // What the <img> shows: `imageUrl` itself, or in the native apps a blob of a
@@ -428,6 +431,7 @@ export function MarkdownImage(
 
   const toolbarActions = (): ImageToolbarActions => {
     const loaded = state() === 'ok';
+    const original = uploadedUrl() ?? imageUrl();
     const editable = canEdit();
     const linked = linkedDocument();
     return {
@@ -456,7 +460,10 @@ export function MarkdownImage(
             return (await copyLink(link)).isOk();
           }
         : undefined,
-      openOriginal: loaded ? () => openExternalUrl(imageUrl()) : undefined,
+      openOriginal:
+        loaded && !original.startsWith('blob:')
+          ? () => openExternalUrl(original)
+          : undefined,
       setSize:
         editable && loaded
           ? (fraction) => {
@@ -531,8 +538,10 @@ export function MarkdownImage(
         ),
         e.registerCommand(
           UPLOAD_MEDIA_SUCCESS_COMMAND,
-          ([key]) => {
+          ([key, id]) => {
             if (key !== props.key) return false;
+            if (props.srcType === 'local')
+              setUploadedUrl(staticFileIdEndpoint(id));
             setUploading(false);
             return true;
           },

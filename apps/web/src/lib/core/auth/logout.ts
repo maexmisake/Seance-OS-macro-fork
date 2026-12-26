@@ -7,6 +7,10 @@ import { clearPipedreamCallbacks } from '@core/pipedream/connect-callback';
 import { syncLoginStorage } from '@core/util/cookies';
 import { isTauri } from '@core/util/platform';
 import { clearPostLoginRedirect } from '@core/util/postLoginRedirect';
+import {
+  hasUnsavedPageEdits,
+  releasePageEditHolds,
+} from '@core/util/reloadForNewerBuild';
 import { clearRegisteredCaches } from '@graphql-cache/lifecycle';
 import { getOrCreateCacheScope, rotateCacheScope } from '@graphql-cache/scope';
 import { type Span, Telemetry } from '@macro-inc/observability';
@@ -261,7 +265,7 @@ export function useLogout() {
   const analytics = useAnalytics();
   const owner = getOwner();
 
-  return createCallback(async () => {
+  return createCallback(async (reason?: 'account-deleted') => {
     let warning: string | undefined;
     let timer: ReturnType<typeof setTimeout> | undefined;
     try {
@@ -298,7 +302,17 @@ export function useLogout() {
     } finally {
       clearTimeout(timer);
     }
+    if (hasUnsavedPageEdits()) {
+      warning = [
+        warning,
+        'Signing out can discard unsaved edits and recovery copies. Cancel to save or download them first.',
+      ]
+        .filter(Boolean)
+        .join(' ');
+    }
+    // Deletion has already removed the account. Its cleanup cannot be cancelled.
     if (
+      reason !== 'account-deleted' &&
       warning &&
       !(await confirmDialog(
         {
@@ -322,6 +336,7 @@ export function useLogout() {
     // authenticated. Time-boxed so a hung request can't block logout.
     await raceTimeout(unregisterPushRegistrationsForLogout(), 3000);
     await signOutDevice();
+    releasePageEditHolds();
     analytics.track('sign_out');
     analytics.reset();
 

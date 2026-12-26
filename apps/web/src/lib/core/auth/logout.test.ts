@@ -1,4 +1,8 @@
 import { syncLoginStorage } from '@core/util/cookies';
+import {
+  hasUnsavedPageEdits,
+  holdPageForEdit,
+} from '@core/util/reloadForNewerBuild';
 import { createNoopCacheHost } from '@graphql-cache/host/noop-host';
 import { createRetirableCacheHost } from '@graphql-cache/host/retirable-host';
 import type { CacheHost } from '@graphql-cache/host/types';
@@ -258,6 +262,65 @@ describe('logout notification cache isolation', () => {
 });
 
 describe('local draft logout warning', () => {
+  it('can cancel sign-out before losing a pending edit or recovery copy', async () => {
+    client.current = new QueryClient();
+    vi.mocked(authServiceClient.logout).mockClear();
+    const release = holdPageForEdit();
+    const { logout, dispose } = createRoot((dispose) => ({
+      logout: useLogout(),
+      dispose,
+    }));
+    try {
+      await logout();
+      expect(confirmDialog).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          body: expect.stringContaining('unsaved edits'),
+        }),
+        expect.anything()
+      );
+      expect(authServiceClient.logout).not.toHaveBeenCalled();
+      expect(hasUnsavedPageEdits()).toBe(true);
+    } finally {
+      dispose();
+      release();
+      client.current.clear();
+    }
+  });
+
+  it.each([undefined, 'account-deleted'] as const)(
+    'releases the browser warning after sign-out (%s)',
+    async (reason) => {
+      client.current = new QueryClient();
+      vi.mocked(confirmDialog).mockClear();
+      if (!reason) vi.mocked(confirmDialog).mockResolvedValueOnce(true);
+      vi.mocked(authServiceClient.logout).mockClear();
+      vi.stubGlobal(
+        'window',
+        Object.assign(new EventTarget(), { location: { href: '' } })
+      );
+      const release = holdPageForEdit();
+      const { logout, dispose } = createRoot((dispose) => ({
+        logout: useLogout(),
+        dispose,
+      }));
+      try {
+        await logout(reason);
+        expect(confirmDialog).toHaveBeenCalledTimes(reason ? 0 : 1);
+        expect(authServiceClient.logout).toHaveBeenCalledOnce();
+        expect(hasUnsavedPageEdits()).toBe(false);
+        expect(
+          window.dispatchEvent(new Event('beforeunload', { cancelable: true }))
+        ).toBe(true);
+      } finally {
+        dispose();
+        release();
+        vi.unstubAllGlobals();
+        vi.mocked(authServiceClient.logout).mockClear();
+        client.current.clear();
+      }
+    }
+  );
+
   // The Tauri shell, desktop included: a webview navigation to the identity
   // provider would be handed to the system browser by the navigation plugin,
   // leaving the app itself signed in.

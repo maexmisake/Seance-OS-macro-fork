@@ -1,3 +1,5 @@
+import { SELF_HOSTED } from '@core/constant/seanceScope';
+import { staticFileIdEndpoint } from '@core/constant/servers';
 import { debounce } from '@core/util/debounce';
 import { fireAndForget } from '@core/util/fireAndForget';
 
@@ -42,9 +44,18 @@ function queueItemsForFetch(items: string[]) {
   setProfilePictureFetchQueue((prev) => [...prev, ...items]);
 }
 
+const uploadedPicture =
+  /^https?:\/\/[^/?#]+\/static-file\/file\/([0-9a-f-]{36})$/i;
+
 function defaultUrlTransform(item: ProfilePictureItem): string | undefined {
   if (item.loading) return;
 
+  // Account stores the upload's absolute URL. The file moves with the
+  // workspace when its port or private HTTPS address changes.
+  if (SELF_HOSTED && item.url) {
+    const id = uploadedPicture.exec(item.url)?.[1];
+    if (id) return staticFileIdEndpoint(id);
+  }
   return item.url;
 }
 
@@ -165,7 +176,7 @@ export async function getProfilePictureUrl(
     const item = userProfilePictures[id];
     return item && !item.loading ? item : undefined;
   });
-  return item.url;
+  return defaultUrlTransform(item);
 }
 
 /**

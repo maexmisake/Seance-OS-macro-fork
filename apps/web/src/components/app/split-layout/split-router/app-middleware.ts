@@ -43,12 +43,17 @@ import {
 } from '@app/lib/split-router';
 import { recordNavigationBreadcrumb } from '@app/observability/navigation-breadcrumb';
 import { paneRootMatch } from '@app/routes/app-route';
+import { debugRoutes } from '@app/routes/routes';
 import { URL_PARAMS as CALL_URL_PARAMS } from '@block-call/constants';
 import { URL_PARAMS as CHANNEL_URL_PARAMS } from '@block-channel/constants';
 import { URL_PARAMS as MD_URL_PARAMS } from '@block-md/constants';
 import { URL_PARAMS as PDF_URL_PARAMS } from '@block-pdf/constants';
 import { openInNewTabMiddleware } from '@components/app/tab-layout/open-in-tab-middleware';
-import { hasFeature, hasFeatureFor } from '@core/constant/seanceScope';
+import {
+  hasFeature,
+  hasFeatureFor,
+  SELF_HOSTED,
+} from '@core/constant/seanceScope';
 import {
   isSettingsTabOffered,
   settingsSlugToTab,
@@ -99,6 +104,7 @@ function redirectLeftOutFeatures({
   // one keeps its address.
   const page = route.matches.at(-1)?.id;
   const leftOutPage =
+    (SELF_HOSTED && debugRoutes.some(({ route }) => route.id === page)) ||
     (page === 'drive-tab' && tab === 'shared' && !hasFeature('sharing')) ||
     (page === 'tasks-time' && timeView === 'team' && !hasFeature('teams'));
   if (leftOutPage || !kinds.every(hasFeatureFor)) return redirect('/home');

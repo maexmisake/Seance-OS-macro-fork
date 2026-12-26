@@ -378,7 +378,7 @@ export function Account() {
           setDeleteFeedbackCaptured(true);
         },
         deleteUser: () => authServiceClient.deleteUser(),
-        logout,
+        logout: () => logout('account-deleted'),
       });
 
       if (!deleted) {

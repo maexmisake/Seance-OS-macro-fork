@@ -293,8 +293,9 @@ export function TagsMenu(props: {
         queryAccountSession() !== session ||
         pendingCreate() !== creation ||
         !props.menu.isOpen() ||
-        createStep() !== 'scope' ||
-        scopeOptions()[selectedScopeIndex()]?.scope !== scope ||
+        createStep() !== (hasFeature('sharing') ? 'scope' : 'color') ||
+        (hasFeature('sharing') &&
+          scopeOptions()[selectedScopeIndex()]?.scope !== scope) ||
         createDraftLabel().trim() !== value
       ) {
         return;
@@ -337,8 +338,8 @@ export function TagsMenu(props: {
 
   /** The new tag's color is chosen: ask whom it is for, or keep it personal. */
   const confirmColor = () => {
-    setCreateStep('scope');
-    if (!hasFeature('sharing')) fireAndForget(createTag('user'), 'tags-menu');
+    if (hasFeature('sharing')) setCreateStep('scope');
+    else fireAndForget(createTag('user'), 'tags-menu');
   };
 
   const selectCreateStep = () => {
@@ -609,7 +610,12 @@ function CreateTagFlow(props: {
   return (
     <div class="p-1.5">
       <div class="px-2 pb-1 pt-1 text-xs text-ink-extra-muted">
-        Create tag "{props.label}"
+        <Show
+          when={props.pending && props.step === 'color'}
+          fallback={`Create tag "${props.label}"`}
+        >
+          Creating "{props.label}"…
+        </Show>
       </div>
       <Show
         when={props.step === 'color'}
@@ -668,6 +674,7 @@ function CreateTagFlow(props: {
                   'bg-hover': props.selectedColorIndex === index(),
                 }}
                 onMouseEnter={() => props.onColorMouseEnter(index())}
+                disabled={props.pending}
                 onMouseDown={(event) => {
                   event.preventDefault();
                   event.stopPropagation();

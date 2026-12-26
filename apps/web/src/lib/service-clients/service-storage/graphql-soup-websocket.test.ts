@@ -503,6 +503,77 @@ describe('GraphQL Soup subscription lifecycle', () => {
     lifecycle.dispose();
   });
 
+  function connect(soupUpdates: Source<unknown>) {
+    const client = {
+      query: vi.fn(),
+      subscription: vi.fn((document) =>
+        document === SoupUpdatesDocument
+          ? soupUpdates
+          : resultSource(() => ({ unsubscribe: vi.fn() }))
+      ),
+    };
+    const lifecycle = createGraphqlSoupSubscriptionsLifecycle();
+    lifecycle.replace(
+      client as never,
+      { disabled: false, onCacheGenerationChanged: () => () => {} } as never
+    );
+    onTestFinished(lifecycle.dispose);
+  }
+
+  it.each([100, 200])(
+    'catches up task groups once when a hidden tab receives %i creates',
+    (count) => {
+      const frames = makeSubject<unknown>();
+      connect(frames.source);
+      const tasks = { documentFilter: { literal: { subType: 'TASK' } } };
+      const listen = (filters: object, maintained = false) => {
+        const refresh = vi.fn(async () => {});
+        onTestFinished(
+          registerActiveGraphqlSoupQuery({
+            isEnabled: () => true,
+            input: () => ({ initial: { filters } }),
+            cacheMaintained: () => maintained,
+            refresh,
+          })
+        );
+        return refresh;
+      };
+      const grouped = listen(tasks);
+      const flat = listen(tasks, true);
+      const other = listen({});
+      const createdAt = '2026-12-14T10:00:00Z';
+      const send = (id: string, updatedAt: string, subType?: object) =>
+        frames.next({
+          data: {
+            soupUpdates: [
+              {
+                __typename: 'SoupUpdated',
+                item: {
+                  __typename: 'GraphqlSoupDocument',
+                  id,
+                  createdAt,
+                  updatedAt,
+                  subType,
+                },
+              },
+            ],
+          },
+        });
+      const task = { __typename: 'GraphqlTaskSubType' };
+      setVisibility('visible');
+      send('document', createdAt);
+      send('edit', '2026-12-15T10:00:00Z', task);
+      expect(grouped).not.toHaveBeenCalled();
+      setVisibility('hidden');
+      for (let i = 0; i < count; i++) send(String(i), createdAt, task);
+      expect(grouped).not.toHaveBeenCalled();
+      setVisibility('visible');
+      expect(grouped).toHaveBeenCalledOnce();
+      expect(flat).not.toHaveBeenCalled();
+      expect(other).not.toHaveBeenCalled();
+    }
+  );
+
   describe('a thread a restore brings back to Mail', () => {
     const threadDeletion = (threadId: string) => ({
       __typename: 'GraphqlCacheDeletion',
@@ -542,23 +613,6 @@ describe('GraphQL Soup subscription lifecycle', () => {
       onTestFinished(restore.release);
       return restore;
     }
-    function connect(soupUpdates: Source<unknown>) {
-      const client = {
-        query: vi.fn(),
-        subscription: vi.fn((document) =>
-          document === SoupUpdatesDocument
-            ? soupUpdates
-            : resultSource(() => ({ unsubscribe: vi.fn() }))
-        ),
-      };
-      const lifecycle = createGraphqlSoupSubscriptionsLifecycle();
-      lifecycle.replace(
-        client as never,
-        { disabled: false, onCacheGenerationChanged: () => () => {} } as never
-      );
-      onTestFinished(lifecycle.dispose);
-    }
-
     // A slow cache hands on the Trash's deletion, which reached the socket
     // before the Undo, after the Undo put the thread back in the searches.
     it("keeps it in cached search results when its Trash's deletion lands after the restore began", () => {

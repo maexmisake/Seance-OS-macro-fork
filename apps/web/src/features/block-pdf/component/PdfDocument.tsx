@@ -1,6 +1,7 @@
 import './block.css';
 
 import type { PortalScope } from '@core/component/ScopedPortal';
+import { SELF_HOSTED } from '@core/constant/seanceScope';
 import { fireAndForget } from '@core/util/fireAndForget';
 import { useTauri } from '@macro/tauri';
 import { Telemetry } from '@macro-inc/observability';
@@ -194,6 +195,8 @@ function PdfDocumentBehavior(props: PdfDocumentProps) {
   });
 
   const [preprocessResource] = createResource(() => {
+    // The optional term and outline overlays require the hosted PDF worker.
+    if (SELF_HOSTED) return;
     const documentVersionId = pdf.documentVersionId();
     if (!documentVersionId) return;
     return {
