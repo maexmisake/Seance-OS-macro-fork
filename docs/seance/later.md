@@ -186,11 +186,16 @@ prove their identity. No stored files, volumes or keys need moving for this upda
   has outside network access and a smaller set of credentials. The feature
   switchboard keeps its own writable settings away from the proxy and the
   services handling documents.
-- **Interrupted work.** The upload queue now handles Word files, including
-  files left in staging at an upgrade. A file too large to open can still
-  stay pending. The old job socket's cloud-only PDF operations remain unavailable.
-  Reusing a deleted address immediately can cause its old contacts cleanup to
-  see a new profile and refuse to delete its lists. After 120 failed deliveries
+- **Word imports.** A temporary error leaves the original in staging. Retries
+  slow to one every four minutes. If the message expires, [running setup
+  again](../../self-host/README.md#if-something-is-wrong) requeues the file.
+  A file too large for the editor stays pending in the database, as before.
+  The editor explains the limit and offers the original for download. The
+  upload indicator can stay visible for another 15 seconds. The old job
+  socket's cloud-only PDF operations remain unavailable.
+- **Account cleanup.** If someone reuses a deleted address immediately, the
+  old cleanup job can see the new profile and refuse to delete its contact
+  lists. After 120 failed deliveries
   (about an hour), `contacts-dlq` holds failed updates, including ones caught
   in a prolonged outage. Check the cause before replaying any of them. Never
   replay a deletion against a new account.

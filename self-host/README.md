@@ -126,6 +126,11 @@ files in it instead), opening old Word, Excel and PowerPoint files (`.doc`, `.xl
   itself. To limit concurrent builds, use `docker compose --parallel 1 build`.
 - **Startup was interrupted.** Run `docker compose up -d --wait` again.
   If setup still fails, check `docker compose logs secrets provision`.
+- **A Word file is stuck processing.** After storage is back, run
+  `docker compose up -d --wait`. Setup puts files still waiting in staging
+  back on the Word queue, even if the original notification was lost.
+  If the editor says the file is too large, use **File actions → Download**
+  to get the original. Retrying won't change that limit.
 - **One part keeps restarting.** `docker compose ps -a` shows which, and
   `docker compose logs --tail 100 <its name>` shows why.
 
