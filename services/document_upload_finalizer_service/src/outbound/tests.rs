@@ -31,7 +31,9 @@ async fn markdown_errors_keep_the_s3_code_and_request_id_without_the_owner() {
         .await;
     let reader = S3DocumentObjectReader::new(s3_client(&server));
     let error = reader.read_utf8_object("storage", key).await.unwrap_err();
-    let diagnostic = format!("{error:#}");
+    // Plain `Display` is what a span's `err` field records.
+    let diagnostic = error.to_string();
+    assert!(diagnostic.contains("object note/42 in bucket storage"));
     assert!(diagnostic.contains("AccessDenied"));
     assert!(diagnostic.contains("storage-request"));
     assert!(!diagnostic.contains("user@example.com"));

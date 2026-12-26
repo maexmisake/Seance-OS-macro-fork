@@ -1,5 +1,12 @@
 use super::*;
 
+#[tokio::test]
+async fn missing_storage_credentials_do_not_retry_an_already_finalized_upload() {
+    announce_content(None, "macro|user@example.com/doc/42")
+        .await
+        .unwrap();
+}
+
 #[test]
 fn a_word_queue_without_storage_leaves_the_document_poller_running_alone() {
     let queue = || {

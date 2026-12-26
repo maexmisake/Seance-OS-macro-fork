@@ -39,6 +39,23 @@ fn upload_diagnostics_identify_the_object_without_its_owner() {
     }
 }
 
+#[test]
+fn unparseable_key_diagnostics_never_echo_the_key() {
+    let key = format!("{OWNER}/{DOCUMENT_ID}/private notes.txt");
+    let diagnostic =
+        |key: &str| unparseable_key_diagnostic(key, &DocumentKey::from_s3_key(key).unwrap_err());
+    let (reason, digest) = diagnostic(&key);
+    assert_eq!(reason, "invalid numeric document version");
+    assert_eq!(digest.len(), 16);
+    assert!(digest.bytes().all(|c| c.is_ascii_hexdigit()));
+    assert_eq!(diagnostic(&key).1, digest);
+    assert_ne!(diagnostic(OWNER).1, digest);
+    assert_eq!(
+        diagnostic("office-assets/doc/invalid").0,
+        "invalid Office asset key"
+    );
+}
+
 #[derive(Clone, Debug, PartialEq)]
 enum Call {
     SetContent(DocumentContentState, Option<DocumentContentLocation>),

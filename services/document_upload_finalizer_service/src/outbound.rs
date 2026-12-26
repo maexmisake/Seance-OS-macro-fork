@@ -27,6 +27,7 @@ use {
     documents_core::upload_finalize::UploadFinalizeDocumentPort,
 };
 
+use crate::app::upload_path;
 use crate::ports::{DocumentObjectReader, DocumentUploadMetadataPort};
 
 /// S3-backed object reader for uploaded document bytes.
@@ -46,7 +47,16 @@ impl S3DocumentObjectReader {
 
 impl DocumentObjectReader for S3DocumentObjectReader {
     async fn read_utf8_object(&self, bucket: &str, key: &str) -> Result<String, anyhow::Error> {
-        Ok(self.utf8_reader.read_utf8(bucket, key).await?)
+        self.utf8_reader
+            .read_utf8(bucket, key)
+            .await
+            // A span's error field shows only the outermost message.
+            .map_err(|error| {
+                anyhow::anyhow!(
+                    "reading object {} in bucket {bucket}: {error}",
+                    upload_path(key)
+                )
+            })
     }
 }
 

@@ -192,16 +192,14 @@ async fn handle_message(
             .handle_object_created(event)
             .await
             .with_context(|| format!("failed to finalize upload {}", upload_path(&key)))?;
-        if let Some(document_storage) = document_storage {
-            announce_content(document_storage, &key)
-                .await
-                .with_context(|| {
-                    format!(
-                        "failed to announce uploaded content for {}",
-                        upload_path(&key)
-                    )
-                })?;
-        }
+        announce_content(document_storage, &key)
+            .await
+            .with_context(|| {
+                format!(
+                    "failed to announce uploaded content for {}",
+                    upload_path(&key)
+                )
+            })?;
     }
 
     Ok(outcome)
@@ -210,7 +208,7 @@ async fn handle_message(
 /// Search reads a file once its content is announced. Macro's cloud does that
 /// in a Lambda of its own (`search_upload_handler`), on the same event.
 async fn announce_content(
-    document_storage: &DocumentStorageServiceClient,
+    document_storage: Option<&DocumentStorageServiceClient>,
     key: &str,
 ) -> Result<(), anyhow::Error> {
     let Ok(DocumentKey::Versioned {
@@ -219,6 +217,15 @@ async fn announce_content(
         ..
     }) = DocumentKey::from_s3_key(key)
     else {
+        return Ok(());
+    };
+    // Standalone workers may have no storage client. Repeating finalization
+    // cannot supply a missing key, so keep the upload and report the gap.
+    let Some(document_storage) = document_storage else {
+        tracing::warn!(
+            object = upload_path(key),
+            "upload finalized without a search announcement because DOCUMENT_STORAGE_SERVICE_AUTH_KEY is missing"
+        );
         return Ok(());
     };
     let Some(file_type) = document_storage

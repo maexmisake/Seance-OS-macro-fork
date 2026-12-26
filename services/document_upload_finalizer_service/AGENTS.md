@@ -7,8 +7,10 @@ development through a LocalStack SQS poller (`src/bin/local_worker.rs`); both no
 into `app::ObjectCreated` and call `DocumentUploadFinalizer` (`src/app.rs`, ports in
 `src/ports.rs`, adapters in `src/outbound.rs`). A separate self-hosted queue takes
 Word staging events so a slow import cannot block uploads. Without a document
-storage key only the ordinary queue runs. `src/outbound/word.rs` checks the
-owner and version, archives the original and asks document storage to open it.
+storage key only the ordinary queue runs and logs skipped search announcements.
+Keep the owner out of error logs. Malformed keys are identified by a digest.
+`src/outbound/word.rs` checks the owner and version, archives the original and
+asks document storage to open it.
 In Trash it keeps the original and defers opening until restore. A redelivery
 must confirm the original before proceeding without a staged copy.
 `document_text_extractor` extracts text and citations. `docx_unzip_handler`

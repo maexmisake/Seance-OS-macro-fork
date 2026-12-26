@@ -1,5 +1,6 @@
 use documents_core::ports::markdown::MarkdownInitializationPort;
 use s3_key::{DocumentKey, UpgradedOfficeFormat};
+use sha2::{Digest, Sha256};
 use shared_types::document::FileType;
 use {
     documents_core::legacy_office_upgrade::LegacyOfficeUpgradeRepoPort,
@@ -33,6 +34,22 @@ pub(crate) fn upload_path(key: &str) -> &str {
                     .all(|c| c.is_ascii_alphanumeric() || matches!(c, b'-' | b'_' | b'.' | b'/'))
         })
         .unwrap_or("<unknown>")
+}
+
+// Raw parse errors can quote the owner or file name. Correlate by digest instead.
+fn unparseable_key_diagnostic(key: &str, error: &anyhow::Error) -> (&'static str, String) {
+    let reason = if error.is::<std::num::ParseIntError>() {
+        "invalid numeric document version"
+    } else {
+        match key.split_once('/') {
+            Some((s3_key::OFFICE_ASSETS_PREFIX, _)) => "invalid Office asset key",
+            Some((s3_key::TEMP_FILE_PREFIX, _)) => "invalid temporary export key",
+            _ => "unexpected storage key format",
+        }
+    };
+    let mut digest = format!("{:x}", Sha256::digest(key.as_bytes()));
+    digest.truncate(16);
+    (reason, digest)
 }
 
 pub(crate) enum UploadOutcome {
@@ -73,7 +90,7 @@ where
     U: LegacyOfficeUpgradeStoragePort,
 {
     /// Handle one object-created event.
-    #[tracing::instrument(skip_all, fields(object = upload_path(&event.key)))]
+    #[tracing::instrument(skip_all, fields(object = tracing::field::Empty), err)]
     pub async fn handle_object_created<M>(
         &self,
         event: ObjectCreated,
@@ -84,11 +101,18 @@ where
     {
         let document_key = match DocumentKey::from_s3_key(&event.key) {
             Ok(document_key) => document_key,
-            Err(_) => {
-                tracing::warn!("skipping unparseable document storage key");
+            Err(error) => {
+                let (reason, key_sha256) = unparseable_key_diagnostic(&event.key, &error);
+                tracing::warn!(
+                    bucket = %event.bucket,
+                    reason,
+                    %key_sha256,
+                    "skipping unparseable document storage key"
+                );
                 return Ok(());
             }
         };
+        tracing::Span::current().record("object", upload_path(&event.key));
 
         let is_finalizable_key = matches!(
             document_key,
