@@ -1,0 +1,19 @@
+[package]
+edition = "2024"
+name = "self_host"
+publish = false
+version = "0.1.0"
+
+[dependencies]
+anyhow = { workspace = true }
+axum = { workspace = true }
+connection_gateway = { workspace = true }
+contacts_service = { workspace = true }
+document_upload_finalizer_handler = { workspace = true }
+image_proxy_service = { workspace = true }
+macro_entrypoint = { workspace = true }
+notification_service = { workspace = true }
+static_file_service = { workspace = true }
+tokio = { workspace = true }
+unfurl_service = { workspace = true }
+workspace-hack = { version = "0.1", path = "../../crates/workspace_hack" }

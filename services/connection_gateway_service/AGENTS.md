@@ -38,3 +38,6 @@ type goes through `src/model/message.rs`, `src/api/message.rs` and
   agents and internal callers never mark a person seen.
 - Broadcasts skip DynamoDB and receipts and cost one message per open tab; keep
   them rare (such as the platform status banner).
+- The self-hosted launcher in `tooling/self_host` runs the gateway with
+  notifications, contacts, static files and upload finalization. Its listeners
+  retain their own middleware. The gateway drains on shutdown.

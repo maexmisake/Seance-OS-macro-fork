@@ -7,6 +7,7 @@ use {
     macro_authorization_outbound::MacroAuthJwtValidator,
 };
 
+/// Authorization service shared across image proxy handlers.
 pub type AuthorizationService = MacroAuthorizationServiceImpl<MacroAuthJwtValidator>;
 
 #[derive(Clone, FromRef)]

@@ -672,6 +672,7 @@ members = [
   "tooling/native_app_server",
   "tooling/notification_sandbox",
   "tooling/seed_cli",
+  "tooling/self_host",
   "tooling/teammate_dm_backfill",
   "tooling/teammates_admin",
   "tooling/xtask",
@@ -1245,6 +1246,7 @@ connector_client = { path = "crates/integrations/connector_client" }
 contacts_core = { path = "crates/comms/contacts/core" }
 contacts_inbound = { path = "crates/comms/contacts/inbound", default-features = false }
 contacts_outbound = { path = "crates/comms/contacts/outbound" }
+contacts_service = { path = "services/contacts_service" }
 cowlike = { path = "crates/types/primitives/cowlike" }
 crm_core = { path = "crates/databases/crm/core", default-features = false }
 crm_inbound = { path = "crates/databases/crm/inbound", default-features = false }
@@ -1280,6 +1282,7 @@ document_sync_inbound = { path = "crates/documents/document_sync/inbound", defau
 document_sync_router_core = { path = "crates/documents/document_sync_router/core", default-features = false }
 document_sync_router_inbound = { path = "crates/documents/document_sync_router/inbound", default-features = false }
 document_sync_router_outbound = { path = "crates/documents/document_sync_router/outbound", default-features = false }
+document_upload_finalizer_handler = { path = "services/document_upload_finalizer_service" }
 documents_core = { path = "crates/documents/documents/core", default-features = false }
 documents_inbound = { path = "crates/documents/documents/inbound", default-features = false }
 documents_outbound = { path = "crates/documents/documents/outbound", default-features = false }
@@ -1427,6 +1430,7 @@ illustrator_engine = { path = "crates/engines/illustrator/illustrator_engine" }
 image_generation_core = { path = "crates/ai/primitives/image_generation/core", default-features = false }
 image_generation_inbound = { path = "crates/ai/primitives/image_generation/inbound", default-features = false }
 image_generation_outbound = { path = "crates/ai/primitives/image_generation/outbound", default-features = false }
+image_proxy_service = { path = "services/image_proxy_service" }
 imap_engine_core = { path = "crates/email/imap_engine/core" }
 imap_engine_outbound = { path = "crates/email/imap_engine/outbound" }
 import_asana = { path = "crates/importers/import_asana" }
@@ -1530,6 +1534,7 @@ notification_inbound = { path = "crates/notifications/notification/inbound", def
 notification_inbox_core = { path = "crates/notifications/notification_inbox/core", default-features = false }
 notification_inbox_outbound = { path = "crates/notifications/notification_inbox/outbound", default-features = false }
 notification_outbound = { path = "crates/notifications/notification/outbound", default-features = false }
+notification_service = { path = "services/notification_service" }
 notification_state = { path = "crates/types/models/notification_state" }
 office_assets_core = { path = "crates/office/office_assets/core", default-features = false }
 office_assets_outbound = { path = "crates/office/office_assets/outbound", default-features = false }
@@ -1647,6 +1652,7 @@ sqs_worker = { path = "crates/aws/sqs_worker" }
 static_file_core = { path = "crates/documents/static_file/core", default-features = false }
 static_file_inbound = { path = "crates/documents/static_file/inbound", default-features = false }
 static_file_outbound = { path = "crates/documents/static_file/outbound", default-features = false }
+static_file_service = { path = "services/static_file_service" }
 static_file_service_client = { path = "crates/clients/services/static_file_service_client" }
 stream_core = { path = "crates/platform/events/stream/core", default-features = false }
 stream_outbound = { path = "crates/platform/events/stream/outbound", default-features = false }
