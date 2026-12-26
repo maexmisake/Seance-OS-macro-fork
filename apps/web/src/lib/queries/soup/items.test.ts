@@ -27,7 +27,7 @@ function makeGraphqlQuery(enabled: boolean) {
     hasPageData: vi.fn(() => false),
     fetchNextPage: vi.fn(async () => undefined),
     resetToInitialPage: vi.fn(),
-    refresh: vi.fn(async () => undefined),
+    refresh: vi.fn(async (): Promise<'answered' | 'unanswered'> => 'answered'),
   };
 }
 
@@ -83,6 +83,15 @@ describe('Soup list facade', () => {
     groupedQuery.isFetchNextPageError.mockReturnValueOnce(true);
     expect(query.isFetchNextPageError).toBe(true);
     expect(query.isFetchNextPageError).toBe(false);
+  });
+
+  it('refuses to confirm a destructive action after an unanswered refresh', async () => {
+    const query = mountGroupedQuery();
+    groupedQuery.refresh.mockResolvedValueOnce('unanswered');
+    await expect(query.refresh({ requireAnswer: true })).rejects.toThrow();
+    await expect(
+      query.refresh({ requireAnswer: true })
+    ).resolves.toBeUndefined();
   });
 
   it('keeps paused GraphQL requests pending until data or an error arrives, unless disabled', () => {

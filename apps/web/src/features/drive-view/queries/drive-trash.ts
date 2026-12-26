@@ -19,7 +19,7 @@ import {
 import { refreshActiveGraphqlFoldersQueries } from '@queries/storage/graphql-folders';
 import { databasesKeys } from '@queries/storage/keys';
 import type { Item } from '@service-storage/generated/schemas/item';
-import { type Accessor, createMemo } from 'solid-js';
+import { type Accessor, createMemo, onCleanup } from 'solid-js';
 import { match } from 'ts-pattern';
 import type { DriveTrashItem } from '../core/drive-trash';
 
@@ -118,6 +118,10 @@ export function createDriveTrashSource(
 ): DriveTrashSource {
   const account = useQueryAccount();
   const query = useDeletedItemsInfiniteQuery(enabled);
+  let closed = false;
+  onCleanup(() => {
+    closed = true;
+  });
   const error = () =>
     account()
       ? (query.error ?? databases.fetchError ?? databases.error)
@@ -227,7 +231,7 @@ export function createDriveTrashSource(
       // it. Confirm membership again before sending any part of this batch.
       if (targets.some((target) => target.itemType === 'database')) {
         try {
-          await databases.refresh();
+          await databases.refresh({ requireAnswer: true });
         } catch {
           return { deleted: 0, failed: targets.length };
         }
@@ -237,6 +241,8 @@ export function createDriveTrashSource(
             .map((item) => item.id)
         );
         if (
+          closed ||
+          !enabled() ||
           !isCurrentQueryAccount(captured) ||
           targets.some(
             ({ id, itemType }) => itemType === 'database' && !trashed.has(id)

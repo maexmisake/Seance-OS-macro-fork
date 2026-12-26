@@ -121,8 +121,8 @@ export type SoupItemsQuery = {
   refetch(): Promise<void>;
   /** Discards continuation pages while retaining the initial page. */
   resetToInitialPage(): void;
-  /** Forces the list to refetch from the network. */
-  refresh(): Promise<void>;
+  /** A destructive action needs a server answer, even if the read was cancelled. */
+  refresh(options?: { requireAnswer: boolean }): Promise<void>;
 };
 
 /** Lists that show no unread state read their rows without notifications. */
@@ -332,10 +332,12 @@ export function useSoupItemsQuery(
       graphqlFlatQuery.resetToInitialPage();
       graphqlGroupedQuery.resetToInitialPage();
     },
-    async refresh() {
+    async refresh(options) {
       const error = inputError();
       if (error) throw error;
-      await query().refresh();
+      const outcome = await query().refresh();
+      if (options?.requireAnswer && outcome !== 'answered')
+        throw new Error('The list could not be confirmed.');
     },
   };
 }
