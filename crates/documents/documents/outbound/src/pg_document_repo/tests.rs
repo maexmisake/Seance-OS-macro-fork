@@ -1231,7 +1231,10 @@ async fn failed_content_keeps_its_reason_until_the_document_is_uploaded(pool: Po
     let document = "d0000000-0000-0000-0000-000000000001";
     let failed = DocumentContent::failed(DocumentContentFailure::PasswordProtected);
 
-    repo.set_document_content(document, failed.clone())
+    repo.set_document_content(document, DocumentContent::pending())
+        .await
+        .unwrap();
+    repo.fail_pending_upload(document, DocumentContentFailure::PasswordProtected)
         .await
         .unwrap();
     assert_eq!(
@@ -1240,6 +1243,9 @@ async fn failed_content_keeps_its_reason_until_the_document_is_uploaded(pool: Po
     );
 
     repo.mark_document_uploaded(document).await.unwrap();
+    repo.fail_pending_upload(document, DocumentContentFailure::Damaged)
+        .await
+        .unwrap();
     assert_eq!(
         repo.get_persisted_document_content(document).await.unwrap(),
         Some(DocumentContent::ready(DocumentContentLocation::Unknown))

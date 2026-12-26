@@ -690,3 +690,37 @@ describe('Soup list refresh after upload', () => {
     expect(mocks.refreshActiveGraphqlFoldersQueries).not.toHaveBeenCalled();
   });
 });
+
+describe('self-hosted Word upload', () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.resetModules();
+  });
+
+  it.each([true, false])(
+    'uses the upload queue without a websocket (skip processing wait: %s)',
+    async (skipWaitForDocxProcessing) => {
+      vi.stubEnv('VITE_SEANCE_OFF', 'agents');
+      vi.resetModules();
+      const { upload } = await import('./upload');
+      mocks.createDocument.mockResolvedValue(
+        ok({
+          metadata: { documentId: 'doc', documentVersionId: 1 },
+          presignedUrl: 'https://example.com/upload',
+          fileType: 'docx',
+        })
+      );
+
+      const file = new File(['docx'], 'notes.docx');
+      await expect(
+        upload(file, { skipWaitForDocxProcessing })
+      ).resolves.toMatchObject({
+        documentId: 'doc',
+        fileType: 'docx',
+      });
+      expect(mocks.ready).toHaveBeenCalledTimes(
+        skipWaitForDocxProcessing ? 0 : 1
+      );
+    }
+  );
+});

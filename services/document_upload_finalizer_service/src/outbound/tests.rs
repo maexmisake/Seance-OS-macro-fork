@@ -1,5 +1,22 @@
 use super::*;
 
+#[test]
+fn rejected_word_archives_keep_the_specific_reason_for_download() {
+    use documents_core::content::DocumentContentFailure::*;
+
+    let encrypted: Vec<u8> = "EncryptedPackage"
+        .encode_utf16()
+        .flat_map(u16::to_le_bytes)
+        .collect();
+    assert_eq!(word::unreadable(&encrypted), PasswordProtected);
+    assert_eq!(word::unreadable(b"PK\x03\x04word/document.xml"), Damaged);
+    assert_eq!(
+        word::unreadable(b"PK\x03\x04xl/workbook.xml"),
+        NotWordDocument
+    );
+    assert_eq!(word::unreadable(b"plain text"), NotWordDocument);
+}
+
 const OWNER: &str = "macro|owner@macro.com";
 const DOCUMENT_ID: &str = "01a0914f-1fde-7873-80ba-6eef315d3b50";
 

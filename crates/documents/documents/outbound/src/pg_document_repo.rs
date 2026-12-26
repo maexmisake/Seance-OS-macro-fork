@@ -56,6 +56,27 @@ impl<B: BotFacts + 'static> PgDocumentRepo<B> {
         Self { pool, registrar }
     }
 
+    /// A delayed upload event must never replace a room the editor has opened.
+    pub async fn fail_pending_upload(
+        &self,
+        document_id: &str,
+        failure: documents_core::content::DocumentContentFailure,
+    ) -> Result<(), sqlx::Error> {
+        sqlx::query!(
+            r#"
+            UPDATE "Document"
+            SET uploaded = FALSE, "contentState" = 'failed', "contentLocation" = NULL,
+                "contentFailure" = $2, "updatedAt" = NOW()
+            WHERE id = $1 AND "contentState" = 'pending' AND "deletedAt" IS NULL
+            "#,
+            document_id,
+            DocumentContent::failed(failure).failure_db_value()
+        )
+        .execute(&self.pool)
+        .await?;
+        Ok(())
+    }
+
     async fn reused_email_document(
         &self,
         document_id: String,

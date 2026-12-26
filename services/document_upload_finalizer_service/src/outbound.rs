@@ -1,3 +1,6 @@
+mod word;
+pub(crate) use word::WordUploads;
+
 use documents_core::content::DocumentContent;
 use documents_core::models::DocumentError;
 use documents_outbound::pg_document_repo::PgDocumentRepo;

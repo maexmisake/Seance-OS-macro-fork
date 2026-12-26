@@ -119,6 +119,29 @@ impl DocumentStorageServiceClient {
         }
     }
 
+    /// Open the original as its owner. Only a bad archive needs a failure reason.
+    /// Leave oversized files downloadable and let the editor report the size.
+    pub async fn open_word_upload(&self, document_id: &str, owner: &str) -> Result<bool> {
+        let mut headers = reqwest::header::HeaderMap::new();
+        macro_tower_layers::inject_trace_headers(&mut headers);
+        let response = self
+            .client
+            .post(format!("{}/documents/{document_id}/office/open", self.url))
+            .headers(headers)
+            .header(MACRO_INTERNAL_USER_ID_HEADER_KEY, owner)
+            // Leave time to acknowledge the message before its 30s visibility timeout.
+            .timeout(std::time::Duration::from_secs(25))
+            .send()
+            .await?;
+
+        match response.status() {
+            StatusCode::BAD_REQUEST => Ok(false),
+            StatusCode::PAYLOAD_TOO_LARGE => Ok(true),
+            status if status.is_success() => Ok(true),
+            status => anyhow::bail!("opening a Word upload failed: {status}"),
+        }
+    }
+
     pub async fn get_document_basic(&self, document_id: &str) -> Result<Option<DocumentBasic>> {
         let res = self
             .client

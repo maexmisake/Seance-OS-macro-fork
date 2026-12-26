@@ -125,6 +125,11 @@ async fn handle_message(
     };
 
     for event in events {
+        if event.bucket == context.word.staging {
+            let storage = document_storage.context("Word imports require document storage")?;
+            context.word.finish(&event.key, storage).await?;
+            continue;
+        }
         let key = event.key.clone();
         context
             .handle_object_created(event)

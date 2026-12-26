@@ -8,6 +8,36 @@ use wiremock::{
 use super::CreateDocumentInternalError;
 use crate::DocumentStorageServiceClient;
 
+#[tokio::test]
+async fn word_uploads_distinguish_bad_files_from_retryable_failures() {
+    let server = MockServer::start().await;
+    let client = DocumentStorageServiceClient::new("internal-key".into(), server.uri());
+    let owner = "macro|user@example.com";
+    for (status, result) in [
+        (200, Some(true)),
+        (400, Some(false)),
+        (413, Some(true)),
+        (503, None),
+    ] {
+        let id = status.to_string();
+        Mock::given(method("POST"))
+            .and(path(format!("/documents/{id}/office/open")))
+            .and(wiremock::matchers::header(
+                "x-document-storage-service-user-id",
+                owner,
+            ))
+            .and(wiremock::matchers::header(
+                "x-document-storage-service-auth-key",
+                "internal-key",
+            ))
+            .respond_with(ResponseTemplate::new(status))
+            .expect(1)
+            .mount(&server)
+            .await;
+        assert_eq!(client.open_word_upload(&id, owner).await.ok(), result);
+    }
+}
+
 async fn create_answered_by(response: ResponseTemplate) -> Result<(), CreateDocumentInternalError> {
     let server = MockServer::start().await;
     Mock::given(method("POST"))

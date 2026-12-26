@@ -1,3 +1,4 @@
+import { SELF_HOSTED } from '@core/constant/seanceScope';
 import { SERVER_HOSTS } from '@core/constant/servers';
 import {
   ExponentialBackoff,
@@ -62,7 +63,11 @@ function handleVisibilityChange() {
 // When the browser regains connectivity or a background tab becomes visible,
 // kick the connection immediately instead of waiting for heartbeat/backoff
 // timers, which may have been throttled while the tab was stale.
-if (typeof window !== 'undefined' && typeof document !== 'undefined') {
+if (
+  !SELF_HOSTED &&
+  typeof window !== 'undefined' &&
+  typeof document !== 'undefined'
+) {
   window.addEventListener('online', reconnectIfDisconnected);
   document.addEventListener('visibilitychange', handleVisibilityChange);
 }
@@ -93,6 +98,10 @@ export function createWebSocketJob<T, R, D, U>({
   return new Promise((resolve, reject) => {
     if (signal?.aborted) {
       reject(signal.reason);
+      return;
+    }
+    if (SELF_HOSTED) {
+      reject(new Error(`${action} job websocket is unavailable`));
       return;
     }
     const [jobId, setJobId] = createSignal<string | null>(null);
