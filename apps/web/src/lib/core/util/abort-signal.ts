@@ -99,17 +99,17 @@ export async function untilAborted<T>(
   work: Promise<T>,
   signal: AbortSignal
 ): Promise<T> {
-  // Before the race: work that already settled would win it.
-  signal.throwIfAborted();
   const settled = new AbortController();
   const aborted = new Promise<never>((_resolve, reject) => {
+    signal.throwIfAborted();
     signal.addEventListener('abort', () => reject(signal.reason), {
       once: true,
       signal: settled.signal,
     });
   });
   try {
-    return await Promise.race([work, aborted]);
+    // A prior cancellation wins, but the race must still observe a rejected read.
+    return await Promise.race([aborted, work]);
   } finally {
     settled.abort();
   }
