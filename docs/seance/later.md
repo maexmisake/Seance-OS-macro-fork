@@ -180,15 +180,19 @@ prove their identity. No stored files, volumes or keys need moving for this upda
   would add upkeep.
 - **Shared processes.** `workspace` has one runtime and separate listeners.
   Sharing database pools too would need a common limit that leaves enough
-  connections for live updates during uploads. Its internal queue consumers
-  lack individual health checks. A failed listener restarts the whole group.
+  connections for live updates during uploads. The process watches the upload
+  and contacts workers. Other queue consumers lack individual health checks.
+  A failed listener or supervised worker restarts the whole group.
   The three services using different RPC identities stay apart. `web-fetch`
   has outside network access and a smaller set of credentials. The feature
   switchboard keeps its own writable settings away from the proxy and the
   services handling documents.
 - **Word imports.** A temporary error leaves the original in staging. Retries
   slow to one every four minutes. If the message expires, [running setup
-  again](../../self-host/README.md#if-something-is-wrong) requeues the file.
+  again](../../self-host/README.md#if-something-is-wrong) requeues staged files.
+  Moving a pending upload to Trash preserves the original. If the queue
+  message expires while the file is in Trash, open it after restoring it
+  to start the editor's import from that original.
   A file too large for the editor stays pending in the database, as before.
   The editor explains the limit and offers the original for download. The
   upload indicator can stay visible for another 15 seconds. The old job

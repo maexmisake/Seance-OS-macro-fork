@@ -40,4 +40,5 @@ type goes through `src/model/message.rs`, `src/api/message.rs` and
   them rare (such as the platform status banner).
 - The self-hosted launcher in `tooling/self_host` runs the gateway with
   notifications, contacts, static files and upload finalization. Its listeners
-  retain their own middleware. The gateway drains on shutdown.
+  retain their own middleware. The Redis loops stop when socket draining
+  starts. The seen recorder flushes after draining.

@@ -1,8 +1,8 @@
 # contacts_service
 
 Composition root for `crates/comms/contacts`: HTTP router, an SQS worker ingesting
-connection events, and an outbox worker notifying `connection_gateway`. Routes,
-queries and domain logic live in the crate.
+connection events, and an outbox worker notifying `connection_gateway`. The API
+exits if either worker stops. Routes, queries and domain logic live in the crate.
 
 ## Gotchas
 

@@ -150,10 +150,10 @@ runs in privileged mode. Each name below works with `docker compose logs`.
 | `postgres`, `redis`, `kafka`, `localstack`, `openbao` | Workspace records, cache and live connections, event delivery, files and queues and signing keys, password vaults |
 
 The [two shared processes](../tooling/self_host/src/bin) reuse Macro's service
-code. Each workspace API keeps its own port and access checks. If a listener
-or the upload worker exits, Docker restarts `workspace` as a unit and the app
-reconnects. Word files have a separate queue so slow imports don't block other
-files. Setup puts interrupted Word uploads back on that queue.
+code. Each workspace API keeps its own port and access checks. If a listener,
+the upload worker or either contacts worker exits, Docker restarts `workspace`
+as a unit and the app reconnects. Word files have a separate queue so slow
+imports don't block other files. Setup requeues files still in staging.
 
 ## For whoever maintains this
 

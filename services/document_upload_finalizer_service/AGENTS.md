@@ -6,10 +6,13 @@ and initializes markdown content. Production runs through the EventBridge adapte
 development through a LocalStack SQS poller (`src/bin/local_worker.rs`); both normalize
 into `app::ObjectCreated` and call `DocumentUploadFinalizer` (`src/app.rs`, ports in
 `src/ports.rs`, adapters in `src/outbound.rs`). A separate self-hosted queue takes
-Word staging events so a slow import cannot block uploads. `src/outbound/word.rs`
-keeps the original, asks document storage to open it and removes the staged copy
-after processing. Text and citation extraction is
-`document_text_extractor`; the DOCX unzip/BOM pipeline is `docx_unzip_handler`.
+Word staging events so a slow import cannot block uploads. Without a document
+storage key only the ordinary queue runs. `src/outbound/word.rs` checks the
+owner and version, archives the original and asks document storage to open it.
+In Trash it keeps the original and defers opening until restore. A redelivery
+must confirm the original before proceeding without a staged copy.
+`document_text_extractor` extracts text and citations. `docx_unzip_handler`
+runs the cloud DOCX unzip/BOM pipeline.
 
 ## Recipes
 
