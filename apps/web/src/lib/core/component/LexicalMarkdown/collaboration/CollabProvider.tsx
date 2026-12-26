@@ -19,6 +19,7 @@ import {
 } from '@core/component/LexicalMarkdown/utils';
 import { useUserId } from '@core/context/user';
 import { fireAndForget } from '@core/util/fireAndForget';
+import { holdPageForEdit } from '@core/util/reloadForNewerBuild';
 import {
   $isCodeHighlightNode,
   $isCodeNode,
@@ -163,8 +164,32 @@ export function CollabProvider(props: CollabProviderProps) {
       syncSource()!.documentId
     ),
   });
+  // A Loro write returns before its IndexedDB transaction commits. Keep one
+  // reload hold across a burst, including edits made during the last flush.
+  let latestWrite: Promise<void> | undefined;
+  const protectWrites = async () => {
+    const release = holdPageForEdit();
+    try {
+      while (latestWrite) {
+        const writing = latestWrite;
+        try {
+          await writing;
+          await walSyncer.flushPending();
+        } catch (error) {
+          reportSyncError(error);
+        }
+        if (latestWrite === writing) latestWrite = undefined;
+      }
+    } finally {
+      release();
+    }
+  };
   const writeStateToLoro: typeof syncEngine.syncStateToLoro = async (state) => {
-    if (!readOnly()) await syncEngine.syncStateToLoro(state);
+    if (readOnly()) return;
+    const first = !latestWrite;
+    latestWrite = syncEngine.syncStateToLoro(state);
+    if (first) fireAndForget(protectWrites(), 'markdown-editor');
+    return latestWrite;
   };
 
   // Top-level blocks the editor changed since the last write from the update

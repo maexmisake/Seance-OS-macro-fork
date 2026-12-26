@@ -174,6 +174,25 @@ it('saves a title edited just before the document closes', async () => {
   );
 });
 
+it('protects a title from reload until the rename sent on blur settles', async () => {
+  vi.useFakeTimers();
+  const renames = holdRenames();
+  const title = renderTitle('Journal');
+  const canLeave = () =>
+    window.dispatchEvent(new Event('beforeunload', { cancelable: true }));
+  expect(canLeave()).toBe(true);
+  title.type('Garden journal');
+  expect(canLeave()).toBe(false);
+  title.blur();
+  await vi.advanceTimersByTimeAsync(0);
+  expect(renames).toHaveLength(1);
+  expect(canLeave()).toBe(false);
+  renames[0]({ success: true });
+  await vi.advanceTimersByTimeAsync(0);
+  expect(canLeave()).toBe(true);
+  title.unmount();
+});
+
 it('saves renames in the order typed across a close and reopen', async () => {
   vi.useFakeTimers();
   const renames = holdRenames();

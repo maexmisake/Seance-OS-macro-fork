@@ -137,6 +137,26 @@ export function holdAutomaticReload(): () => void {
 }
 
 /**
+ * Until an edit is written, the page does not reload by itself into a newer
+ * build, and a reload or close asks first. The release can run twice.
+ */
+export function holdPageForEdit() {
+  const releaseReload = holdAutomaticReload();
+  const warn = (event: BeforeUnloadEvent) => {
+    event.preventDefault();
+    event.returnValue = '';
+  };
+  window.addEventListener('beforeunload', warn);
+  let held = true;
+  return () => {
+    if (!held) return;
+    held = false;
+    releaseReload();
+    window.removeEventListener('beforeunload', warn);
+  };
+}
+
+/**
  * Holds automatic reloads while `active` is true, for as long as the calling
  * owner lives: for unsaved work a reload would lose, such as a draft only this
  * page has.

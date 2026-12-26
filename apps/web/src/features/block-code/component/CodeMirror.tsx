@@ -8,9 +8,11 @@ import {
 } from '@codemirror/search';
 import { Compartment, EditorState, type Extension } from '@codemirror/state';
 import { EditorView, keymap, type Panel } from '@codemirror/view';
+import { toast } from '@core/component/Toast/Toast';
 import { registerHotkey, useHotkeyDOMScope } from '@core/hotkey/hotkeys';
 import { TOKENS } from '@core/hotkey/tokens';
 import { fireAndForget } from '@core/util/fireAndForget';
+import { holdPageForEdit } from '@core/util/reloadForNewerBuild';
 import { debounce, throttle } from '@solid-primitives/scheduled';
 import { basicSetup } from 'codemirror';
 import {
@@ -65,13 +67,29 @@ export function CodeMirror(props: CodeMirrorProps) {
   let lastSavedText = props.text;
   let saving = false;
   let saveQueued = false;
+  let closed = false;
+  let releaseEdit: (() => void) | undefined;
+
+  const updateEditHold = () => {
+    if (
+      saving ||
+      (!closed && !props.readOnly && latestText !== lastSavedText)
+    ) {
+      releaseEdit ??= holdPageForEdit();
+    } else {
+      releaseEdit?.();
+      releaseEdit = undefined;
+    }
+  };
 
   const saveNow = async () => {
-    if (props.readOnly || latestText === lastSavedText) return;
+    // Undo during a save can return to the old text before the newer write
+    // lands. Compare with the saved text only after that write settles.
     if (saving) {
       saveQueued = true;
       return;
     }
+    if (props.readOnly || latestText === lastSavedText) return;
 
     saving = true;
     const textToSave = latestText;
@@ -80,12 +98,14 @@ export function CodeMirror(props: CodeMirrorProps) {
       lastSavedText = textToSave;
     } catch (error) {
       console.error('error saving code document', error);
+      toast.failure('Could not save changes to the code file.');
     } finally {
       saving = false;
       if (saveQueued) {
         saveQueued = false;
         fireAndForget(saveNow(), 'code-editor');
       }
+      updateEditHold();
     }
   };
 
@@ -204,10 +224,14 @@ export function CodeMirror(props: CodeMirrorProps) {
           keymap.of([indentWithTab]),
           search({ top: true, createPanel: createSearchPanel }),
           readOnlyCompartment.of(readOnlyExtension(props.readOnly)),
+          EditorView.domEventHandlers({
+            blur: () => fireAndForget(saveNow(), 'code-editor'),
+          }),
           languageCompartment.of([]),
           EditorView.updateListener.of((update) => {
             if (!update.docChanged || applyingExternalText) return;
             latestText = update.state.doc.toString();
+            updateEditHold();
             props.onTextChange(latestText);
             debouncedSave();
             throttledSave();
@@ -239,7 +263,7 @@ export function CodeMirror(props: CodeMirrorProps) {
 
     createEffect(() => {
       const externalText = props.text;
-      if (!view || externalText === latestText) return;
+      if (!view || externalText === latestText || releaseEdit) return;
 
       latestText = externalText;
       lastSavedText = externalText;
@@ -267,7 +291,9 @@ export function CodeMirror(props: CodeMirrorProps) {
   onCleanup(() => {
     debouncedSave.clear();
     throttledSave.clear();
+    closed = true;
     fireAndForget(saveNow(), 'code-editor');
+    updateEditHold();
     view?.destroy();
   });
 

@@ -1,3 +1,4 @@
+import { holdPageForEdit } from '@core/util/reloadForNewerBuild';
 import { Telemetry } from '@macro-inc/observability';
 import {
   type Accessor,
@@ -11,11 +12,10 @@ import type { DatabaseColumnType } from '../core/column-inference';
 import type { DatabaseCellValue } from '../core/database-view';
 import type { DatabaseRow, DatabaseRowMutation } from '../core/table';
 import { databaseWriteMessage } from '../core/write-failure';
-import {
-  type AcceptedDraftWrites,
-  type createTableController,
-  type DatabaseSaveFailure,
-  holdPageForEdit,
+import type {
+  AcceptedDraftWrites,
+  createTableController,
+  DatabaseSaveFailure,
 } from './table-controller';
 
 function draftSaveMessage(failure: DatabaseSaveFailure): string {
