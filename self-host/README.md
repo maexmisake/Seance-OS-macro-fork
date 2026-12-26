@@ -13,6 +13,8 @@ at a time and stop on an error. The examples use the default project
 `seance`. If you already use a different name, keep it for every command,
 including backups. Set `COMPOSE_PROJECT_NAME` in your private `.env` or use
 `docker compose -p NAME` and `--project NAME` with the backup tool.
+Environment variables in PowerShell take precedence over `.env`. Use a
+fresh shell if a changed port or address does not take effect.
 
 ## Start it
 
@@ -113,8 +115,10 @@ docker compose up -d --wait --no-build --pull never
 docker compose ps -a
 ```
 
-If images are missing, build from that checkout before starting it. Use
-localhost only on milestone 4. Verify the same saved items. To move forward
+If an image is missing, run `docker compose --parallel 1 build` from the
+old checkout, then `docker compose up -d --wait --no-build` with network
+access to fetch any missing third-party images. Use localhost only on
+milestone 4. Verify the same saved items. To move forward
 again, stop it and switch back to `main` before following the upgrade steps.
 For damaged data or an incompatible release, [restore the matching backup](#restore-a-backup)
 under a new project name. Changing the code alone cannot undo data loss.
@@ -169,7 +173,9 @@ replace both files could make them agree. Use a new project name, even if the
 old workspace is stopped. Leave the original volumes intact.
 
 1. Stop the original installation. Keep the private proxy off while checking
-   recovery. Use the backup tool from the release that made the archive.
+   recovery. Temporarily comment out `SEANCE_URL` in `.env` and unset it in
+   your shell so localhost will open the recovered copy. Use the backup tool
+   from the release that made the archive.
 
    ```powershell
    python scripts/backup.py restore "D:\Seance backups\daily-01" --project recovered
@@ -194,7 +200,9 @@ old workspace is stopped. Leave the original volumes intact.
 3. Perform the same checks as after an upgrade. Use a fresh browser profile so
    it cannot show cached work from the original. Continue using `-p recovered`
    for this installation and `--project recovered` for its backups. Never edit
-   both copies expecting them to synchronize.
+   both copies expecting them to synchronize. Once you have chosen which copy
+   to keep, [restore private access](#access-from-another-device) for that
+   project only.
 
 ## Access from another device
 
