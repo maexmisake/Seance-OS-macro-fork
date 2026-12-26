@@ -178,8 +178,14 @@ export function CodeMirror(props: CodeMirrorProps) {
     };
     const confirmLeave = async (signal: AbortSignal) => {
       const draft = latestText;
+      const stillLeaving = () => {
+        if (closed || signal.aborted) return false;
+        if (latestText === draft) return true;
+        toast.alert('File kept open because you made another edit.');
+        return false;
+      };
       await raceTimeout(finishSaving(), 3_000);
-      if (closed || signal.aborted || latestText !== draft) return false;
+      if (!stillLeaving()) return false;
       if (!releaseEdit) return true;
 
       return createRoot(async (dispose) => {
@@ -195,7 +201,7 @@ export function CodeMirror(props: CodeMirrorProps) {
             },
             { owner: getOwner() }
           );
-          return leave && !closed && !signal.aborted && latestText === draft;
+          return leave && stillLeaving();
         } catch {
           // A rejected guard would let the router leave the file.
           return false;
