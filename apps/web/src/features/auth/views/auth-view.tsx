@@ -1,3 +1,4 @@
+import { SELF_HOSTED } from '@core/constant/seanceScope';
 import { fireAndForget } from '@core/util/fireAndForget';
 import { Stepper } from '@ui/components/Stepper';
 import {
@@ -22,6 +23,7 @@ import {
   createSessionIdentity,
   redeemSessionToken,
 } from '../primitives/session';
+import { LocalLogin } from './local-login';
 
 /** What desktop sign-up hands onboarding's opening slides. */
 export type SignupJourneySlots = {
@@ -72,13 +74,13 @@ export function AuthView(props: {
   const login = createEmailLogin(context, {
     intent: props.intent,
     initialEmail: props.initialEmail,
-    autoStart: props.autoStart,
+    autoStart: !SELF_HOSTED && props.autoStart,
     onEmailCodeVerified: props.onEmailCodeVerified,
     onVerified: props.onVerified,
     fallbackNotice: props.ssoFallbackNotice,
   });
   createSessionIdentity(context);
-  redeemSessionToken(context, () => props.token);
+  if (!SELF_HOSTED) redeemSessionToken(context, () => props.token);
   onMount(() => context.pageView(props.intent));
 
   const user = () => {
@@ -88,6 +90,11 @@ export function AuthView(props: {
 
   const signedOut = () => (
     <Switch>
+      <Match when={SELF_HOSTED}>
+        <LoginCard compact={props.compact}>
+          <LocalLogin />
+        </LoginCard>
+      </Match>
       <Match when={props.signupJourney}>
         {(journey) =>
           journey()({

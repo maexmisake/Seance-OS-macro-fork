@@ -5,7 +5,67 @@ import {
 import { SERVER_HOSTS } from '@core/constant/servers';
 import { platformFetch } from '@core/util/platformFetch';
 import { authServiceClient } from '@service-auth/client';
-import type { SendCodeResult, VerifyCodeResult } from '../context/auth-context';
+import type {
+  LocalLoginMode,
+  LocalLoginResult,
+  SendCodeResult,
+  VerifyCodeResult,
+} from '../context/auth-context';
+
+export async function localLoginMode(): Promise<
+  LocalLoginMode | 'unavailable'
+> {
+  const response = await platformFetch(
+    `${SERVER_HOSTS['auth-service']}/login/setup`,
+    {
+      cache: 'no-store',
+    }
+  ).catch(() => undefined);
+  if (!response?.ok) return 'unavailable';
+  const data: unknown = await response.json().catch(() => undefined);
+  if (
+    !data ||
+    typeof data !== 'object' ||
+    !('setup_required' in data) ||
+    typeof data.setup_required !== 'boolean'
+  )
+    return 'unavailable';
+  return data.setup_required ? 'setup' : 'password';
+}
+
+export async function localLogin(
+  mode: LocalLoginMode,
+  username: string,
+  password: string
+): Promise<LocalLoginResult> {
+  const response = await platformFetch(
+    `${SERVER_HOSTS['auth-service']}/login/${mode}`,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      credentials: 'include',
+      body: JSON.stringify({ username, password }),
+    }
+  ).catch(() => undefined);
+  if (response?.ok) return { t: 'signed-in' };
+  if (response?.status === 409) return { t: 'already-configured' };
+  if (response?.status === 429) {
+    return {
+      t: 'failed',
+      message: 'Too many attempts. Wait before trying again.',
+    };
+  }
+  if (response?.status === 403 && mode === 'setup') {
+    return {
+      t: 'failed',
+      message: 'Create the owner on localhost before enabling private access.',
+    };
+  }
+  if (response?.status === 401 || response?.status === 400) {
+    return { t: 'failed', message: 'Check your username and password.' };
+  }
+  return { t: 'failed', message: 'Sign-in is unavailable. Please try again.' };
+}
 
 /** Where the passwordless magic link returns. */
 const REDIRECT_URI = `${window.location.origin}/app`;

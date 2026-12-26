@@ -303,6 +303,7 @@ function AccountPlanCard() {
 export function Account() {
   const analytics = useAnalytics();
   const email = useEmail();
+  const loginName = () => (SELF_HOSTED ? email()?.split('@')[0] : email());
   let emailText: HTMLSpanElement | undefined;
   const userId = useUserId();
   const logout = useLogout();
@@ -401,10 +402,10 @@ export function Account() {
             </Show>
           </Show>
 
-          <Row label="Email">
+          <Row label={SELF_HOSTED ? 'Username' : 'Email'}>
             <Tooltip
               as="span"
-              label={email() ?? ''}
+              label={loginName() ?? ''}
               placement="top"
               tabIndex={0}
               class="min-w-0 max-w-full rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-accent"
@@ -414,7 +415,7 @@ export function Account() {
                 ref={emailText}
                 class="ph-no-capture min-w-0 truncate text-sm text-ink-muted"
               >
-                {email() ?? ''}
+                {loginName() ?? ''}
               </span>
             </Tooltip>
           </Row>

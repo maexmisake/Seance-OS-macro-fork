@@ -15,6 +15,8 @@ import { match } from 'ts-pattern';
 import type { AuthContext, AuthSession } from './context/auth-context';
 import {
   exchangeSessionCode,
+  localLogin,
+  localLoginMode,
   sendEmailCode,
   verifyEmailCode,
 } from './queries/auth-requests';
@@ -68,6 +70,8 @@ export function createAppAuthContext(): AuthContext {
 
   return {
     session,
+    localLoginMode,
+    localLogin,
     startSso: (provider, intent) => {
       const startSsoFor = match(intent)
         .with('login', () => loginSso)

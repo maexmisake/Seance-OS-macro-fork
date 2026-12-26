@@ -16,6 +16,12 @@ export type AuthSession =
 export type SsoProvider = 'google' | 'microsoft' | 'apple';
 export type AuthIntent = 'login' | 'signup' | 'agent-signup';
 
+export type LocalLoginMode = 'setup' | 'password';
+export type LocalLoginResult =
+  | { t: 'signed-in' }
+  | { t: 'already-configured' }
+  | { t: 'failed'; message: string };
+
 export type SendCodeResult =
   /** `autoCode`: local backends return the code so dev logins are one click. */
   | { t: 'code-sent'; autoCode?: string }
@@ -43,6 +49,12 @@ type TrackAuth = <E extends AuthEventName>(
 /** Everything sign-in and sign-up need from the app. */
 export type AuthContext = {
   session: Accessor<AuthSession>;
+  localLoginMode(): Promise<LocalLoginMode | 'unavailable'>;
+  localLogin(
+    mode: LocalLoginMode,
+    username: string,
+    password: string
+  ): Promise<LocalLoginResult>;
   /** Leaves for the identity provider; on web the page navigates away. */
   startSso(provider: SsoProvider, intent: AuthIntent): Promise<void>;
   sendEmailCode(input: {

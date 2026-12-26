@@ -119,6 +119,22 @@ export function createFakeAuth(
 
   const context: AuthContext = {
     session,
+    localLoginMode: async () =>
+      Object.keys(world.passwordAccounts).length ? 'password' : 'setup',
+    localLogin: async (mode, username, password) => {
+      call(mode);
+      if (mode === 'setup' && Object.keys(world.passwordAccounts).length) {
+        return { t: 'already-configured' };
+      }
+      if (
+        mode === 'password' &&
+        world.passwordAccounts[username] !== password
+      ) {
+        return { t: 'failed', message: 'Check your username and password.' };
+      }
+      signIn(username);
+      return { t: 'signed-in' };
+    },
     startSso: async (provider, intent) => {
       call(`sso:${provider}:${intent}`);
       const email = options.ssoEmail ?? 'new@acme.com';
