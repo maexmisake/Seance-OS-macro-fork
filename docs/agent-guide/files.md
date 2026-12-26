@@ -681,8 +681,10 @@ existing workspace intact when the flag is off.
   **Undo**). **Starred** (`/app/drive/starred`) lists favorited items. **Trash**
   (`/app/drive/trash`) supports one-click **Restore**, **Delete forever**, and
   **Empty Trash**, plus a sidebar Trash drop target. It lists trashed documents,
-  folders and chats; a trashed database or form comes back only through the
-  move's **Undo** for now.
+  folders, available chats and the viewer's trashed databases. A trashed form
+  still needs the move's **Undo**. Verify a database after the toast expires,
+  including a restore in a second tab while the first has **Delete forever**
+  open. Confirming the old dialog must leave the restored database intact.
 - **Touch / mobile**: Phone and tablet devices get a dedicated floating header
   with location title, expandable folder-scoped search, List/Grid toggle,
   universal Sort & Filter drawer (available inside folders), a **Back**

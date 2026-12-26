@@ -1,89 +1,123 @@
 # Run Seance OS on your computer
 
-Everything runs inside Docker Desktop, on this computer only. Nothing is
-reachable from your network or the internet, and nothing outside Docker is
-changed.
+Seance runs in Docker Desktop. Only this computer can connect by default.
+The app, sign-in mailbox and files use one port. No hosted account is required.
 
-You need Docker Desktop with 16 GB of memory and about 60 GB of free disk space.
-On Windows the memory is the line `memory=16GB` under `[wsl2]` in the file
-`.wslconfig` in your user folder.
+Use a recent Docker Desktop with Linux containers, 16 GB of memory and about
+60 GB of free disk space. On Windows, set `memory=16GB` under `[wsl2]` in
+`.wslconfig` in your user folder if needed. Backup and restore use Python 3.11
+or later on the host, with no extra packages.
 
-**Already have Seance?** Use [Upgrade an existing installation](#upgrade-an-existing-installation)
-so the old workers stop before the new ones start.
+Run the PowerShell commands from **this folder** (`self-host`). Run one line
+at a time and stop on an error. The examples use the default project
+`seance`. If you already use a different name, keep it for every command,
+including backups. Set `COMPOSE_PROJECT_NAME` in your private `.env` or use
+`docker compose -p NAME` and `--project NAME` with the backup tool.
 
 ## Start it
 
-Open PowerShell in this folder (`self-host`) and run:
+For an existing installation, follow [the upgrade steps](#upgrade-an-existing-installation)
+instead. For a new one, start Docker Desktop, then run
 
 ```powershell
-docker compose build
-docker compose up -d --wait
-```
-
-The first command builds the app from source. Allow 30 to 60 minutes on the first
-build. The second usually takes about a minute on a fresh installation.
-It waits for the databases, both setup jobs and the app's health checks.
-
-Then open **http://localhost:8090**.
-
-## Upgrade an existing installation
-
-Finish any uploads, close the app and keep your current `.env` file, port and
-Compose project name. Before updating the checkout, note the revision with
-`git rev-parse HEAD`. For the last version before milestone 4 it was `8d873572ab`.
-Stop the previous version with `docker compose stop` in `self-host`. Check that
-all its containers have stopped before taking an [offline copy](#your-data).
-
-In `self-host`, run the following commands one at a time. Stop on an error.
-The first removes this project's containers, including retired workers that
-could otherwise take the new app's messages. It keeps the named volumes.
-
-```powershell
-docker compose down --remove-orphans
-docker compose build
-docker compose up -d --wait --remove-orphans
+docker compose config --quiet
+docker compose --parallel 1 build
+docker compose up -d --wait --no-build
 docker compose ps -a
 ```
 
-Expect 18 running containers and two jobs, `secrets` and `provision`, that
-exited with code 0. Reopen the app and reload any old tabs. Check a saved
-document, a file download, search and the password vault before retiring a
-backup. The data format is unchanged. Leave the old `seance_agent-git` volume
-in place.
-
-### Go back to milestone 3
-
-If `provision` reports agent, routine or mailbox data, this installation still
-needs the previous services to delete an account safely. Keep the data and go
-back. The check looks for any such records, even old ones. Do not clear the
-tables or remove volumes to get past the check.
-
-Milestone 4 tags its local images `v1` so the old images are still available.
-With a clean checkout, run these commands in `self-host`, substituting the
-revision you saved if different. This changes the code you are running.
-
-```powershell
-docker compose down --remove-orphans
-git switch --detach 8d873572ab
-docker compose up -d --no-build --pull never --wait
-```
-
-If the old images are missing or you built an earlier untagged milestone 4
-revision, rebuild from the old checkout with `docker compose build` before
-running `docker compose up -d --wait`. Going back also restores the old
-privileged code runner. Return to the updated branch before your next upgrade.
+The first build downloads dependencies and may take an hour. Expect 18 running
+containers and two setup jobs, `secrets` and `provision`, both exited with
+code 0. Open **http://localhost:8090**. If the port is taken, put
+`SEANCE_PORT=8091` in `.env` before starting and use that port everywhere.
+Avoid port 3000, which the development tools reserve.
 
 ## Sign in
 
-1. Type any email address, for example `me@seance.local`. Nothing is really sent,
-   so it does not have to exist.
-2. Open **http://localhost:8090/mailpit** in another tab. Every email Seance
-   sends lands there, including the one with your code.
-3. Type the code. The first time, you also name your workspace.
+1. Type an address you will remember. It need not be a real email address.
+2. On the host, open **http://localhost:8090/mailpit/** in another tab.
+3. Enter the code in the app. On first use, name your workspace.
 
-The same address always opens the same account, and a new address always gets a
-workspace of its own. Accounts keep work apart, but they don't keep people out: anyone
-who uses this computer can read the codes in the mailbox.
+The same address opens the same account. A new address creates a separate
+workspace. Anyone with access to the local mailbox can sign in. Use a trusted
+computer. Keep the mailbox and the Docker socket private.
+
+## Upgrade an existing installation
+
+Finish uploads, let edits save, and close all tabs on every device. If your
+browser warns that work is still being saved, stay on the page. Save your
+`.env` privately and record the current revision and project name with your
+backup. Keep the old images until the update is verified.
+
+1. Start on a clean checkout of the fork's `main`. Check the revision and
+   stop the old containers. `docker compose ps` should show none running.
+
+   ```powershell
+   git status --short --branch
+   $previous = git rev-parse HEAD
+   $previous
+   docker compose stop
+   docker compose ps
+   ```
+
+2. After the update is approved and merged, get the new files. This also
+   supplies the backup tool if you are upgrading from milestone 4. The ten
+   active volumes have the same names in both releases. Back up the stopped
+   workspace **before starting anything**. Choose a fresh folder outside the
+   checkout on a private drive.
+
+   ```powershell
+   git pull --ff-only origin main
+   docker compose config --quiet
+   $backup = "D:\Seance backups\before-$previous"
+   python scripts/backup.py save "$backup"
+   ```
+
+3. After the tool reports a complete backup, remove old containers and build.
+   This removes retired workers that could consume the new app's messages.
+   The named volumes remain in place.
+
+   ```powershell
+   docker compose down --remove-orphans
+   docker compose --parallel 1 build
+   docker compose up -d --wait --no-build --remove-orphans
+   docker compose ps -a
+   ```
+
+4. Check the container count and setup exit codes. In a fresh browser profile,
+   sign in with your usual address. Reopen a document and its history, check a
+   spreadsheet calculation and a database row, search for a saved phrase,
+   download a file and verify a known vault entry. Check that a new edit
+   survives a reload. Keep the backup even after these checks pass.
+
+For subsequent updates, take the [offline backup](#your-data) **before**
+changing the checkout if the incoming release changes storage or volume names.
+
+### Roll back to milestone 4
+
+The upgrade from milestone 4 keeps the data format and original keys. The
+new local images use `v1.1`, preserving the earlier `v1` tags. For this
+specific pair of releases, the old code can reopen the upgraded volumes.
+
+Stop the private proxy first if configured. Save a second offline copy of
+any new work before rolling back. If you opened a new PowerShell session,
+set `$previous` to the saved revision first. For the milestone 4 release,
+run `$previous = "54ef36fe6e"`.
+
+```powershell
+docker compose stop
+python scripts/backup.py save "D:\Seance backups\before-rollback"
+docker compose down --remove-orphans
+git switch --detach $previous
+docker compose up -d --wait --no-build --pull never
+docker compose ps -a
+```
+
+If images are missing, build from that checkout before starting it. Use
+localhost only on milestone 4. Verify the same saved items. To move forward
+again, stop it and switch back to `main` before following the upgrade steps.
+For damaged data or an incompatible release, [restore the matching backup](#restore-a-backup)
+under a new project name. Changing the code alone cannot undo data loss.
 
 ## Everyday commands
 
@@ -101,30 +135,128 @@ If you don't stop it, it starts by itself whenever Docker Desktop does.
 
 ## Your data
 
-Documents, files, accounts and passwords live in Docker volumes whose names
-start with `seance_`. They survive stopping, restarting, rebuilding and
-`docker compose down`.
+The ten active named volumes hold files, both databases, document rooms and
+history, queues, search, cache, flag settings, the password vault and the
+installation's keys. A normal `docker compose down` preserves them.
+**Never use `docker compose down -v` or prune these volumes.** Leave any old
+`seance_agent-git` volume and earlier backup volumes alone. They are outside
+the active set.
 
-**`docker compose down -v` deletes all of it.** So does removing those volumes
-in Docker Desktop. Going back to an older image cannot recover a deleted volume.
+### Make an offline backup
 
-For an offline copy, save all the project's volumes together while Seance is
-stopped. Keep each volume's name, contents, ownership and permissions. Include
-the secrets, file store, vault and both databases from the same stop. Without
-the original keys, the vault may be unreadable. Protect the copy like the
-workspace itself. A second volume in Docker Desktop will also be lost if you
-reset Docker Desktop.
+Close the app everywhere and let saves and uploads finish. Use a new path on
+a private, preferably encrypted drive outside Docker Desktop and the checkout.
+Do not start or recreate containers during the copy.
+
+```powershell
+docker compose stop
+docker compose ps
+python scripts/backup.py save "D:\Seance backups\daily-01"
+docker compose up -d --wait --no-build
+```
+
+The tool refuses a running workspace and an existing destination. Keep
+`workspace.tar.gz` and `manifest.json` together. Record `git rev-parse HEAD`
+and keep your private `.env` alongside them. The archive includes the signing
+keys and vault data in one snapshot. **It is not encrypted.** Restrict access
+as carefully as you would to the running workspace. A second copy on another
+disk protects against disk failure. Test a restore before relying on it.
+
+### Restore a backup
+
+Use only a trusted copy. The checksum detects damage, but anyone able to
+replace both files could make them agree. Use a new project name, even if the
+old workspace is stopped. Leave the original volumes intact.
+
+1. Stop the original installation. Keep the private proxy off while checking
+   recovery. Use the backup tool from the release that made the archive.
+
+   ```powershell
+   python scripts/backup.py restore "D:\Seance backups\daily-01" --project recovered
+   ```
+
+   The tool checks the checksum and volume set before creating volumes, then
+   compares the extracted contents with the archive. It leaves the project
+   stopped. If interrupted, **do not start the incomplete project**. Investigate
+   the failure and retry with another unused name. Never remove the recovery
+   marker to force a start.
+
+2. Use the checkout matching the backed-up data. For a pre-upgrade milestone 4
+   backup, restore with the new tool first, then switch to the saved old revision.
+   Image names include the project name, so build for the new project.
+
+   ```powershell
+   docker compose -p recovered --parallel 1 build
+   docker compose -p recovered up -d --wait --no-build
+   docker compose -p recovered ps -a
+   ```
+
+3. Perform the same checks as after an upgrade. Use a fresh browser profile so
+   it cannot show cached work from the original. Continue using `-p recovered`
+   for this installation and `--project recovered` for its backups. Never edit
+   both copies expecting them to synchronize.
+
+## Access from another device
+
+Keep the published port on `127.0.0.1`. **Do not publish port 8090 on the LAN
+or internet.** The local file store assumes a trusted owner. An account code
+alone is insufficient protection for this installation.
+
+For your own devices, use an authenticated HTTPS reverse proxy on the same
+host. Require a trusted device certificate or an equivalent private access
+policy on **every path**, including files and WebSockets. Restrict the proxy
+listener to your private network. The device must trust the server certificate
+and resolve the chosen name to that listener.
+
+For example, a separate Caddy proxy running on the host can use this site
+once you have set up private DNS, firewall rules and a device certificate
+authority. Replace the example name and path. Keep the device CA private key
+off the proxy. The trust pool needs only the public CA certificate.
+
+```caddyfile
+https://workspace.test {
+    tls internal {
+        client_auth {
+            mode require_and_verify
+            trust_pool file /path/to/trusted-device-ca.pem
+        }
+    }
+    reverse_proxy 127.0.0.1:8090
+}
+```
+
+Install the proxy's server CA certificate and the individual device identity
+on each trusted device. Other proxies must preserve the original `Host`,
+support WebSocket upgrades and pass through cookies and authorization headers.
+
+Set **one** address in `self-host/.env` and recreate the services with
+`docker compose up -d --wait --no-build`. Use a lowercase HTTPS name without
+a path, trailing slash or default `:443`. Include a nonstandard port if used.
+
+```dotenv
+SEANCE_URL=https://workspace.test
+```
+
+The local app now redirects to that address. Sign in from the device and read
+the code **on the host** at `http://localhost:8090/mailpit/`. The private address
+permits the app to read flags but denies the mailbox and flag administration.
+Confirm an untrusted device cannot connect. On a trusted device, open a
+document, edit it, reload it and upload a file. Check that copied links use
+the private address. Remove `SEANCE_URL` and recreate the services to return to
+local use. No proxy, certificate or network change is made by the installer.
 
 ## What does not work
 
-Some features are hidden until a later milestone: [SEANCE.md](../SEANCE.md#v1-scope)
-lists them and says how to bring one back. Most of them also need an account with
-another company.
+[SEANCE.md](../SEANCE.md#v1-scope) lists the features left out. Upload files
+individually or in batches. Whole folders and previews of legacy Office
+formats (`.doc`, `.xls`, `.ppt`) are unavailable. Convert an uploaded Excel
+workbook to edit a copy. PDF annotations stay in the workspace when you
+download the original. Empty Trash manually.
 
-These run only in Macro's cloud so far: uploading a whole folder at once (upload the
-files in it instead), opening old Word, Excel and PowerPoint files (`.doc`, `.xls`,
-`.ppt`; they can be downloaded), and emptying the Trash by itself.
-[Found on the way](../docs/seance/later.md) says what each one is missing.
+If a browser warns about an unfinished save, stay on the page. After a failed
+code-file save, keep the editor open, restore the connection, then edit or
+move focus away to retry. Force-closing a browser can discard unsaved work.
+See [remaining limits](../docs/seance/later.md).
 
 ## If something is wrong
 
@@ -171,8 +303,9 @@ imports don't block other files. Setup requeues files still in staging.
   [Caddyfile](Caddyfile) every address, [services.env](services.env) every
   setting that is not secret.
 - [init/secrets.sh](init/secrets.sh) makes the installation's credentials in
-  `seance_secrets`. Keep the vault, file store and both databases with that
-  volume. Stored passwords need the original vault and signing keys.
+  `seance_secrets`. Only setup sees the whole volume. Each reader gets its
+  own read-only directory. Keep the vault, file store and both databases
+  with that volume. Stored passwords need the original vault and signing keys.
 - [init/provision.py](init/provision.py) brings the database, storage, queues
   and search up to date before every start.
 - One full build fills the 20 GB that Docker keeps for reuse by default, so the

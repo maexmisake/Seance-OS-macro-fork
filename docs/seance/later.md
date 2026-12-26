@@ -1,7 +1,7 @@
 # Found on the way, for later milestones
 
-Notes from bringing Seance to one computer, choosing the V1 workspace and
-consolidating the services in milestones 2–4. Delete an entry once it is done.
+Notes from building and stabilizing the personal workspace in milestones 2–5.
+Delete an entry once it is done.
 
 ## Does not work here yet
 
@@ -11,7 +11,7 @@ Macro runs these in its cloud, and its own local setup leaves them out too.
 | --- | --- |
 | "Upload folder" is not offered. Files upload, several at once too | Something that unpacks it: `services/upload_extractor_lambda_trigger_service` and `services/upload_extractor_service`. Smallest fix: one local worker that reads a queue, as the upload finalizer has, fed by the bucket `bulk-upload-staging`. Then take `folder-upload` out of `VITE_SEANCE_OFF` |
 | Old Word, Excel and PowerPoint files (`.doc`, `.xls`, `.ppt`) can be downloaded but not opened. Importing an `.xls` into a spreadsheet advises "Edit in Macro", which fails for the same reason | `services/convert_service`, which needs LibreOffice. Its requests already wait on `convert-service-queue`. For search to read the PDFs it makes, `announce_content` in the upload finalizer's `local_sqs.rs` has to accept `converted.pdf` as well |
-| A PDF downloads without the marks made on it | The service behind the `pdf_export` job, which is not in Macro's repository |
+| PDF annotations and comments stay in the workspace. Downloads warn that they contain only the original | The `pdf_export` worker and automatic term and outline overlays rely on hosted processing absent from the public source |
 | Trash never empties itself (Macro deletes after 30 days) | `services/deleted_item_poller_service`, every 4 hours. Old notifications also stay: `infra/stacks/notification-service/retention.ts`, hourly |
 | No reminders. Only an email can have one, so this waits for Email | `{"operation":"sweep"}` on `reminder-dispatch-queue` once a minute. Calendar needs the same on `calendar-reminder-dispatch-queue` |
 | Sign-in codes are the only emails. None about an unread notification or an invitation arrives | Those go out through Amazon (`crates/notifications/notification/outbound/src/email.rs`), which is not here. Each is tried five times and then put aside in `notification-dlq`. The switch "Email digest" in Settings comes back with `email` |
@@ -33,22 +33,16 @@ Macro runs these in its cloud, and its own local setup leaves them out too.
 - Recent and Trash can look shorter than they are for an account with old items of
   hidden kinds: those are dropped after loading.
 - An old mention of a hidden kind of item leads to Home.
-- A word left out of a search (`spring -tomato`) is looked for inside items, but not
-  inside one whose name already matches: that one is still listed.
 - Only documents, tasks and snippets show what mentions them. A project lists only the
   database records that name it.
 - Databases are in My Drive and in both searches, but not on Home or under Recent.
   They have no tags or properties of their own, and spreadsheets have no details panel.
 - A database's board leaves out records that have nothing in the column it is grouped
   by, such as one without a status. Macro means it that way. The table shows them all.
-- After "@", a project is offered twice: as itself and as its folder.
-- An open **All tasks** list in a second tab can miss a newly created task until
-  reload. The live update reached that tab on both milestone 3 and milestone 4.
-  A status change on a task already in the list showed up immediately.
+- Grouped task lists refresh for new tasks and update rows already present.
+  If an older task newly matches a filter in another tab, reopening the view
+  can still be necessary. This includes a restored task or a changed assignee.
 - Sound files have no player. They can only be downloaded.
-- A phone has a bell but no Home button in its bottom bar. There is room for one
-  (`components/app/mobile/mobile-dock-views.ts`). On a spreadsheet, the title and that bar
-  cover the formula line and the sheet tabs.
 - In the 20 languages besides English, a few texts still call an item shared or
   mention chats and teams.
 - Deleting an account leaves the names of its folders in the search index
@@ -56,11 +50,11 @@ Macro runs these in its cloud, and its own local setup leaves them out too.
   find them there.
 - Signing in works with an email code only. Google or another company needs a change
   in `features/auth` as well as the account with them.
-- Seance never asks whether it may show notifications on your desktop. The switch in
-  Settings → Notifications does work (`BrowserNotificationModal.tsx` stays quiet in a
-  development build, which ours is).
-- Macro's pages for its own developers still open if you type their address, such as
-  `/app/component/ui`.
+- Browser notifications require permission and an open app. Some private
+  browser sessions deny them. The inbox works independently.
+- A forced shutdown or a browser that skips the unsaved-work warning can
+  interrupt the last edits. Finish saving before closing the browser. An
+  offline editing mode with guaranteed recovery is outside V1.
 
 ## When a hidden feature comes back
 
@@ -148,11 +142,11 @@ tables as the harness. Keep one owner for those routes.
 - **Anything that needs another company:** take its `=http://localhost:9` lines out of
   `services.env`, and put your own key in place of the `local-...` one. Never write a real
   key into `services.env`, which is public on GitHub: write it in `self-host/.env` and
-  `NAME=${NAME:-local-...}` in `services.env`, as `SEANCE_PORT` does it. Signing in
-  through another company also needs `fusionauth` on the network `services` again
-  (`docker-compose.yml`).
+  `NAME=${NAME:-local-...}` in `services.env`, as `SEANCE_PORT` does it. The
+  `services` and `data` networks are internal. Review which process needs
+  outside access and add just that process to an outbound network.
 
-## Deployment limits after milestone 4
+## Deployment limits after milestone 5
 
 V1 runs [18 containers and two setup jobs](../../self-host/README.md#what-runs).
 The main remaining savings need changes to how data is stored or how services
@@ -210,55 +204,38 @@ prove their identity. No stored files, volumes or keys need moving for this upda
   in a prolonged outage. Check the cause before replaying any of them. Never
   replay a deletion against a new account.
 
-## Milestones 5 and 6: stabilize, then Unraid
+## Before Unraid and later changes
 
-- "Macro" is still in the tab title, the sign-in page, the "/" menu, themes and
-  messages.
-- There is no built-in backup or restore. Keep a [manual offline copy](../../self-host/README.md#your-data)
-  outside Docker Desktop to survive a reset or disk failure.
-- `web-fetch` receives only the keys it needs. Other services still mount the
-  shared secrets volume, including the key that signs the services' certificates.
-  Give each service only what it needs.
-- The browser still asks other companies for a few things: Google for the fonts of an
-  uploaded PowerPoint, Figma or Illustrator file, Loom or Supercut for their player
-  when you rest on a link to one, and the sites you link to or keep passwords for.
-- Most services can reach the internet but don't need to. The network `data` has no
-  way out. Keep network access for `web` and `web-fetch` and check the rest
-  before taking it away.
-- The mailbox (`axllent/mailpit:v1.20`) is from 2024 and has known holes. The front door
-  keeps other websites away from them, but take a newer version.
-- A website that knows your email address can use up the 100 sign-in tries of a day, and
-  lock you out until the next. Refusing requests marked `Sec-Fetch-Site: cross-site` at
-  `/auth/oauth/passwordless/` would stop it.
-- The sign-in cookies also go along when another website asks for something
-  (`SameSite=None`, because of `ENVIRONMENT=local`; Macro's cloud uses `Strict`:
-  `services/authentication_service/src/api/utils.rs`). The front door refuses such a
-  request only when it names its page. A picture or a link on another website names none.
-- It is plain HTTP on this computer. Safari does not accept the sign-in cookies
-  that way, and any other device needs HTTPS.
-- Seance answers only as `localhost` and `127.0.0.1`, and refuses requests that name
-  another page. A name on the network, HTTPS and the desktop app each have to be let in
-  at the top of the `Caddyfile`.
-- The sign-in server learns Seance's address on the very first start only. If
-  `SEANCE_PORT` changes later, signing in by email still works; signing in through
-  another company, or connecting an AI client, will not until its list of return
-  addresses is updated.
-- Building needs about 14 GB of memory for the largest service. A small server
-  should get finished images instead.
+- Keep the [backup, recovery and private access procedure](../../self-host/README.md#your-data)
+  with the installation. Rehearse recovery on the target host before moving
+  anything. Confirm its disk space, permissions, HTTPS trust, routing and
+  restart behavior. No migration has been made.
+- Building needs about 14 GB of memory for the largest service. A small
+  server should receive matching prebuilt images. Publishing images and
+  enabling GitHub Actions still need separate decisions.
+- Setup issues separate credential directories. Several APIs still verify
+  the same session tokens and use the existing internal key. Rotating the
+  trust scheme would require coordinated changes to all callers.
+- Only the proxy and the URL fetcher have an outward-facing network. Link
+  previews and remote images can contact sites named in your content. Office
+  and design previews use available fonts, so an unavailable font can change
+  layout. Device-level access control is essential before exposing any files.
+- The identity provider records callback addresses on its first start.
+  Changing the address works for code sign-in. Revisit registered callbacks
+  before enabling external providers or agent clients.
+- Branding and interface redesign are postponed. The existing name remains
+  on the tab, sign-in screen, menus, themes and messages.
 
 ## Worth offering to Macro
 
 - `infra/local/openbao/start.sh`: on a slow first start it took "not answering yet"
   for "new and empty" and stopped with an error. Being cut off during that first
   start left an empty file that stopped it for good.
-- Search doesn't find the text of a project's description. The sync service hands it
-  to the storage service, which answers 404.
-- Drive's delete window says "permanently deleted", but the item goes to Trash and
-  can be restored.
+- Search doesn't find a project's description. Descriptions use a separate
+  editing surface. Search indexes folder names and properties, and has no
+  text index for those surfaces. Keep them separate from document snapshots.
 - "My Drive" in a project's Location section opened a page that no longer exists,
   and the whole app showed an error. Fixed here, in `project-location-picker.tsx`.
-- "Open original" on a picture just put into a document does nothing until you open the
-  document again. Until then it is shown from the browser's memory.
 - Its local setup never finishes setting a channel picture. Nothing announces the
   files that reach `static-file-storage`, and the services read the setting
   `STATIC_FILE_SERVICE_S3_EVENT_QUEUE_URL` only with `OVERRIDE_` in front.
