@@ -56,10 +56,10 @@ export async function downloadPdfDocument(
     return;
   }
   if (SELF_HOSTED) {
+    await downloadFile(blob, fileNameWithExtension);
     toast.alert(
       'The original PDF excludes workspace annotations and comments.'
     );
-    await downloadFile(blob, fileNameWithExtension);
     return;
   }
 

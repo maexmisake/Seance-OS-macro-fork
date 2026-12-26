@@ -610,7 +610,12 @@ function CreateTagFlow(props: {
   return (
     <div class="p-1.5">
       <div class="px-2 pb-1 pt-1 text-xs text-ink-extra-muted">
-        Create tag "{props.label}"
+        <Show
+          when={props.pending && props.step === 'color'}
+          fallback={`Create tag "${props.label}"`}
+        >
+          Creating "{props.label}"…
+        </Show>
       </div>
       <Show
         when={props.step === 'color'}
@@ -669,6 +674,7 @@ function CreateTagFlow(props: {
                   'bg-hover': props.selectedColorIndex === index(),
                 }}
                 onMouseEnter={() => props.onColorMouseEnter(index())}
+                disabled={props.pending}
                 onMouseDown={(event) => {
                   event.preventDefault();
                   event.stopPropagation();

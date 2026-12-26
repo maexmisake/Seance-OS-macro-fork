@@ -209,11 +209,13 @@ function MobileTrashView() {
   const deleteForever = async (item: DriveTrashItem) => {
     if (busy()) return;
     const captured = currentQueryAccount();
+    const message = t('drive.emptyTrashConfirmDescription', { count: 1 });
     const confirmed = await confirmDialog({
       title: t('drive.deleteForeverConfirmTitle', { count: 1 }),
-      body: hasFeature('agents')
-        ? t('drive.deleteForeverConfirmDescription')
-        : `${t('drive.emptyTrashConfirmDescription', { count: 1 })} ${t('drive.trashFolderCascadeWarning')}`,
+      body:
+        item.itemType === 'project'
+          ? `${message} ${t('drive.trashFolderCascadeWarning')}`
+          : message,
       confirmLabel: t('drive.deleteForever'),
       tone: 'danger',
     });

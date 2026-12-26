@@ -33,6 +33,13 @@ export const BulkDeleteView = (props: {
     entities().every(({ type }) =>
       ['document', 'project', 'chat', 'database'].includes(type)
     );
+  const description = () => {
+    if (!movesToTrash())
+      return 'This includes permanent deletions that cannot be undone.';
+    return multi()
+      ? 'Items you own move to Trash. You can restore them there.'
+      : 'This item moves to Trash. You can restore it there.';
+  };
   // A large folder can take a while; the button shows it is working and
   // ignores presses until the attempt settles, so nothing is deleted twice.
   const [deleting, setDeleting] = createSignal(false);
@@ -85,9 +92,7 @@ export const BulkDeleteView = (props: {
             {multi() ? `Delete ${entities().length} items?` : 'Delete item?'}
           </ActionDialogShell.Title>
           <ActionDialogShell.Description>
-            {movesToTrash()
-              ? 'Items you own move to Trash. You can restore them there.'
-              : 'This includes permanent deletions that cannot be undone.'}
+            {description()}
           </ActionDialogShell.Description>
         </ActionDialogShell.Header>
         <EntityActionSelection entities={entities()} />

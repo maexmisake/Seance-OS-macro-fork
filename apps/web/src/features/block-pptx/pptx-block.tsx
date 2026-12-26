@@ -361,7 +361,7 @@ export default function PptxBlock(props: { share?: string }) {
 
   return (
     <DocumentBlockContainer loadingFallback={<PptxSkeleton />}>
-      <div class="flex size-full min-h-0 min-w-0 flex-col overflow-hidden touch:pt-(--mobile-content-inset-top) touch:pb-(--mobile-content-inset-bottom)">
+      <div class="flex size-full min-h-0 min-w-0 flex-col overflow-hidden touch:pt-(--mobile-content-inset-top) touch:pb-(--mobile-content-inset-bottom) touch:[&>*]:[--mobile-content-inset-top:0px]">
         <Show
           when={isTouchDevice()}
           fallback={
