@@ -2,7 +2,8 @@
 //! password and runs the usual signup hooks.
 
 use super::{
-    ApiContext, middleware,
+    ApiContext,
+    middleware::{self, rate_limit::login_code},
     utils::{create_access_token_cookie, create_refresh_token_cookie, default_redirect_url},
 };
 use axum::{
@@ -139,7 +140,7 @@ async fn login(
 ) -> Result<Response, Response> {
     check_origin(&headers, false).map_err(IntoResponse::into_response)?;
     let name = username(&input.username).map_err(IntoResponse::into_response)?;
-    middleware::rate_limit::login_code::admit(&*ctx.macro_cache_client, OWNER)
+    admit_login(&ctx.macro_cache_client)
         .await
         .map_err(IntoResponse::into_response)?;
     let id = owner_id(&ctx)
@@ -147,6 +148,11 @@ async fn login(
         .map_err(IntoResponse::into_response)?
         .ok_or_else(|| StatusCode::UNAUTHORIZED.into_response())?;
     sign_in(&ctx, cookies, &id, &local_address(&name), &input.password).await
+}
+
+async fn admit_login(cache: &macro_cache_client::MacroCache) -> Result<(), login_code::Refused> {
+    // The shared counters normalize an address. All names share the same limit.
+    login_code::admit(cache, &local_address(OWNER)).await
 }
 
 async fn sign_in(
