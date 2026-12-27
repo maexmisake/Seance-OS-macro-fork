@@ -14,7 +14,7 @@ import {
   enableWhatsappLinked,
 } from '@core/constant/featureFlags';
 import { useSettingsTabs } from '@core/constant/settingsTabsConfig';
-import { useEmail, useUserId } from '@core/context/user';
+import { useLoginName, useUserId } from '@core/context/user';
 import { fireAndForget } from '@core/util/fireAndForget';
 import { useOutlookAvailable } from '@queries/auth/outlook-link';
 import { isRealNamePart, useOwnUserName } from '@queries/auth/user-name-self';
@@ -39,14 +39,14 @@ export function MobileSettings() {
   const { groups, searchGroups } = useSettingsTabs();
   const navGroups = useTeamSettingsGroups(groups);
   const userId = useUserId();
-  const email = useEmail();
+  const loginName = useLoginName();
   const name = useOwnUserName();
   const logout = useLogout();
   const displayName = () => {
     const value = name();
     return (
       [value?.first_name, value?.last_name].filter(isRealNamePart).join(' ') ||
-      email()?.split('@')[0] ||
+      loginName()?.split('@')[0] ||
       t('settingsNav.yourAccount')
     );
   };
@@ -67,7 +67,7 @@ export function MobileSettings() {
       conversationDefaults={conversationDefaults().enabled}
       customTaskStatuses={customTaskStatuses().enabled}
       name={displayName()}
-      email={email() ?? ''}
+      email={loginName() ?? ''}
       avatar={
         <Suspense fallback={<span>{displayName().slice(0, 1)}</span>}>
           <Show

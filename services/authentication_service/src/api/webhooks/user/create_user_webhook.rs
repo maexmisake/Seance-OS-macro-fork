@@ -216,13 +216,22 @@ fn user_create_webhook_error_response(error: UserCreateWebhookError) -> Response
 
 async fn dispatch_user_create_webhook<F, Fut>(
     signup_policy: &SignupPolicy,
-    req: FusionAuthUserWebhook,
+    mut req: FusionAuthUserWebhook,
     onboard_user: F,
 ) -> Result<(), UserCreateWebhookError>
 where
     F: FnOnce(FusionAuthUserWebhook) -> Fut,
     Fut: Future<Output = Result<(), UserCreateWebhookError>>,
 {
+    // FusionAuth waits for this webhook before committing a new identity.
+    if macro_env::self_hosted() {
+        if req.event.user.username.as_deref() != Some(crate::api::local_login::OWNER) {
+            return Err(UserCreateWebhookError::Forbidden);
+        }
+        // Keep the installation-wide reservation out of the profile. The
+        // existing signup flow uses the address as the profile key instead.
+        req.event.user.username = None;
+    }
     signup_policy
         .authorize_public_email(&req.event.user.email)
         .map_err(|denial| {

@@ -70,18 +70,19 @@ pub(crate) async fn get_user_status(
     }
 }
 
-/// Retreives a user by email in fusionauth
+/// Retrieve the user id for a single email or username.
 /// https://fusionauth.io/docs/apis/users#retrieve-a-user
 /// Valid respones: 200, 400, 401, 500, 503
-pub(crate) async fn get_user_id_by_email(
+pub(crate) async fn get_user_id(
     client: &AuthedClient,
     base_url: &str,
-    email: &str,
+    identity: (&str, &str),
 ) -> Result<String> {
-    let url_email = urlencoding::encode(email);
     let res = client
         .client()
-        .get(format!("{base_url}/api/user?email={url_email}"))
+        .get(format!("{base_url}/api/user"))
+        .query(&[identity])
+        .timeout(USER_REQUEST_TIMEOUT)
         .send()
         .await
         .map_err(FusionAuthClientError::transport)?;

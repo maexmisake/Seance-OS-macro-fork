@@ -19,7 +19,7 @@ use macro_auth::{
         validate_macro_access_token,
     },
 };
-use shared_types::response::UserTokensResponse;
+use shared_types::response::{EmptyResponse, UserTokensResponse};
 use std::{sync::Arc, time::Duration};
 use tower_cookies::Cookies;
 
@@ -59,6 +59,8 @@ impl IntoResponse for RefreshError {
     }
 }
 
+// The API docs below describe hosted clients. Self-hosted browsers use only
+// HttpOnly cookies and receive no tokens in the response body.
 /// Refreshes a JWT token
 /// You can either have your access token and refresh token in the cookies or in the request
 /// headers
@@ -83,15 +85,15 @@ pub async fn handler(
     State(jwt): State<JwtValidationArgs>,
     token_context: Extension<TokenContext>,
     cookies: Cookies,
-) -> Result<Json<UserTokensResponse>, RefreshError> {
+) -> Result<Response, RefreshError> {
     match validate_macro_access_token(&token_context.access_token, &jwt) {
         Ok(_) => {
             // jwt is valid, return back original tokens
             tracing::trace!("jwt still valid");
-            return Ok(Json(UserTokensResponse {
-                access_token: token_context.access_token.clone(),
-                refresh_token: token_context.refresh_token.clone(),
-            }));
+            return Ok(refresh_response(
+                &token_context.access_token,
+                &token_context.refresh_token,
+            ));
         }
         Err(MacroAuthError::JwtExpired) => {}
         // FusionAuth issues the token without the Macro claims when the JWT populate lambda
@@ -141,8 +143,17 @@ pub async fn handler(
     cookies.add(create_access_token_cookie(&access_token));
     cookies.add(create_refresh_token_cookie(&refresh_token));
 
-    Ok(Json(UserTokensResponse {
-        access_token,
-        refresh_token,
-    }))
+    Ok(refresh_response(&access_token, &refresh_token))
+}
+
+fn refresh_response(access: &str, refresh: &str) -> Response {
+    if macro_env::self_hosted() {
+        // The web app uses HttpOnly cookies. Keep both tokens out of JavaScript.
+        return Json(EmptyResponse::default()).into_response();
+    }
+    Json(UserTokensResponse {
+        access_token: access.to_owned(),
+        refresh_token: refresh.to_owned(),
+    })
+    .into_response()
 }

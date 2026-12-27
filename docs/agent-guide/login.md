@@ -1,6 +1,13 @@
 # Login
 
-## Flow
+## Self-hosted V1
+
+Use [local owner sign-in](../../self-host/README.md#sign-in). A new installation
+offers **Create account** on localhost. Existing installations show **Sign in**.
+Only use throwaway credentials in an isolated test project. Leave owner setup
+on the live installation to the owner.
+
+## Macro development flow
 
 1. Navigate to `/app`. Unauthenticated sessions land on `/app/welcome`.
 2. Click the button named `Continue with email` in the a11y tree. (One click sometimes only

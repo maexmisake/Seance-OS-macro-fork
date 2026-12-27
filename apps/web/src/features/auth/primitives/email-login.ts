@@ -1,4 +1,3 @@
-import { SELF_HOSTED } from '@core/constant/seanceScope';
 import { fireAndForget } from '@core/util/fireAndForget';
 import { createSignal, onCleanup } from 'solid-js';
 import type {
@@ -49,10 +48,7 @@ export function createEmailLogin(
   }
 ) {
   const [step, setStep] = createSignal<LoginStep>(
-    // A self-hosted server knows no Google, Microsoft or Apple to choose.
-    options.initialEmail || options.fallbackNotice || SELF_HOSTED
-      ? 'email'
-      : 'choose'
+    options.initialEmail || options.fallbackNotice ? 'email' : 'choose'
   );
   const [email, setEmail] = createSignal(options.initialEmail ?? '');
   const [password, setPassword] = createSignal('');

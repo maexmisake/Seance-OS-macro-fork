@@ -22,7 +22,7 @@ export type FakeAuthWorld = {
    */
   codeAttemptLimit: number;
   codeAttempts: Record<string, number>;
-  /** Addresses that sign in with a password instead of a code. */
+  /** Email addresses or local usernames that sign in with a password. */
   passwordAccounts: Record<string, string>;
   /** Addresses whose organization signs in through its own identity provider. */
   ssoDomains: string[];
@@ -119,6 +119,23 @@ export function createFakeAuth(
 
   const context: AuthContext = {
     session,
+    localLoginMode: async () =>
+      Object.keys(world.passwordAccounts).length ? 'password' : 'setup',
+    localLogin: async (mode, username, password) => {
+      call(mode);
+      const name = username.toLowerCase();
+      if (mode === 'setup') {
+        if (Object.keys(world.passwordAccounts).length)
+          return { t: 'already-configured' };
+        update((draft) => {
+          draft.passwordAccounts = { [name]: password };
+        });
+      } else if (world.passwordAccounts[name] !== password) {
+        return { t: 'failed', message: 'Check your username and password.' };
+      }
+      signIn(name);
+      return { t: 'signed-in' };
+    },
     startSso: async (provider, intent) => {
       call(`sso:${provider}:${intent}`);
       const email = options.ssoEmail ?? 'new@acme.com';

@@ -60,6 +60,8 @@ fn forged_origin(headers: &HeaderMap, uri: &Uri) -> bool {
     !macro_cors::is_app_origin(origin) && !macro_cors::is_same_host_origin(origin, headers, uri)
 }
 
+// The API docs below describe hosted sign-out. Self-hosted browsers have no
+// SSO session, so sign-out tries to revoke this browser's refresh token instead.
 /// Signs this device out and tries to end the user's single sign-on sessions.
 ///
 /// It needs no valid access token. A client usually signs out after its access
@@ -98,8 +100,27 @@ pub(in crate::api) async fn handler(
         return StatusCode::FORBIDDEN.into_response();
     }
 
+    let refresh = create_refresh_token_cookie("");
+    let current = cookies.get(refresh.name());
     cookies.add(removal(create_access_token_cookie("")));
-    cookies.add(removal(create_refresh_token_cookie("")));
+    cookies.add(removal(refresh));
+
+    // A local browser session has no native app sharing its refresh token.
+    if macro_env::self_hosted() {
+        if let Some(token) = current
+            && !matches!(
+                tokio::time::timeout(
+                    END_SSO_SESSIONS_DEADLINE,
+                    auth_client.revoke_refresh_token(token.value()),
+                )
+                .await,
+                Ok(Ok(()))
+            )
+        {
+            tracing::warn!("could not revoke the local refresh token on sign-out");
+        }
+        return (StatusCode::OK, Json(EmptyResponse::default())).into_response();
+    }
 
     // The iOS sign-in sheet shares Safari's cookies, and the app can't clear
     // FusionAuth's `fusionauth.sso` cookie there. Ending the SSO session on

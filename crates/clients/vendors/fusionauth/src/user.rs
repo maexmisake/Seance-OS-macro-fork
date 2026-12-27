@@ -25,7 +25,22 @@ impl FusionAuthClient {
     /// Gets a user's FusionAuth ID by their email address.
     #[tracing::instrument(skip(self), fields(application_id=%self.client_id, fusion_auth_base_url=%self.fusion_auth_base_url))]
     pub async fn get_user_id_by_email(&self, email: &str) -> Result<String> {
-        get::get_user_id_by_email(&self.auth_client, &self.fusion_auth_base_url, email).await
+        get::get_user_id(
+            &self.auth_client,
+            &self.fusion_auth_base_url,
+            ("email", email),
+        )
+        .await
+    }
+
+    /// Gets a user's FusionAuth ID by their unique username.
+    pub async fn get_user_id_by_username(&self, username: &str) -> Result<String> {
+        get::get_user_id(
+            &self.auth_client,
+            &self.fusion_auth_base_url,
+            ("username", username),
+        )
+        .await
     }
 
     /// Creates a new user in FusionAuth.
@@ -104,8 +119,7 @@ impl FusionAuthClient {
     #[tracing::instrument(skip(self), fields(application_id=%self.client_id, fusion_auth_base_url=%self.fusion_auth_base_url))]
     pub async fn register_user_from_email(&self, email: &str) -> Result<()> {
         // Get the fusionauth user id for the email
-        let fusionauth_user_id =
-            get::get_user_id_by_email(&self.auth_client, &self.fusion_auth_base_url, email).await?;
+        let fusionauth_user_id = self.get_user_id_by_email(email).await?;
 
         // Register the user
         register::register_user(

@@ -30,6 +30,7 @@ mod health;
 mod internal;
 mod jwt;
 mod jwt_session;
+mod local_login;
 mod login;
 mod login_code_email;
 mod logout;
@@ -142,7 +143,19 @@ fn computer_router_state(
 }
 
 fn api_router(state: ApiContext) -> Router<ApiContext> {
+    let sign_in = if macro_env::self_hosted() {
+        Router::new().nest("/login", local_login::router(&state))
+    } else {
+        Router::new()
+            .nest("/login", login::router(state.clone()))
+            .nest("/oauth", oauth::router(state.clone()))
+            .nest("/oauth2", oauth2::router())
+            .nest("/session", session::router())
+            .merge(mobile_welcome_email::router(state.clone()))
+    };
+
     Router::new()
+        .merge(sign_in)
         .merge(native_app_service_inbound::native_app_router(RouterState {
             inner: state.native_app_service.clone(),
         }))
@@ -155,10 +168,7 @@ fn api_router(state: ApiContext) -> Router<ApiContext> {
             )),
         )
         .nest("/permissions", permissions::router())
-        .nest("/login", login::router(state.clone()))
         .nest("/logout", logout::router())
-        .nest("/oauth", oauth::router(state.clone()))
-        .nest("/oauth2", oauth2::router())
         .nest(
             "/user",
             user::router(state.clone()).merge(
@@ -262,7 +272,6 @@ fn api_router(state: ApiContext) -> Router<ApiContext> {
             ),
         )
         .nest("/jwt", jwt::router())
-        .nest("/session", session::router())
         .merge(ai_billing_inbound::ai_billing_router(
             ai_billing_inbound::AiBillingRouterState {
                 service: state.ai_billing_service.clone(),
@@ -270,7 +279,6 @@ fn api_router(state: ApiContext) -> Router<ApiContext> {
                 authorization_state: state.authorization_state.clone(),
             },
         ))
-        .merge(mobile_welcome_email::router(state.clone()))
         .nest(
             "/webhooks",
             webhooks::router().layer(axum::middleware::from_fn(

@@ -14,7 +14,7 @@ Macro runs these in its cloud, and its own local setup leaves them out too.
 | PDF annotations and comments stay in the workspace. Downloads warn that they contain only the original | The `pdf_export` worker and automatic term and outline overlays rely on hosted processing absent from the public source |
 | Trash never empties itself (Macro deletes after 30 days) | `services/deleted_item_poller_service`, every 4 hours. Old notifications also stay: `infra/stacks/notification-service/retention.ts`, hourly |
 | No reminders. Only an email can have one, so this waits for Email | `{"operation":"sweep"}` on `reminder-dispatch-queue` once a minute. Calendar needs the same on `calendar-reminder-dispatch-queue` |
-| Sign-in codes are the only emails. None about an unread notification or an invitation arrives | Those go out through Amazon (`crates/notifications/notification/outbound/src/email.rs`), which is not here. Each is tried five times and then put aside in `notification-dlq`. The switch "Email digest" in Settings comes back with `email` |
+| Notifications and invitations send no mail | Outbound email and the digest setting stay deferred. Signing in works without a mailbox. |
 | An HTML page made by an agent has no preview. Nothing else makes such pages, so this waits for Agents. HTML files you upload do have one | `OVERRIDE_ARTIFACT_CONTENT_URL=http://artifacts.localhost:${SEANCE_PORT:-8090}` in `services.env`, and in the `Caddyfile` a second site `http://*.artifacts.localhost` that goes to `document-storage-service:8080` |
 | A company's logo cannot be set from a file (CRM) | The services read the picture at `OVERRIDE_STATIC_FILE_SERVICE_URL`, where only Macro's cloud has it. Our front door does have it, at `/static-file`, once the `Caddyfile` also answers to the name `web`. Not tried yet |
 
@@ -48,8 +48,8 @@ Macro runs these in its cloud, and its own local setup leaves them out too.
 - Deleting an account leaves the names of its folders in the search index
   (`search_processing_service/src/process/user.rs` has no step for them). Nobody else can
   find them there.
-- Signing in works with an email code only. Google or another company needs a change
-  in `features/auth` as well as the account with them.
+- The owner chooses a password once on localhost. There is no password reset
+  by email. Keep the password in a safe place outside the workspace.
 - Browser notifications require permission and an open app. Some private
   browser sessions deny them. The inbox works independently.
 - Edit a code file in one tab or on one device at a time. Each save replaces
@@ -103,7 +103,10 @@ tables as the harness. Keep one owner for those routes.
   `runtime-setup-prompt.ts`, `desktop-downloads.ts`, `mentionHandlers.ts`,
   `BookingLinkMentionNode.ts`). `macrod`, the program for a machine, needs it in its own
   settings as well.
-- **Email:** Gmail reports new mail only to a Google topic of your own, named in
+- **Email:** Restore the deferred attachment bucket, IMAP key and mailbox
+  queues in `self-host/init/resources.json` and their settings before enabling
+  workers. A mailbox should not be required for workspace sign-in.
+  Gmail reports new mail only to a Google topic of your own, named in
   `GMAIL_GCP_QUEUE`. Without one, connecting a mailbox probably fails. Google cannot
   reach this computer, so something has to fetch the reports: Macro's local setup uses
   `seed_cli gmail forward`, with a Google key in `GMAIL_FORWARDER_SA_KEY`. Two more jobs
@@ -134,8 +137,8 @@ tables as the harness. Keep one owner for those routes.
 - **Agents and invitations:** whoever signs up with an address ending in `@macro.com`
   counts as Macro's staff and may do more (`is_macro_staff`).
 - **Agents that run code:** the old privileged `code-execution-service` could reach
-  the web proxy and through it the mailbox and files. Keep that service off until it
-  can run without that access.
+  the web proxy and through it the files. Keep that service off until it can
+  run without that access.
 - **Slides:** take `enable-slides` out of `FLAGPIG_OFF` as well.
 - **Task statuses of your own** (Settings → Tasks): Macro is still building them. Once one
   status was added or changed, tasks went missing from the board, the Gantt view had an
@@ -161,9 +164,10 @@ tables as the harness. Keep one owner for those routes.
 
 ## Deployment limits after milestone 5
 
-V1 runs [18 containers and two setup jobs](../../self-host/README.md#what-runs).
+V1 runs [17 containers and two setup jobs](../../self-host/README.md#what-runs).
 The main remaining savings need changes to how data is stored or how services
-prove their identity. No stored files, volumes or keys need moving for this update.
+prove their identity. [Password sign-in](../../self-host/README.md#sign-in)
+starts with a fresh installation. Keep old test volumes separate.
 
 - **Documents.** `sync-service` stores edits and version history in the worker's
   local storage. A lighter runner than `wrangler dev` must reopen the same rooms,
@@ -172,8 +176,8 @@ prove their identity. No stored files, volumes or keys need moving for this upda
 - **Identity.** Combining the two PostgreSQL servers would require a tested
   migration from PostgreSQL 16 to 18 and separate database owners. The sign-in
   server currently gets administrator rights on its own database server. It
-  must never get those rights over the workspace. The local mailbox still
-  delivers the codes used to sign in.
+  must never get those rights over the workspace. The owner still has an
+  internal email-shaped identifier for permissions. It accepts no mail.
 - **Browser cache.** Signing in or out can log `Cache permission changed`
   when a read finishes under the previous login. Keep the check that rejects
   that result. Revisit how it is logged if it obscures real failures.
@@ -245,9 +249,8 @@ prove their identity. No stored files, volumes or keys need moving for this upda
   previews and remote images can contact sites named in your content. Office
   and design previews use available fonts, so an unavailable font can change
   layout. Device-level access control is essential before exposing any files.
-- The identity provider records callback addresses on its first start.
-  Changing the address works for code sign-in. Revisit registered callbacks
-  before enabling external providers or agent clients.
+- Revisit registered callback addresses before enabling external providers
+  or agent clients. Local password sign-in needs neither.
 - Branding and interface redesign are postponed. The existing name remains
   on the tab, sign-in screen, menus, themes and messages.
 

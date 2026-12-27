@@ -1,9 +1,7 @@
 # authentication_service
 
-Sign-in and identity: FusionAuth login, sessions and JWTs, signup policy, OAuth
-linking, Stripe checkout, API keys, account merge and deletion; also hosts the
-`team_agents` and computers routers. `SignupPolicy` is enforced by the
-FusionAuth `user.create` webhook, not the precheck routes. Docs:
+FusionAuth login, sessions, JWTs, OAuth, checkout, API keys, merge, deletion,
+`team_agents` and computers. The `user.create` webhook enforces `SignupPolicy`.
 [Stripe event inbox](../../docs/architecture/stripe-event-inbox.md),
 [computer Stripe items](../../docs/runbooks/computer-stripe-items.md).
 
@@ -14,6 +12,7 @@ FusionAuth `user.create` webhook, not the precheck routes. Docs:
 
 ## Gotchas
 
+- `SELF_HOSTED=true` uses `api/local_login.rs` for one owner and HttpOnly cookies.
 - Email sign-in, `/user/agent_setup`, `/link/gmail`, `/link/github` and
   `/jwt/macro_api_token` refuse programs (403), as new credential routes must;
   minting, linking, merge, delete use `AccountHolderOrInternal`. Never gate on
@@ -22,8 +21,8 @@ FusionAuth `user.create` webhook, not the precheck routes. Docs:
   `existing_account_only`), capped by `email_code_signup_ceiling.rs`: grant
   nothing (domain team, referral) until a redeem (`email_code_signup.rs`).
 - Signup denials never disclose allowlist addresses.
-- Third-party failures answer 502/503 (`UpstreamErrorResponse`), not 500;
-  internal gRPC (`authentication_service_rpc`, port 8445, unconditional
+- Use 502/503 (`UpstreamErrorResponse`) for third-party failures.
+  Internal gRPC (`authentication_service_rpc`, port 8445, unconditional
   `INTERNAL_RPC_*` mTLS) maps refused Google grants to `Forbidden` and Microsoft
   grants to `ReauthorizationRequired`. A refused Microsoft refresh is recorded,
   never revoked; FusionAuth `UserDoesNotExist` means "not linked".

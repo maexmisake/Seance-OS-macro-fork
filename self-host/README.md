@@ -1,7 +1,7 @@
 # Run Seance OS on your computer
 
 Seance runs in Docker Desktop. Only this computer can connect by default.
-The app, sign-in mailbox and files use one port. No hosted account is required.
+The app and files use one port. No mailbox or hosted account is required.
 
 Use a recent Docker Desktop with Linux containers, 16 GB of memory and about
 60 GB of free disk space. On Windows, set `memory=16GB` under `[wsl2]` in
@@ -28,7 +28,7 @@ docker compose up -d --wait --no-build
 docker compose ps -a
 ```
 
-The first build downloads dependencies and may take an hour. Expect 18 running
+The first build downloads dependencies and may take an hour. Expect 17 running
 containers and two setup jobs, `secrets` and `provision`, both exited with
 code 0. Open **http://localhost:8090**. If the port is taken, put
 `SEANCE_PORT=8091` in `.env` before starting and use that port everywhere.
@@ -36,15 +36,33 @@ Avoid port 3000, which the development tools reserve.
 
 ## Sign in
 
-1. Type an address you will remember. It need not be a real email address.
-2. On the host, open **http://localhost:8090/mailpit/** in another tab.
-3. Enter the code in the app. On first use, name your workspace.
+1. On the host, open **http://localhost:8090** and create the owner before
+   setting up private access. The first person who completes this step owns
+   the workspace. Use a trusted computer and keep the Docker socket private.
+2. Choose a username of 1–32 letters (A–Z), numbers, underscores or hyphens.
+   Case does not matter. Choose and confirm a password of 12–128 characters.
+   Keep it in a password manager outside Seance. There is no email reset.
+3. Choose **Create account** and finish the existing workspace setup.
+   Registration closes. The next sign-in uses the same username and password.
 
-The same address opens the same account. A new address creates a separate
-workspace. Anyone with access to the local mailbox can sign in. Use a trusted
-computer. Keep the mailbox and the Docker socket private.
+The browser stays signed in across restarts. A session expires after 30 days
+without refresh. Use **Settings → Account → Log out** to end it on that device.
+Deleting the owner account removes its workspace and reopens setup on
+localhost. Logging out keeps the account and does not reopen setup.
+The local identity server stores a salted password hash. Seance still uses
+an internal address ending in `@seance.invalid` for permissions. It sends no mail.
 
 ## Upgrade an existing installation
+
+**Coming from email codes?** Start a fresh workspace. There is no account
+migration. Back up and stop the old project using its own revision. Record its
+name and keep its volumes and images. In the new checkout, set a different,
+unused `COMPOSE_PROJECT_NAME` in `.env`, for example `seance-personal`, then
+follow [Start it](#start-it). Keep that project name for future commands.
+To go back, stop the new project, switch to the saved revision and use the
+old project name explicitly. Never start the old code on the new volumes.
+
+For updates between password-based versions, keep the same project name.
 
 Finish uploads, let edits save, and close all tabs on every device. If your
 browser warns that work is still being saved, stay on the page. Save your
@@ -62,17 +80,15 @@ backup. Keep the old images until the update is verified.
    docker compose ps
    ```
 
-2. After the update is approved and merged, get the new files. This also
-   supplies the backup tool if you are upgrading from milestone 4. The ten
-   active volumes have the same names in both releases. Back up the stopped
-   workspace **before starting anything**. Choose a fresh folder outside the
-   checkout on a private drive.
+2. Back up the stopped workspace **before changing the checkout**. Choose
+   a fresh folder outside the checkout on a private drive. After the update
+   is approved and merged, get the new files.
 
    ```powershell
-   git pull --ff-only origin main
-   docker compose config --quiet
    $backup = "D:\Seance backups\before-$previous"
    python scripts/backup.py save "$backup"
+   git pull --ff-only origin main
+   docker compose config --quiet
    ```
 
 3. After the tool reports a complete backup, remove old containers and build.
@@ -87,24 +103,19 @@ backup. Keep the old images until the update is verified.
    ```
 
 4. Check the container count and setup exit codes. In a fresh browser profile,
-   sign in with your usual address. Reopen a document and its history, check a
+   sign in with your username and password. Reopen a document and its history, check a
    spreadsheet calculation and a database row, search for a saved phrase,
    download a file and verify a known vault entry. Check that a new edit
    survives a reload. Keep the backup even after these checks pass.
 
-For subsequent updates, take the [offline backup](#your-data) **before**
-changing the checkout if the incoming release changes storage or volume names.
+### Roll back to the previous version
 
-### Roll back to milestone 4
-
-The upgrade from milestone 4 keeps the data format and original keys. The
-new local images use `v1.1`, preserving the earlier `v1` tags. For this
-specific pair of releases, the old code can reopen the upgraded volumes.
+Use these steps only between versions with compatible data and sign-in.
+For the earlier email-code releases, use their own checkout and project.
 
 Stop the private proxy first if configured. Save a second offline copy of
 any new work before rolling back. If you opened a new PowerShell session,
-set `$previous` to the saved revision first. For the milestone 4 release,
-run `$previous = "54ef36fe6e"`.
+set `$previous` to the saved revision first.
 
 ```powershell
 docker compose stop
@@ -117,8 +128,7 @@ docker compose ps -a
 
 If an image is missing, run `docker compose --parallel 1 build` from the
 old checkout, then `docker compose up -d --wait --no-build` with network
-access to fetch any missing third-party images. Use localhost only on
-milestone 4. Verify the same saved items. To move forward
+access to fetch any missing third-party images. Verify the same saved items. To move forward
 again, stop it and switch back to `main` before following the upgrade steps.
 For damaged data or an incompatible release, [restore the matching backup](#restore-a-backup)
 under a new project name. Changing the code alone cannot undo data loss.
@@ -187,8 +197,7 @@ old workspace is stopped. Leave the original volumes intact.
    the failure and retry with another unused name. Never remove the recovery
    marker to force a start.
 
-2. Use the checkout matching the backed-up data. For a pre-upgrade milestone 4
-   backup, restore with the new tool first, then switch to the saved old revision.
+2. Use the checkout matching the backed-up data and its sign-in method.
    Image names include the project name, so build for the new project.
 
    ```powershell
@@ -207,8 +216,8 @@ old workspace is stopped. Leave the original volumes intact.
 ## Access from another device
 
 Keep the published port on `127.0.0.1`. **Do not publish port 8090 on the LAN
-or internet.** The local file store assumes a trusted owner. An account code
-alone is insufficient protection for this installation.
+or internet.** Create the owner on localhost first. The local file store
+assumes a trusted owner. A password alone cannot protect every file URL.
 
 For your own devices, use an authenticated HTTPS reverse proxy on the same
 host. Require a trusted device certificate or an equivalent private access
@@ -245,9 +254,8 @@ a path, trailing slash or default `:443`. Include a nonstandard port if used.
 SEANCE_URL=https://workspace.test
 ```
 
-The local app now redirects to that address. Sign in from the device and read
-the code **on the host** at `http://localhost:8090/mailpit/`. The private address
-permits the app to read flags but denies the mailbox and flag administration.
+The local app now redirects to that address. Sign in with the same username
+and password. The private address permits flag reads but denies changes.
 Confirm an untrusted device cannot connect. On a trusted device, open a
 document, edit it, reload it and upload a file. Check that copied links use
 the private address. Remove `SEANCE_URL` and recreate the services to return to
@@ -302,7 +310,7 @@ runs in privileged mode. Each name below works with `docker compose logs`.
 | Containers | Responsibilities |
 | --- | --- |
 | `web`, `flagpig` | App and reverse proxy, feature switches and saved overrides |
-| `authentication-service`, `fusionauth`, `fusionauth-db`, `mailpit` | Accounts, sign-in, separate identity database and local delivery of sign-in codes |
+| `authentication-service`, `fusionauth`, `fusionauth-db` | Owner setup, local password sign-in, session cookies and the separate identity database |
 | `document-storage-service`, `sync-service`, `lexical-service` | Workspace APIs and onboarding, durable edits and history, text conversion |
 | `workspace` | Live connections, notifications, contacts, static files and upload processing in one Rust process |
 | `web-fetch` | Link previews and remote images in one process with no database network or certificate |

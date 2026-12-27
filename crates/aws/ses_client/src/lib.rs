@@ -20,6 +20,7 @@ pub use SesClient as Ses;
 /// local mode (selected by the `SMTP_HOST` env var).
 #[derive(Clone, Debug)]
 enum Transport {
+    Disabled,
     Ses(ses::Client),
     Smtp { host: String, port: u16 },
 }
@@ -33,6 +34,15 @@ pub struct SesClient {
 
 #[cfg_attr(test, automock)]
 impl SesClient {
+    /// No outbound delivery on a workspace without a mail service.
+    pub fn disabled() -> Self {
+        Self {
+            transport: Transport::Disabled,
+            invite_email: None,
+            environment: String::new(),
+        }
+    }
+
     /// Construct from the environment: route to local SMTP (Mailpit) when
     /// `SMTP_HOST` is set, otherwise SES. The SES client is still passed in (and
     /// kept for the SES path) so callers don't branch.
@@ -98,6 +108,7 @@ impl SesClient {
         content: &str,
     ) -> anyhow::Result<()> {
         match &self.transport {
+            Transport::Disabled => anyhow::bail!("mail delivery is disabled"),
             Transport::Ses(client) => {
                 send_email::send_email(client, from_email, to_email, subject, content).await
             }

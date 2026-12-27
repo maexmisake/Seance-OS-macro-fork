@@ -18,10 +18,10 @@ x-credentials: &credentials
   target: /secrets
   read_only: true
 
-# Keep milestone 4's v1 images available for rollback.
+# Keep the previous images available for rollback.
 x-service: &service
   <<: *defaults
-  image: ${COMPOSE_PROJECT_NAME}-services:v1.1
+  image: ${COMPOSE_PROJECT_NAME}-services:v1.2
   # Leave time for pending RPCs and events to drain before Docker stops the process.
   stop_grace_period: 45s
   env_file: services.env
@@ -41,7 +41,7 @@ services:
   # Docker, and this is reachable from this computer only.
   web:
     <<: *defaults
-    image: ${COMPOSE_PROJECT_NAME}-web:v1.1
+    image: ${COMPOSE_PROJECT_NAME}-web:v1.2
     build:
       context: ..
       dockerfile: self-host/images/Dockerfile.web
@@ -63,7 +63,7 @@ services:
 
   # Makes the passwords and keys of this installation, the first time.
   secrets:
-    image: ${COMPOSE_PROJECT_NAME}-init:v1.1
+    image: ${COMPOSE_PROJECT_NAME}-init:v1.2
     build:
       context: ..
       dockerfile: self-host/init/Dockerfile
@@ -75,7 +75,7 @@ services:
 
   # Brings the database, storage, queues and search up to date.
   provision:
-    image: ${COMPOSE_PROJECT_NAME}-init:v1.1
+    image: ${COMPOSE_PROJECT_NAME}-init:v1.2
     env_file: services.env
     command: sh -c '. /secrets/services.env && exec python3 provision.py'
     volumes:
@@ -251,7 +251,7 @@ services:
   # is the webhook this looks for.
   fusionauth:
     <<: *defaults
-    image: ${COMPOSE_PROJECT_NAME}-fusionauth:v1.1
+    image: ${COMPOSE_PROJECT_NAME}-fusionauth:v1.2
     build:
       context: ..
       dockerfile: self-host/init/Dockerfile
@@ -272,7 +272,7 @@ services:
     volumes:
       - <<: *credentials
         volume: { subpath: fusionauth }
-    # Keep identity and sign-in codes on the private data network.
+    # Only internal services talk to the identity server.
     networks: [data]
     depends_on:
       secrets: { condition: service_completed_successfully }
@@ -284,24 +284,11 @@ services:
         curl -fsS -H "Authorization: $$SEANCE_API_KEY" http://localhost:9011/api/webhook |
         grep -q "Delete User Webhook"
 
-  # Catches every email, sign-in codes included. Nothing is really sent.
-  mailpit:
-    <<: *defaults
-    image: axllent/mailpit:v1.35.1@sha256:1f1a10999bb1ff72519f4d2693b1e08d878dd90f3beeb6abb5ecf1889f960721
-    environment:
-      MP_SMTP_AUTH_ACCEPT_ANY: 1
-      MP_SMTP_AUTH_ALLOW_INSECURE: 1
-      MP_WEBROOT: /mailpit
-      MP_ALLOWED_HOSTS: localhost
-      MP_BLOCK_REMOTE_CSS_AND_FONTS: "true"
-      MP_DISABLE_VERSION_CHECK: "true"
-    networks: [data]
-
   # Switches features on and off, from feature-flags.json.
   flagpig:
     <<: *defaults
     init: true
-    image: ${COMPOSE_PROJECT_NAME}-init:v1.1
+    image: ${COMPOSE_PROJECT_NAME}-init:v1.2
     command: bun tooling/flagpig/src/main.ts
     environment:
       PORT: 8486
