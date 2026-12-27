@@ -4,6 +4,29 @@ macro_env_var::maybe_env_var! {
     struct RedisUrl;
 }
 
+#[tokio::test(start_paused = true)]
+async fn a_stalled_setup_releases_its_lock_for_a_retry() {
+    use axum::body::Body;
+    use tower::ServiceExt;
+
+    static LOCK: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+    let app = Router::new()
+        .route(
+            "/setup",
+            post(|| async {
+                let _guard = LOCK.lock().await;
+                tokio::time::sleep(std::time::Duration::from_secs(120)).await;
+            }),
+        )
+        .layer(axum::middleware::from_fn(login_deadline));
+    let request = axum::http::Request::post("/setup")
+        .body(Body::empty())
+        .unwrap();
+    let response = app.oneshot(request).await.unwrap();
+    assert_eq!(response.status(), StatusCode::SERVICE_UNAVAILABLE);
+    assert!(LOCK.try_lock().is_ok());
+}
+
 #[tokio::test]
 async fn the_shared_counter_accepts_the_owner_key() {
     let redis = RedisUrl::new();

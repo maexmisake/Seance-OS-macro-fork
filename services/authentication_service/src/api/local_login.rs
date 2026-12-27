@@ -8,8 +8,9 @@ use super::{
 };
 use axum::{
     Json, Router,
-    extract::{DefaultBodyLimit, State},
+    extract::{DefaultBodyLimit, Request, State},
     http::{HeaderMap, StatusCode, header},
+    middleware::Next,
     response::{IntoResponse, Response},
     routing::{get, post},
 };
@@ -33,6 +34,14 @@ pub(super) fn router(state: &ApiContext) -> Router<ApiContext> {
             state.authorization_state.clone(),
             middleware::refuse_program_sign_in::handler,
         ))
+        .layer(axum::middleware::from_fn(login_deadline))
+}
+
+// A stalled identity service must release the setup lock and let the browser retry.
+async fn login_deadline(request: Request, next: Next) -> Result<Response, StatusCode> {
+    tokio::time::timeout(std::time::Duration::from_secs(60), next.run(request))
+        .await
+        .map_err(|_| StatusCode::SERVICE_UNAVAILABLE)
 }
 
 #[derive(serde::Deserialize)]
