@@ -59,6 +59,8 @@ impl IntoResponse for RefreshError {
     }
 }
 
+// The API docs below describe hosted clients. Self-hosted browsers use only
+// HttpOnly cookies and receive no tokens in the response body.
 /// Refreshes a JWT token
 /// You can either have your access token and refresh token in the cookies or in the request
 /// headers

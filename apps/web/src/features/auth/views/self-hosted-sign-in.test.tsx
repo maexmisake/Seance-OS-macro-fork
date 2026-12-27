@@ -10,26 +10,23 @@ afterEach(cleanup);
 
 const passphrase = 'a local test phrase';
 
-function renderLogin(existing = false) {
-  return renderWithFakeAuth(
-    () => (
-      <AuthView
-        intent="signup"
-        showApple={false}
-        showMicrosoft
-        compact={false}
-        signedIn={() => <p>Workspace open</p>}
-      />
-    ),
-    { passwordAccounts: existing ? { owner: passphrase } : {} }
-  ).fake;
+function renderLogin() {
+  return renderWithFakeAuth(() => (
+    <AuthView
+      intent="signup"
+      showApple={false}
+      showMicrosoft
+      compact={false}
+      signedIn={() => <p>Workspace open</p>}
+    />
+  )).fake;
 }
 
 function fill(label: string, value: string) {
   fireEvent.input(screen.getByLabelText(label), { target: { value } });
 }
 
-it('creates the first owner and confirms the password before sending it', async () => {
+it('confirms the owner password once, then only offers sign-in on a signup URL', async () => {
   const fake = renderLogin();
   const create = await screen.findByRole('button', { name: 'Create account' });
   expect(screen.getAllByRole('button')).toHaveLength(1);
@@ -49,16 +46,16 @@ it('creates the first owner and confirms the password before sending it', async 
   fireEvent.click(create);
   await screen.findByText('Workspace open');
   await waitFor(() => expect(fake.calls()).toContain('completeLogin'));
-});
 
-it('only signs in after setup, even on a signup URL', async () => {
-  renderLogin(true);
+  fake.update((draft) => {
+    draft.user = null;
+  });
   const login = await screen.findByRole('button', { name: 'Sign in' });
   expect(screen.queryByText('Create account')).toBeNull();
   expect(screen.getByLabelText('Password').getAttribute('autocomplete')).toBe(
     'current-password'
   );
-  fill('Username', 'owner');
+  fill('Username', 'Owner');
   fill('Password', 'wrong');
   fireEvent.click(login);
   expect((await screen.findByRole('alert')).textContent).toContain(

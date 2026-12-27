@@ -100,7 +100,7 @@ async fn setup(
     if !valid_password(&input.password) {
         return Err(StatusCode::BAD_REQUEST.into_response());
     }
-    // Avoid running the transactional workspace webhook twice for racing submissions.
+    // V1 runs one auth process. Serialize setup here to avoid duplicate signup webhooks.
     static SETUP: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
     let guard = SETUP.lock().await;
     if owner_id(&ctx)

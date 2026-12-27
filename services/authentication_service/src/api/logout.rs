@@ -60,6 +60,8 @@ fn forged_origin(headers: &HeaderMap, uri: &Uri) -> bool {
     !macro_cors::is_app_origin(origin) && !macro_cors::is_same_host_origin(origin, headers, uri)
 }
 
+// The API docs below describe hosted sign-out. Self-hosted browsers have no
+// SSO session, so sign-out tries to revoke this browser's refresh token instead.
 /// Signs this device out and tries to end the user's single sign-on sessions.
 ///
 /// It needs no valid access token. A client usually signs out after its access
